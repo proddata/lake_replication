@@ -1,0 +1,1058 @@
+{
+  "runtimes": {
+    "baseline": {
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": {
+          "reference": "lake-local-iceberg:wal-direct-prelock-v14",
+          "id": "sha256:0272165ee0024e5584042f9a0f2bf1126137d35195b48e930d2f69e351f70405",
+          "architecture": "arm64",
+          "digests": []
+        },
+        "PUSH_STORAGE_IMAGE": {
+          "reference": "lake-replication-fixture-minio:0d7408fc9969-033deb905017-arm64",
+          "id": "sha256:7aa54ecf47aa7a2877e5eef53a475cd7b6c27cc5f4d525d7b14b84377bfd6d07",
+          "architecture": "arm64",
+          "digests": []
+        },
+        "PUSH_STORAGE_INIT_IMAGE": {
+          "reference": "lake-replication-fixture-mc:b00526b153a3-033deb905017-arm64",
+          "id": "sha256:ef6edb0502fbe6be9e0574aab879551e15d4b70703e111b605722263265b4c61",
+          "architecture": "arm64",
+          "digests": []
+        }
+      },
+      "native_libraries": {
+        "pg_lake_engine": "7c7b882c27c91382117bfc4bf4d43167878dfc7879a5f8846c38d75a34374380",
+        "pg_lake_table": "cc47352ce0406af39707a69e678be6dfb072560535d47d5c6092fdffebcbb0b5"
+      },
+      "diagnostic_sources": null
+    },
+    "diagnostic": {
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": {
+          "reference": "lake-local-iceberg:wal-direct-stages-v15",
+          "id": "sha256:a9a1fbd3d7dac59e0fe291bc0d4fc1a2d0ef372bea0240648c5abdc224361ab3",
+          "architecture": "arm64",
+          "digests": []
+        },
+        "PUSH_STORAGE_IMAGE": {
+          "reference": "lake-replication-fixture-minio:0d7408fc9969-033deb905017-arm64",
+          "id": "sha256:7aa54ecf47aa7a2877e5eef53a475cd7b6c27cc5f4d525d7b14b84377bfd6d07",
+          "architecture": "arm64",
+          "digests": []
+        },
+        "PUSH_STORAGE_INIT_IMAGE": {
+          "reference": "lake-replication-fixture-mc:b00526b153a3-033deb905017-arm64",
+          "id": "sha256:ef6edb0502fbe6be9e0574aab879551e15d4b70703e111b605722263265b4c61",
+          "architecture": "arm64",
+          "digests": []
+        }
+      },
+      "native_libraries": {
+        "pg_lake_engine": "345adf13b18493f89abf28e9c47af19f1c970050d63aa2f35f135bfd0a68ecb5",
+        "pg_lake_table": "81981b6a99d366ec8385825d6471a1d5f8f3c0dbe6d194b975dde2faa4eb3dc6"
+      },
+      "diagnostic_sources": {
+        "pg_lake_engine/src/csv/csv_writer.c": {
+          "before": "b8b0e5b25f8a834f91b0a9c1f04251d0db5501d1bc1aa3800c6f95d2285e32fd",
+          "after": "dc26470ef0148ff4934996699d849e8b07b7c0107e072e6a59afc9b4c8e997e8"
+        },
+        "pg_lake_engine/src/pgduck/write_data.c": {
+          "before": "e6755f6ace2677f72fe980097b105f2bbbc81f0fe7aae37baa168a68083d8e0f",
+          "after": "f646dcdb0405ecd543dba1005e4e943c093a4fbc85d9f0d0c851cbd9ea0b8237"
+        },
+        "pg_lake_engine/src/pgduck/delete_data.c": {
+          "before": "987436fcbb7ede101d91f49dff33d6fb127c77f674f611d28891dd69f6c5ef73",
+          "after": "f8b4a0078aaaeb859c966437d6462fe0b6a6a6369e1b5a148648dde42fde1608"
+        },
+        "pg_lake_engine/src/pgduck/client.c": {
+          "before": "b30e282673294742c6ffea45d1fcc2600c5ba64ac4399b2ec061e4292d96a3ea",
+          "after": "7bf9ca5087682596df2460f82fda222780edc6e23f8013498b21cf929bad03da"
+        },
+        "pg_lake_table/src/fdw/data_files_catalog.c": {
+          "before": "af8189311e0db7e5bc6f94770ea75db1dcad1145c1379696d111f88b21b02538",
+          "after": "cfad09360529289cf573a301097af3c8f1c98fafc8d32010d122f01d9d6db9f0"
+        },
+        "pg_lake_table/src/fdw/data_file_pruning.c": {
+          "before": "91afd9dfeec1693cd3cb0622f04dff5015d465f14a4901ed1db7a1ba33169ecb",
+          "after": "605b94c2a0a1dd5eacde056b46dfe639d634a0307e6641a2339934239cca9d57"
+        },
+        "pg_lake_table/src/fdw/writable_table.c": {
+          "before": "3fc6400fa227eb069bff9bf86e9505439c0214523ce02ff9b27483685e6c1167",
+          "after": "e64df3a207c755bec9f5b76ce6b2d210c9bc62bd98dfff2c6c02edb40de70d73"
+        }
+      }
+    }
+  },
+  "scope": "Native stage process-CPU and wall profiling of coordinated direct publication",
+  "repetitions_per_mode": 3,
+  "matched_runs": [
+    {
+      "raw_result_path": ".qualification/lake-push-probe-20261116-213815-d948f1d6/results.json",
+      "raw_result_sha256": "932f3d9c72939ebdc246797348a1a46575497aba060dcf0fe0de835ce61131b0",
+      "mode": "baseline",
+      "checks": 12,
+      "source_commit": "cb7cb63d628617436a1084629ec38bb968ac2303",
+      "worktree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "phase_results": {
+        "before_compaction": {
+          "windows": 4,
+          "worker_wall_seconds": 2.9518851664615795,
+          "apply_seconds": 2.790788,
+          "commit_seconds": 0.07241500000000001,
+          "cgroup_cpu_seconds": {
+            "postgres": 1.9612729999999998,
+            "pgduck": 0.843213
+          },
+          "total_cgroup_cpu_seconds": 2.804486
+        },
+        "after_compaction": {
+          "windows": 4,
+          "worker_wall_seconds": 2.4459202506113797,
+          "apply_seconds": 2.2604865,
+          "commit_seconds": 0.054831000000000005,
+          "cgroup_cpu_seconds": {
+            "postgres": 1.4116855,
+            "pgduck": 0.8247709999999999
+          },
+          "total_cgroup_cpu_seconds": 2.2364565
+        }
+      },
+      "runtime": "baseline"
+    },
+    {
+      "raw_result_path": ".qualification/lake-push-probe-20261116-213940-0163ab4e/results.json",
+      "raw_result_sha256": "016f316e87692f6a3fe156a3a5931a1a979af261a71a3eb1b8ad9dea3f4e0220",
+      "mode": "disabled",
+      "checks": 14,
+      "source_commit": "cb7cb63d628617436a1084629ec38bb968ac2303",
+      "worktree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "phase_results": {
+        "before_compaction": {
+          "windows": 4,
+          "worker_wall_seconds": 2.8947438953910023,
+          "apply_seconds": 2.7119725,
+          "commit_seconds": 0.07239799999999999,
+          "cgroup_cpu_seconds": {
+            "postgres": 1.8663955,
+            "pgduck": 0.8357939999999999
+          },
+          "total_cgroup_cpu_seconds": 2.7104160000000004,
+          "backend_cpu_seconds": 1.0857844614999999
+        },
+        "after_compaction": {
+          "windows": 4,
+          "worker_wall_seconds": 2.479796333471313,
+          "apply_seconds": 2.2822804999999997,
+          "commit_seconds": 0.053337999999999997,
+          "cgroup_cpu_seconds": {
+            "postgres": 1.4300145,
+            "pgduck": 0.8317885
+          },
+          "total_cgroup_cpu_seconds": 2.2745765,
+          "backend_cpu_seconds": 0.6030456785
+        }
+      },
+      "runtime": "diagnostic"
+    },
+    {
+      "raw_result_path": ".qualification/lake-push-probe-20261116-214104-c5942f2f/results.json",
+      "raw_result_sha256": "8162e1d0d6feaf0297405f5ae6bda738d77f2a0a11a3dc7f63a4d3d717d9a76a",
+      "mode": "enabled",
+      "checks": 28,
+      "source_commit": "cb7cb63d628617436a1084629ec38bb968ac2303",
+      "worktree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "phase_results": {
+        "before_compaction": {
+          "windows": 4,
+          "worker_wall_seconds": 2.9863762505119666,
+          "apply_seconds": 2.772678,
+          "commit_seconds": 0.0716955,
+          "cgroup_cpu_seconds": {
+            "postgres": 1.921868,
+            "pgduck": 0.8374925
+          },
+          "total_cgroup_cpu_seconds": 2.7597305,
+          "backend_cpu_seconds": 1.093612566,
+          "backend_cpu_share_percent": {
+            "catalog_load": 54.470595728787394,
+            "file_prune": 5.752599370584226,
+            "metadata_changes": 5.344556075971372,
+            "csv_serialization": 0.4589143010058871,
+            "json_conversion": 0.09424671336016169,
+            "unattributed": 15.345650815302402
+          }
+        },
+        "after_compaction": {
+          "windows": 4,
+          "worker_wall_seconds": 2.4406147703994066,
+          "apply_seconds": 2.2651485,
+          "commit_seconds": 0.0553095,
+          "cgroup_cpu_seconds": {
+            "postgres": 1.4066774999999998,
+            "pgduck": 0.8106295
+          },
+          "total_cgroup_cpu_seconds": 2.236049,
+          "backend_cpu_seconds": 0.6038193485000001,
+          "backend_cpu_share_percent": {
+            "catalog_load": 22.39132403175866,
+            "file_prune": 5.5779611193820475,
+            "metadata_changes": 10.64555400063892,
+            "csv_serialization": 0.8477364148098018,
+            "json_conversion": 0.1731776248910091,
+            "unattributed": 26.412534205471015
+          }
+        }
+      },
+      "runtime": "diagnostic"
+    },
+    {
+      "raw_result_path": ".qualification/lake-push-probe-20261116-214231-275326f3/results.json",
+      "raw_result_sha256": "0d6852a681ecd9bfe21a815c4b7def63abef704e16e9f93eb8dbc1197cf5f1ca",
+      "mode": "disabled",
+      "checks": 14,
+      "source_commit": "cb7cb63d628617436a1084629ec38bb968ac2303",
+      "worktree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "phase_results": {
+        "before_compaction": {
+          "windows": 4,
+          "worker_wall_seconds": 3.0376154999248683,
+          "apply_seconds": 2.8473325,
+          "commit_seconds": 0.07063649999999999,
+          "cgroup_cpu_seconds": {
+            "postgres": 1.930798,
+            "pgduck": 0.863032
+          },
+          "total_cgroup_cpu_seconds": 2.798628,
+          "backend_cpu_seconds": 1.1120318875000001
+        },
+        "after_compaction": {
+          "windows": 4,
+          "worker_wall_seconds": 2.514516624971293,
+          "apply_seconds": 2.3619994999999996,
+          "commit_seconds": 0.0534535,
+          "cgroup_cpu_seconds": {
+            "postgres": 1.417589,
+            "pgduck": 0.865624
+          },
+          "total_cgroup_cpu_seconds": 2.26643,
+          "backend_cpu_seconds": 0.6309446185
+        }
+      },
+      "runtime": "diagnostic"
+    },
+    {
+      "raw_result_path": ".qualification/lake-push-probe-20261116-214400-34685dbb/results.json",
+      "raw_result_sha256": "28564aea0e6adc5bbfbbc5db017dab92e6224cde4e38153df996fe4698122aef",
+      "mode": "enabled",
+      "checks": 28,
+      "source_commit": "cb7cb63d628617436a1084629ec38bb968ac2303",
+      "worktree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "phase_results": {
+        "before_compaction": {
+          "windows": 4,
+          "worker_wall_seconds": 3.0654066255083308,
+          "apply_seconds": 2.8680820000000002,
+          "commit_seconds": 0.0730775,
+          "cgroup_cpu_seconds": {
+            "postgres": 1.9479825000000002,
+            "pgduck": 0.8636815
+          },
+          "total_cgroup_cpu_seconds": 2.805938,
+          "backend_cpu_seconds": 1.136510085,
+          "backend_cpu_share_percent": {
+            "catalog_load": 53.65900316063328,
+            "file_prune": 5.82791480762678,
+            "metadata_changes": 5.370703210393631,
+            "csv_serialization": 0.4593078650139628,
+            "json_conversion": 0.0962010900896972,
+            "unattributed": 15.415158475316092
+          }
+        },
+        "after_compaction": {
+          "windows": 4,
+          "worker_wall_seconds": 2.4553712499327958,
+          "apply_seconds": 2.2915425000000003,
+          "commit_seconds": 0.052632,
+          "cgroup_cpu_seconds": {
+            "postgres": 1.3726655,
+            "pgduck": 0.8395794999999999
+          },
+          "total_cgroup_cpu_seconds": 2.2122450000000002,
+          "backend_cpu_seconds": 0.6087680885,
+          "backend_cpu_share_percent": {
+            "catalog_load": 22.46479734679972,
+            "file_prune": 5.607742949394016,
+            "metadata_changes": 10.588350948794726,
+            "csv_serialization": 0.8400177532610137,
+            "json_conversion": 0.17208666969636113,
+            "unattributed": 26.288545208233703
+          }
+        }
+      },
+      "runtime": "diagnostic"
+    },
+    {
+      "raw_result_path": ".qualification/lake-push-probe-20261116-214528-a91dc346/results.json",
+      "raw_result_sha256": "af1e3028bd025d919e1aa8fc468d554f1916f00a1d9751cf611dd805d8d9c597",
+      "mode": "baseline",
+      "checks": 12,
+      "source_commit": "cb7cb63d628617436a1084629ec38bb968ac2303",
+      "worktree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "phase_results": {
+        "before_compaction": {
+          "windows": 4,
+          "worker_wall_seconds": 2.8621120415627956,
+          "apply_seconds": 2.6522259999999998,
+          "commit_seconds": 0.071553,
+          "cgroup_cpu_seconds": {
+            "postgres": 1.832257,
+            "pgduck": 0.8155380000000001
+          },
+          "total_cgroup_cpu_seconds": 2.639297
+        },
+        "after_compaction": {
+          "windows": 4,
+          "worker_wall_seconds": 2.5164438750362024,
+          "apply_seconds": 2.3153829999999997,
+          "commit_seconds": 0.05525,
+          "cgroup_cpu_seconds": {
+            "postgres": 1.4327085,
+            "pgduck": 0.826633
+          },
+          "total_cgroup_cpu_seconds": 2.256039
+        }
+      },
+      "runtime": "baseline"
+    },
+    {
+      "raw_result_path": ".qualification/lake-push-probe-20261116-214719-bccde73c/results.json",
+      "raw_result_sha256": "80299ab7096049772fbf70710681c6da7ae2391d3151f96cd348106267a61846",
+      "mode": "enabled",
+      "checks": 28,
+      "source_commit": "cb7cb63d628617436a1084629ec38bb968ac2303",
+      "worktree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "phase_results": {
+        "before_compaction": {
+          "windows": 4,
+          "worker_wall_seconds": 3.07859947939869,
+          "apply_seconds": 2.8873794999999998,
+          "commit_seconds": 0.074095,
+          "cgroup_cpu_seconds": {
+            "postgres": 1.956968,
+            "pgduck": 0.8634125
+          },
+          "total_cgroup_cpu_seconds": 2.8308355,
+          "backend_cpu_seconds": 1.139794872,
+          "backend_cpu_share_percent": {
+            "catalog_load": 54.636211501816035,
+            "file_prune": 5.7958851208886175,
+            "metadata_changes": 5.1796961746015935,
+            "csv_serialization": 0.45501652635034057,
+            "json_conversion": 0.09470083346155599,
+            "unattributed": 15.279864608464655
+          }
+        },
+        "after_compaction": {
+          "windows": 4,
+          "worker_wall_seconds": 2.4330393540440127,
+          "apply_seconds": 2.2820345,
+          "commit_seconds": 0.053221000000000004,
+          "cgroup_cpu_seconds": {
+            "postgres": 1.379934,
+            "pgduck": 0.8450545
+          },
+          "total_cgroup_cpu_seconds": 2.2388755,
+          "backend_cpu_seconds": 0.614462971,
+          "backend_cpu_share_percent": {
+            "catalog_load": 22.052343410983827,
+            "file_prune": 5.6968823903263255,
+            "metadata_changes": 10.559319034481291,
+            "csv_serialization": 0.823204065659901,
+            "json_conversion": 0.1753888686089628,
+            "unattributed": 26.350213653587925
+          }
+        }
+      },
+      "runtime": "diagnostic"
+    },
+    {
+      "raw_result_path": ".qualification/lake-push-probe-20261116-214848-430bde23/results.json",
+      "raw_result_sha256": "0948fd5a182e9a622ce8f678ab28d9bf5905aec03ed6fc12f20464933663a533",
+      "mode": "baseline",
+      "checks": 12,
+      "source_commit": "cb7cb63d628617436a1084629ec38bb968ac2303",
+      "worktree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "phase_results": {
+        "before_compaction": {
+          "windows": 4,
+          "worker_wall_seconds": 2.9934129789471626,
+          "apply_seconds": 2.8252300000000004,
+          "commit_seconds": 0.07277,
+          "cgroup_cpu_seconds": {
+            "postgres": 1.942806,
+            "pgduck": 0.831029
+          },
+          "total_cgroup_cpu_seconds": 2.7954495
+        },
+        "after_compaction": {
+          "windows": 4,
+          "worker_wall_seconds": 2.4765807709190995,
+          "apply_seconds": 2.2727965,
+          "commit_seconds": 0.0554485,
+          "cgroup_cpu_seconds": {
+            "postgres": 1.4250815000000001,
+            "pgduck": 0.849418
+          },
+          "total_cgroup_cpu_seconds": 2.265149
+        }
+      },
+      "runtime": "baseline"
+    },
+    {
+      "raw_result_path": ".qualification/lake-push-probe-20261116-215015-973ff287/results.json",
+      "raw_result_sha256": "3f2799f920d41cee1afa76ed35d0acd4ad8dec51de53c4984ab52d9558228bf0",
+      "mode": "disabled",
+      "checks": 14,
+      "source_commit": "cb7cb63d628617436a1084629ec38bb968ac2303",
+      "worktree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "phase_results": {
+        "before_compaction": {
+          "windows": 4,
+          "worker_wall_seconds": 2.9554643544834107,
+          "apply_seconds": 2.7601725,
+          "commit_seconds": 0.072386,
+          "cgroup_cpu_seconds": {
+            "postgres": 1.9259279999999999,
+            "pgduck": 0.842106
+          },
+          "total_cgroup_cpu_seconds": 2.7696175,
+          "backend_cpu_seconds": 1.1158165495
+        },
+        "after_compaction": {
+          "windows": 4,
+          "worker_wall_seconds": 2.4996199789457023,
+          "apply_seconds": 2.338801,
+          "commit_seconds": 0.054145,
+          "cgroup_cpu_seconds": {
+            "postgres": 1.3953585,
+            "pgduck": 0.8530635
+          },
+          "total_cgroup_cpu_seconds": 2.262288,
+          "backend_cpu_seconds": 0.617243718
+        }
+      },
+      "runtime": "diagnostic"
+    }
+  ],
+  "summary": {
+    "before_compaction": {
+      "mode_results": {
+        "baseline": {
+          "worker_wall_seconds": {
+            "median": 2.9518851664615795,
+            "minimum": 2.8621120415627956,
+            "maximum": 2.9934129789471626
+          },
+          "total_cgroup_cpu_seconds": {
+            "median": 2.7954495,
+            "minimum": 2.639297,
+            "maximum": 2.804486
+          }
+        },
+        "disabled": {
+          "worker_wall_seconds": {
+            "median": 2.9554643544834107,
+            "minimum": 2.8947438953910023,
+            "maximum": 3.0376154999248683
+          },
+          "total_cgroup_cpu_seconds": {
+            "median": 2.7696175,
+            "minimum": 2.7104160000000004,
+            "maximum": 2.798628
+          }
+        },
+        "enabled": {
+          "worker_wall_seconds": {
+            "median": 3.0654066255083308,
+            "minimum": 2.9863762505119666,
+            "maximum": 3.07859947939869
+          },
+          "total_cgroup_cpu_seconds": {
+            "median": 2.805938,
+            "minimum": 2.7597305,
+            "maximum": 2.8308355
+          }
+        }
+      },
+      "backend_cpu_share_percent": {
+        "catalog_load": {
+          "median": 54.470595728787394,
+          "minimum": 53.65900316063328,
+          "maximum": 54.636211501816035
+        },
+        "file_prune": {
+          "median": 5.7958851208886175,
+          "minimum": 5.752599370584226,
+          "maximum": 5.82791480762678
+        },
+        "metadata_changes": {
+          "median": 5.344556075971372,
+          "minimum": 5.1796961746015935,
+          "maximum": 5.370703210393631
+        },
+        "csv_serialization": {
+          "median": 0.4589143010058871,
+          "minimum": 0.45501652635034057,
+          "maximum": 0.4593078650139628
+        },
+        "json_conversion": {
+          "median": 0.09470083346155599,
+          "minimum": 0.09424671336016169,
+          "maximum": 0.0962010900896972
+        },
+        "unattributed": {
+          "median": 15.345650815302402,
+          "minimum": 15.279864608464655,
+          "maximum": 15.415158475316092
+        }
+      },
+      "paired_change_percent": {
+        "disabled_vs_baseline": {
+          "worker_wall_seconds": {
+            "median": -1.2677376870698032,
+            "minimum": -1.9357552156770486,
+            "maximum": 6.131956255152149
+          },
+          "total_cgroup_cpu_seconds": {
+            "median": -0.92407321255491,
+            "minimum": -3.3542688392810494,
+            "maximum": 6.036872697540296
+          }
+        },
+        "enabled_vs_disabled": {
+          "worker_wall_seconds": {
+            "median": 3.1654736457640054,
+            "minimum": 0.9148993868430599,
+            "maximum": 4.1663545942783875
+          },
+          "total_cgroup_cpu_seconds": {
+            "median": 1.8194439525150097,
+            "minimum": 0.2611994162853959,
+            "maximum": 2.2103413196948862
+          }
+        },
+        "enabled_vs_baseline": {
+          "worker_wall_seconds": {
+            "median": 2.8457984598399433,
+            "minimum": 1.1684426088881983,
+            "maximum": 7.102956872175081
+          },
+          "total_cgroup_cpu_seconds": {
+            "median": 1.2658429350986378,
+            "minimum": -1.5958539283134177,
+            "maximum": 6.313840390073566
+          }
+        }
+      },
+      "stages": {
+        "apply_file_modifications": {
+          "calls": 192.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.0310977015,
+          "wall_seconds": 0.9039031614999999,
+          "self_wall_seconds": 0.0309614685
+        },
+        "catalog_load": {
+          "calls": 130.0,
+          "amount": 128.0,
+          "self_backend_cpu_seconds": 0.5922951624999999,
+          "wall_seconds": 0.5923587105,
+          "self_wall_seconds": 0.5923587105
+        },
+        "convert_csv": {
+          "calls": 128.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.0007221199999999999,
+          "wall_seconds": 0.5464544170000001,
+          "self_wall_seconds": 0.0007520865000000001
+        },
+        "cow_delete_parquet": {
+          "calls": 128.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.0071922489999999995,
+          "wall_seconds": 0.416831729,
+          "self_wall_seconds": 0.007205748499999999
+        },
+        "csv_row": {
+          "calls": 448.0,
+          "amount": 448.0,
+          "self_backend_cpu_seconds": 0.00045318050000000003,
+          "wall_seconds": 0.0006714925,
+          "self_wall_seconds": 0.00045257450000000003
+        },
+        "csv_shutdown": {
+          "calls": 256.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.0013936830000000002,
+          "wall_seconds": 0.0014723815,
+          "self_wall_seconds": 0.0014723815
+        },
+        "csv_startup": {
+          "calls": 256.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.002994106,
+          "wall_seconds": 0.003364794,
+          "self_wall_seconds": 0.002990879
+        },
+        "csv_write_buffer": {
+          "calls": 704.0,
+          "amount": 101952.0,
+          "self_backend_cpu_seconds": 0.0004075855,
+          "wall_seconds": 0.000577017,
+          "self_wall_seconds": 0.000577017
+        },
+        "delete_file": {
+          "calls": 128.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.07959526750000001,
+          "wall_seconds": 0.811585919,
+          "self_wall_seconds": 0.395000103
+        },
+        "engine_connect": {
+          "calls": 448.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.023106020499999998,
+          "wall_seconds": 0.067768541,
+          "self_wall_seconds": 0.067768541
+        },
+        "engine_query": {
+          "calls": 310.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.001806317,
+          "wall_seconds": 0.917595229,
+          "self_wall_seconds": 0.00163708
+        },
+        "engine_wait": {
+          "calls": 876.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.010592334,
+          "wall_seconds": 1.075860049,
+          "self_wall_seconds": 1.075860049
+        },
+        "file_prune": {
+          "calls": 256.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.063165734,
+          "wall_seconds": 0.06326865,
+          "self_wall_seconds": 0.06326865
+        },
+        "insert_file_metadata": {
+          "calls": 128.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.000126727,
+          "wall_seconds": 0.000166852,
+          "self_wall_seconds": 0.000166852
+        },
+        "jsonb_populate_record": {
+          "calls": 1024.0,
+          "amount": 1024.0,
+          "self_backend_cpu_seconds": 0.0010856485,
+          "wall_seconds": 0.0014082604999999999,
+          "self_wall_seconds": 0.0014082604999999999
+        },
+        "metadata_changes": {
+          "calls": 192.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.060807457999999995,
+          "wall_seconds": 0.060885875500000006,
+          "self_wall_seconds": 0.060885875500000006
+        },
+        "native_table_lock": {
+          "calls": 130.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 8.083250000000001e-05,
+          "wall_seconds": 0.00011381250000000001,
+          "self_wall_seconds": 0.00011381250000000001
+        },
+        "prepare_csv": {
+          "calls": 128.0,
+          "amount": 320.0,
+          "self_backend_cpu_seconds": 0.0533982105,
+          "wall_seconds": 0.916973814,
+          "self_wall_seconds": 0.366950064
+        },
+        "write_query_result": {
+          "calls": 128.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.007531372,
+          "wall_seconds": 0.545706414,
+          "self_wall_seconds": 0.0075008804999999994
+        }
+      }
+    },
+    "after_compaction": {
+      "mode_results": {
+        "baseline": {
+          "worker_wall_seconds": {
+            "median": 2.4765807709190995,
+            "minimum": 2.4459202506113797,
+            "maximum": 2.5164438750362024
+          },
+          "total_cgroup_cpu_seconds": {
+            "median": 2.256039,
+            "minimum": 2.2364565,
+            "maximum": 2.265149
+          }
+        },
+        "disabled": {
+          "worker_wall_seconds": {
+            "median": 2.4996199789457023,
+            "minimum": 2.479796333471313,
+            "maximum": 2.514516624971293
+          },
+          "total_cgroup_cpu_seconds": {
+            "median": 2.26643,
+            "minimum": 2.262288,
+            "maximum": 2.2745765
+          }
+        },
+        "enabled": {
+          "worker_wall_seconds": {
+            "median": 2.4406147703994066,
+            "minimum": 2.4330393540440127,
+            "maximum": 2.4553712499327958
+          },
+          "total_cgroup_cpu_seconds": {
+            "median": 2.236049,
+            "minimum": 2.2122450000000002,
+            "maximum": 2.2388755
+          }
+        }
+      },
+      "backend_cpu_share_percent": {
+        "catalog_load": {
+          "median": 22.39132403175866,
+          "minimum": 22.052343410983827,
+          "maximum": 22.46479734679972
+        },
+        "file_prune": {
+          "median": 5.607742949394016,
+          "minimum": 5.5779611193820475,
+          "maximum": 5.6968823903263255
+        },
+        "metadata_changes": {
+          "median": 10.588350948794726,
+          "minimum": 10.559319034481291,
+          "maximum": 10.64555400063892
+        },
+        "csv_serialization": {
+          "median": 0.8400177532610137,
+          "minimum": 0.823204065659901,
+          "maximum": 0.8477364148098018
+        },
+        "json_conversion": {
+          "median": 0.1731776248910091,
+          "minimum": 0.17208666969636113,
+          "maximum": 0.1753888686089628
+        },
+        "unattributed": {
+          "median": 26.350213653587925,
+          "minimum": 26.288545208233703,
+          "maximum": 26.412534205471015
+        }
+      },
+      "paired_change_percent": {
+        "disabled_vs_baseline": {
+          "worker_wall_seconds": {
+            "median": 0.9302829246329303,
+            "minimum": -0.07658625268889274,
+            "maximum": 1.3850035728460774
+          },
+          "total_cgroup_cpu_seconds": {
+            "median": 0.46058600937308736,
+            "minimum": -0.1263051569676099,
+            "maximum": 1.7044820679498862
+          }
+        },
+        "enabled_vs_disabled": {
+          "worker_wall_seconds": {
+            "median": -2.3521568499938805,
+            "minimum": -2.6636298902432465,
+            "maximum": -1.5800314946453176
+          },
+          "total_cgroup_cpu_seconds": {
+            "median": -1.6938317968201888,
+            "minimum": -2.3907643298050174,
+            "maximum": -1.0349036020170788
+          }
+        },
+        "enabled_vs_baseline": {
+          "worker_wall_seconds": {
+            "median": -1.7581262596546687,
+            "minimum": -2.426941673894001,
+            "maximum": -0.21691141445217
+          },
+          "total_cgroup_cpu_seconds": {
+            "median": -1.1599016223656888,
+            "minimum": -1.9411898464521071,
+            "maximum": -0.018220788108336272
+          }
+        }
+      },
+      "stages": {
+        "apply_file_modifications": {
+          "calls": 192.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.023031135,
+          "wall_seconds": 0.8790460605,
+          "self_wall_seconds": 0.022892312999999997
+        },
+        "catalog_load": {
+          "calls": 130.0,
+          "amount": 128.0,
+          "self_backend_cpu_seconds": 0.135366164,
+          "wall_seconds": 0.1354278525,
+          "self_wall_seconds": 0.1354278525
+        },
+        "convert_csv": {
+          "calls": 128.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.000718348,
+          "wall_seconds": 0.5361542555000001,
+          "self_wall_seconds": 0.0007501275
+        },
+        "cow_delete_parquet": {
+          "calls": 128.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.0069539745,
+          "wall_seconds": 0.3974830185,
+          "self_wall_seconds": 0.006963054
+        },
+        "csv_row": {
+          "calls": 448.0,
+          "amount": 448.0,
+          "self_backend_cpu_seconds": 0.0004412745,
+          "wall_seconds": 0.0006587565,
+          "self_wall_seconds": 0.00044120650000000004
+        },
+        "csv_shutdown": {
+          "calls": 256.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.001331147,
+          "wall_seconds": 0.001414391,
+          "self_wall_seconds": 0.001414391
+        },
+        "csv_startup": {
+          "calls": 256.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.0028911555,
+          "wall_seconds": 0.0032432685000000003,
+          "self_wall_seconds": 0.002888149
+        },
+        "csv_write_buffer": {
+          "calls": 704.0,
+          "amount": 101952.0,
+          "self_backend_cpu_seconds": 0.0004058795,
+          "wall_seconds": 0.0005785775,
+          "self_wall_seconds": 0.0005785775
+        },
+        "delete_file": {
+          "calls": 128.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.0811469405,
+          "wall_seconds": 0.7909523955,
+          "self_wall_seconds": 0.3901311415
+        },
+        "engine_connect": {
+          "calls": 422.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.021945689499999997,
+          "wall_seconds": 0.0625366145,
+          "self_wall_seconds": 0.0625366145
+        },
+        "engine_query": {
+          "calls": 284.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.00169324,
+          "wall_seconds": 0.8873018749999999,
+          "self_wall_seconds": 0.001536859
+        },
+        "engine_wait": {
+          "calls": 824.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.0096285005,
+          "wall_seconds": 1.0397736100000001,
+          "self_wall_seconds": 1.0397736100000001
+        },
+        "file_prune": {
+          "calls": 256.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.0340847925,
+          "wall_seconds": 0.034179543,
+          "self_wall_seconds": 0.034179543
+        },
+        "insert_file_metadata": {
+          "calls": 128.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.0001230825,
+          "wall_seconds": 0.0001646695,
+          "self_wall_seconds": 0.0001646695
+        },
+        "jsonb_populate_record": {
+          "calls": 1024.0,
+          "amount": 1024.0,
+          "self_backend_cpu_seconds": 0.0010429445,
+          "wall_seconds": 0.001359192,
+          "self_wall_seconds": 0.001359192
+        },
+        "metadata_changes": {
+          "calls": 192.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.0645919965,
+          "wall_seconds": 0.0646720835,
+          "self_wall_seconds": 0.0646720835
+        },
+        "native_table_lock": {
+          "calls": 130.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 7.814000000000001e-05,
+          "wall_seconds": 0.00011089800000000001,
+          "self_wall_seconds": 0.00011089800000000001
+        },
+        "prepare_csv": {
+          "calls": 128.0,
+          "amount": 320.0,
+          "self_backend_cpu_seconds": 0.05406412,
+          "wall_seconds": 0.898026101,
+          "self_wall_seconds": 0.3628832115
+        },
+        "write_query_result": {
+          "calls": 128.0,
+          "amount": 0.0,
+          "self_backend_cpu_seconds": 0.007375576,
+          "wall_seconds": 0.5354042505000001,
+          "self_wall_seconds": 0.007346626
+        }
+      }
+    }
+  },
+  "checks": 162,
+  "limits": [
+    "Local ARM64 fixed prequeued 32-transaction batches; two narrow columns, 256-byte text, mixed INSERT/UPDATE/DELETE.",
+    "Native autovacuum disabled, manual compaction intervention; not a sustained offered-load qualification.",
+    "Self stage CPU shares use the publishing PostgreSQL backend, not all PostgreSQL/engine cgroup CPU.",
+    "Engine CSV parsing, Parquet encoding and object-store work remain combined; wall minus CPU is not isolated storage waiting.",
+    "Diagnostic wrappers add overhead; retain baseline and disabled comparisons. No throughput or production claim."
+  ],
+  "raw_archive": {
+    "path": ".qualification/native-stage-profile-20261116.tar.gz",
+    "sha256": "82b720a3c356238cb13ab99f6f6819c0b746ddcfc94897ce7ead31cce3d22e1b",
+    "bytes": 2189324,
+    "storage": "local_only; not uploaded or release-qualified",
+    "files": 369
+  },
+  "validation": {
+    "passing_native_checks": 381,
+    "regression_and_final_smoke": [
+      {
+        "fixture": "lake-push-probe-20261116-215230-20196c94",
+        "checks": 18,
+        "sha256": "cc30e1ed9a1fe2f4c03e0c0be5ed3dbbb27a4979a19a580d2a74b5d9b1863aaf",
+        "status": "passed",
+        "cleanup_returncode": 0
+      },
+      {
+        "fixture": "lake-push-probe-20261116-215254-3fec07e0",
+        "checks": 21,
+        "sha256": "3e809f75c1719041260ea6712be16786e688686fbe3790b3e49eae6bc91732cd",
+        "status": "passed",
+        "cleanup_returncode": 0
+      },
+      {
+        "fixture": "lake-push-probe-20261116-215314-216da937",
+        "checks": 52,
+        "sha256": "71a3ac550d2402090045921c48bafa82e98f4a39f36ecad0f14fa811eaf146cb",
+        "status": "passed",
+        "cleanup_returncode": 0
+      },
+      {
+        "fixture": "lake-push-probe-20261116-215335-aa5967f2",
+        "checks": 49,
+        "sha256": "1255cd3bfb9c45b4a87b0d27bb4792aa0bf1a8408a2b9836ed7a665d728f5583",
+        "status": "passed",
+        "cleanup_returncode": 0
+      },
+      {
+        "fixture": "lake-push-probe-20261116-215402-2a74e5d6",
+        "checks": 30,
+        "sha256": "4d70fc8cee34ee98cf8fe28216aacb5dcd027bc75675eae1419f37c5c60dbfbe",
+        "status": "passed",
+        "cleanup_returncode": 0
+      },
+      {
+        "fixture": "lake-push-probe-20261116-215427-2e2ac600",
+        "checks": 7,
+        "sha256": "846fa81d959a1baabdcf967365f0f1ed5dc713c12a08968a560c2ca41d5e3d3a",
+        "status": "passed",
+        "cleanup_returncode": 0
+      },
+      {
+        "fixture": "lake-push-probe-20261116-215446-030be26d",
+        "checks": 7,
+        "sha256": "9e10df6285c3f8e2e061c8c65653360d6869a8d6d4fdcd57646af291129b854c",
+        "status": "passed",
+        "cleanup_returncode": 0
+      },
+      {
+        "fixture": "lake-push-probe-20261116-215458-eb128f90",
+        "checks": 7,
+        "sha256": "60f40af3593b06315018d7be072917cfb7f692723a5a4c46d89d8ff8b4c1d5cd",
+        "status": "passed",
+        "cleanup_returncode": 0
+      },
+      {
+        "fixture": "lake-push-probe-20261116-213559-246feb9e",
+        "checks": 28,
+        "sha256": "504149f295937d0fec07189a5582d3e4778ffdb9b046ef97bf36470633d2ccec",
+        "status": "passed",
+        "cleanup_returncode": 0
+      }
+    ],
+    "repository_checks": "make check, Python compilation and diff checks passed"
+  },
+  "excluded_probes": [
+    {
+      "fixture": "lake-push-probe-20261116-212949-85b44a21",
+      "status": "error",
+      "error": "mixed batch still loads file metadata 128 times: 130 != 128",
+      "cleanup_returncode": 0,
+      "reason": "Early counter assertion expected 128 total loads; 130 includes two COMMIT reads. Replaced by separate locking-read amount.",
+      "raw_result_sha256": "6fe65456ff02f38cd1d52262fe5dcef15d16fb8eda303567a3f3702f96ddc115"
+    },
+    {
+      "fixture": "lake-push-probe-20261116-213123-d7505802",
+      "status": "passed",
+      "error": null,
+      "cleanup_returncode": 0,
+      "reason": "Preliminary closed-stack stage counters without final JSON/COW subdivision; not used in matched conclusions.",
+      "raw_result_sha256": "87fceaf1258e09f406e39d139c9f1a48787a3d334dae39469a4be0066a7f94f1"
+    },
+    {
+      "fixture": "lake-push-probe-20261116-213411-55db7037",
+      "status": "error",
+      "error": "direct_started pid=242\ndirect_buffered end_lsn=0/20879C0 transactions=1\ndirect_buffered end_lsn=0/2088978 transactions=2\ndirect_buffered end_lsn=0/2089918 transactions=3\ndirect_buffered end_lsn=0/208A8D0 transactions=4\ndirect_buffered end_lsn=0/208B870 transactions=5\ndirect_buffered end_lsn=0/2090968 transactions=6\ndirect_buffered end_lsn=0/2091908 transactions=7\ndirect_buffered end_lsn=0/20928C0 transactions=8\ndirect_buffered end_lsn=0/2093860 transactions=9\ndirect_buffered end_lsn=0/2094818 transactions=10\ndirect_buffered end_lsn=0/2095858 transactions=11\ndirect_buffered end_lsn=0/2096810 transactions=12\ndirect_buffered end_lsn=0/2097840 transactions=13\ndirect_buffered end_lsn=0/2098878 transactions=14\ndirect_buffered end_lsn=0/2099818 transactions=15\ndirect_buffered end_lsn=0/209A7D0 transactions=16\ndirect_buffered end_lsn=0/209B770 transactions=17\ndirect_buffered end_lsn=0/209C7C8 transactions=18\ndirect_buffered end_lsn=0/209D768 transactions=19\ndirect_buffered end_lsn=0/209E7B0 transactions=20\ndirect_buffered end_lsn=0/209F7D0 transactions=21\ndirect_buffered end_lsn=0/20A0788 transactions=22\ndirect_buffered end_lsn=0/20A1728 transactions=23\ndirect_buffered end_lsn=0/20A26E0 transactions=24\ndirect_buffered end_lsn=0/20A3720 transactions=25\ndirect_buffered end_lsn=0/20A46D8 transactions=26\ndirect_buffered end_lsn=0/20A5708 transactions=27\ndirect_buffered end_lsn=0/20A6740 transactions=28\ndirect_buffered end_lsn=0/20A76E0 transactions=29\ndirect_buffered end_lsn=0/20A8698 transactions=30\ndirect_buffered end_lsn=0/20A9638 transactions=31\ndirect_buffered end_lsn=0/20AA690 transactions=32\ndirect_phase end_lsn=0/20AA690 phase=begin elapsed_us=62\ndirect_resources lifetime_peak_rss_kib=14072 lifetime_cpu_seconds=0.008605\ndirect publication failed (unpublished WAL remains unacknowledged): I/O error: incomplete PostgreSQL message",
+      "cleanup_returncode": 0,
+      "reason": "Discarded fmgr-hook diagnostic crashed the private PostgreSQL fixture (SIGSEGV); not attributed to production native code. Replaced by typed passthrough wrapper.",
+      "raw_result_sha256": "0b3b27f73bb1c876b74934eee33b4f5ea051f2180b4cafce3afe8bcadc4f2c22"
+    }
+  ],
+  "source_inputs_sha256": {
+    "experiments/wal_direct/stage_profile/patch.py": "bd8961a92fc3ee158749a1de828c45247856e0e292c1a8c298a5191fec86496c",
+    "experiments/wal_direct/stage_profile/profile.h": "a6576925fd9a280b48334aabb88c0edf0aabf0bd9d35308f1958f921275d52ba",
+    "experiments/wal_direct/stage_profile/Dockerfile": "9fbc1f3e865577236b33bbe2e2f3091220a3b618848eccb31547d9a2b67c2f4a",
+    "experiments/wal_direct/stage_profile/summarize.py": "bcf27267b1dfbc249a7fa24eeb2a7ff2c9de92c9e830c32c4d9c01050bf21654",
+    "experiments/wal_direct/stage_profile/registry.c": "60c56a02714d4bf0dfad1f6599c2f05015e85a4b5b39c43099996cc019065395",
+    "tests/local_iceberg/wal_direct_stages.py": "5d313cc8e605e9597215b9006f938ef61494ab9875255419ceafe3d6f7d5d258"
+  }
+}

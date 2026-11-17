@@ -6,8 +6,11 @@ Start with [supported direction and current boundaries](../design/direct-publica
 
 ## Next work
 
-- [ ] Profile and reduce repeated native mutation file-metadata work on the coordinated direct runtime; retain an unchanged control and exact-row/recovery checks.
-- [ ] Repeat the same 15-minute 6/8-transactions-per-second maintenance fixtures after a measured improvement. The current 8/second configuration misses its drain deadline; keep failed envelopes visible.
+- [x] Attribute native publishing-backend CPU on the coordinated runtime with three rotated baseline/disabled/enabled comparisons. The [profile](../performance/wal-direct-native-stages.md) identifies catalog loading as the largest measured CPU stage; measured PostgreSQL CSV callbacks and typed JSON reconstruction are small in this workload. Engine-side parsing/encoding/upload separation and wider/bulk shapes remain open.
+
+- [x] Prototype selective mutation statistics on the coordinated runtime, retaining the original file locks and unchanged control. Three short pairs show 6.21% lower median CPU before compaction and small, variable differences afterward; see the [experiment](../performance/wal-direct-selective-stats.md).
+- [x] Repeat the same 15-minute 6/8-transactions-per-second maintenance fixtures. Selective v16 passes both, including the previously failing 8/second case with exact rows and a 3.40-second drain. Total 6/second CPU is 1.75% higher than the historical v14 baseline; preserve that tradeoff and the earlier failed envelope.
+- [ ] Repeat the selective-statistics 8/second comparison with fresh coordinated controls, then extend contention/soak and broader schema coverage before native runtime promotion. Investigate remaining repeated metadata work; do not extrapolate the fixed-batch CPU saving to sustained publication.
 - [ ] Integrate direct publication with subscription configuration, generation/owner fencing, credentials, supervisor restart and status reporting. No production mode-switching API is selected yet.
 - [ ] Define and qualify direct schema evolution beyond the frozen-schema prototype, including type/target guards and concurrent DDL.
 - [ ] Add resumable large snapshots and safe concurrent WAL reconciliation beyond the current bounded atomic snapshot.

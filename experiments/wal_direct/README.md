@@ -81,3 +81,12 @@ The [publication profile](../../docs/performance/wal-direct-publication-profile.
 The [15-minute maintenance follow-up](../../docs/performance/wal-direct-sustained-maintenance.md) passes at 6 transactions/second with exact rows but substantial sampled lag. At 8/second backlog grows and the drain deadline fails despite automatic deadlock recovery. PostgreSQL reaches its memory boundary without OOM at both rates. Native maintenance/metadata costs remain the next optimization target; these are not production capacity limits.
 
 The optional [native prelock child image](prelock/README.md) acquires the existing native table update locks for the full mapping before publication writes. Its [qualification report](../../docs/performance/wal-direct-prelock.md) records 398 passing native checks and a descriptive 13.08% reduction in database/engine CPU at 6/second, with much lower sampled lag and no retries. The longer 8/second run still exceeds its drain deadline. It requires explicit `WAL_DIRECT_PRELOCK=1` in private test fixtures; no release/default direct behavior changes.
+
+The [native stage profiler](stage_profile/README.md) attributes publishing-backend
+CPU with opt-in nested counters and unchanged/disabled controls. Its
+[results](../../docs/performance/wal-direct-native-stages.md) prioritize repeated
+catalog loading over PostgreSQL-side CSV formatting in the narrow mixed fixture.
+The subsequent [selective-statistics experiment](selective_stats/README.md)
+reduces the columns decoded by mutation metadata loads while preserving their
+original file locks. Both are private child images; see their reports for
+measured gains, regressions and remaining qualification limits.

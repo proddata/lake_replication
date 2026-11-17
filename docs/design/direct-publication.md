@@ -28,6 +28,7 @@ The prototype already has bounded snapshot bootstrap, coalescing, streamed spill
 - [Streamed transactions and replay floor](../qualification/wal-direct-streaming.md).
 - [Deadlock recovery and unknown outcomes](../qualification/wal-direct-deadlock-recovery.md).
 - [Current native lock experiment](../performance/wal-direct-prelock.md): the local 6/second run improves CPU and lag; the full 8/second run still misses its drain deadline. These are bounded observations, not production capacity limits.
+- [Selective mutation statistics](../performance/wal-direct-selective-stats.md): the follow-up candidate passes the bounded 8/second run with a 3.40-second drain; at 6/second, total CPU is slightly higher than the historical coordinated baseline. Repetition and longer qualification remain open.
 - [Journal alternatives and acknowledgement contracts](wal-backed-iceberg-options.md).
 - [Proposed write-path experiments](../roadmap/direct-write-path.md).
 

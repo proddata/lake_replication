@@ -9,13 +9,21 @@ from session import Session
 
 
 def enable_prelock(probe):
-    if os.environ.get('WAL_DIRECT_PRELOCK')!='1':return
+    if os.environ.get('WAL_DIRECT_PRELOCK')!='1':
+        if os.environ.get('WAL_DIRECT_SELECTIVE_STATS')=='1':raise RuntimeError('selective statistics requires coordinated target locks')
+        return
     image=os.environ['PUSH_PG_LAKE_IMAGE']
     probe.evidence['prelock_native_runtime']=json.loads(probe.command([
         'docker','run','--rm','--entrypoint','cat',image,
         '/usr/share/pg_lake/lake-direct-prelock-prototype.json']).stdout)
     probe.sql((ROOT/'experiments/wal_direct/prelock/install.sql').read_text())
     probe.evidence['prelock_targets']=True
+    if os.environ.get('WAL_DIRECT_SELECTIVE_STATS')=='1':
+        probe.evidence['selective_stats_native_runtime']=json.loads(probe.command([
+            'docker','run','--rm','--entrypoint','cat',image,
+            '/usr/share/pg_lake/lake-direct-selective-stats.json']).stdout)
+        probe.sql("ALTER DATABASE capture SET lake_direct.selective_stats='on'")
+        probe.evidence['selective_stats']=True
 
 
 class DirectProbe(LocalIcebergProbe):

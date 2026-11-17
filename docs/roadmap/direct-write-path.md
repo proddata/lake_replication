@@ -1,6 +1,6 @@
 # Potential improvements to the direct Iceberg write path
 
-Status: proposal, 16 November 2026. These are experiments to evaluate, not implemented interfaces or measured performance gains. This proposal is separate from the active native maintenance lock-order experiment.
+Status: experiment plan, updated 17 November 2026. The existing-path metadata experiment below has an opt-in prototype and bounded measurements. Typed/columnar interfaces remain proposals. This follows the bounded native lock-order experiment and its diagnostic profiling; it does not select a new write interface.
 
 ## Goal and current flow
 
@@ -75,6 +75,10 @@ Every candidate must preserve these properties:
 
 ### 1. Measure where conversion time goes
 
+Initial measurements on the coordinated runtime are now available in the [native CPU profile](../performance/wal-direct-native-stages.md). Three rotated repetitions find file-catalog loading at about 54.5% of publishing-backend CPU before compaction and 22.4% afterward. Measured PostgreSQL-side CSV callbacks and `jsonb_populate_record` together are around 0.6–1.0% in this narrow mixed workload. The native process-CPU denominator excludes engine CPU and other PostgreSQL processes; these are not percentages of total sustained-run CPU.
+
+This establishes a concrete metadata target. Engine-side CSV parsing versus Parquet encoding/upload, broader JSON processing and wide/bulk workloads remain unseparated. Continue the following measurements where coverage is missing; do not repeat the already-completed backend attribution as if nothing were known.
+
 Use the existing native SQL path as the control. Add opt-in diagnostic instrumentation around the actual hot branches:
 
 - Worker decoding, JSON serialization and request preparation.
@@ -89,7 +93,9 @@ Retain an uninstrumented control to quantify instrumentation overhead. No result
 
 ### 2. Prototype the smallest replacement
 
-Start with Option B for the existing supported scalar INSERT subset, or a restricted INSERT-only slice of Option C if that is the practical integration boundary. Keep the original path selectable. Use the native writer/publication APIs for metadata and commit; do not introduce a custom Iceberg commit implementation in the first prototype.
+Current measurements favor Option A’s repeated metadata work first. Choose Option B for a supported scalar INSERT subset, or a restricted INSERT-only slice of Option C, only if additional engine/bulk profiling demonstrates a material conversion cost. Keep the original path selectable. Use the native writer/publication APIs for metadata and commit; do not introduce a custom Iceberg commit implementation in the first prototype.
+
+The [selective-statistics experiment](../performance/wal-direct-selective-stats.md) now tests a small Option A change: project mutation catalog statistics to the native pruner's referenced columns while retaining fresh reads and the original file locks. Three paired fixed-batch comparisons show a modest saving before compaction and near-flat results afterward. Sustained maintenance qualification is recorded in that report; this does not implement a typed handoff or metadata cache.
 
 First check that the replacement really bypasses CSV on the intended branch, using counters or tracing. A typed interface that eventually serializes back to the same CSV path has not demonstrated the intended removal. Also verify that it does not replace bounded temporary files with unbounded memory buffering.
 
@@ -127,4 +133,4 @@ Only after functional/recovery checks and short matched measurements justify the
 
 First measure conversion costs alongside metadata and maintenance, then select the smallest change supported by those measurements. Prefer a shared native typed handoff if CSV accounts for a material cost and the replacement preserves bounded resources and existing native commit semantics. Consider a broader change-batch API only if JSON/per-operation execution remains expensive enough to justify its additional correctness surface. Worker-owned Parquet generation is a later option with a substantially larger integration burden.
 
-No implementation is selected here. Existing performance evidence does not yet quantify the fraction attributable to CSV, or establish a speedup from any proposed typed interface.
+No replacement write interface is selected here. The profile bounds measured PostgreSQL-side CSV formatting cost in one narrow mixed workload. It does not isolate engine-side CSV parsing or establish a speedup from any proposed typed interface. The selective-statistics prototype evaluates the existing native path separately.

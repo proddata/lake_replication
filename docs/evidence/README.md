@@ -10,7 +10,7 @@ Use the [qualification reports](../qualification/README.md) and [performance rep
 | [Archive index](archive-index.json) | All 249 original records, their retention classification, byte lengths, SHA-256 hashes and pinned retrieval URLs |
 | [Signed archive tag](https://github.com/proddata/lake_replication/tree/evidence/raw-2026-11-16/docs/evidence) | Complete original JSON artifacts and matching repository snapshot |
 
-The original records totaled 49.8 MiB. The current checkout has 63 summaries plus the index, totaling about 2.4 MiB. The archived source-push and earlier investigation records remain linked from their authored reports using commit-pinned URLs.
+The 16 November cleanup reduced 249 original records totaling 49.8 MiB to 63 summaries plus the index, totaling about 2.4 MiB. New compact summaries may be added as work progresses; the index describes that archived snapshot. The archived source-push and earlier investigation records remain linked from their authored reports using commit-pinned URLs.
 
 Each summary starts with `_retention`, identifying its raw source commit, path, size and SHA-256. Fields marked `_omitted_detail` describe removed raw content and its canonical JSON hash; they are not the original raw values. Repeated source-file hashes, sampling timelines, full container inspections, large row/log dumps and successful assertion values are archived. Assertions retain counts and failed cases; profile windows retain numeric ranges grouped by phase. Reported aggregate metrics and unabridged scalar metadata remain unchanged. This compaction does not rerun or newly qualify an experiment.
 

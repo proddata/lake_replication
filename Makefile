@@ -391,3 +391,11 @@ local-iceberg-wal-direct-retry-test:
 .PHONY: local-iceberg-wal-direct-prelock-test
 local-iceberg-wal-direct-prelock-test:
 	python3 tests/local_iceberg/wal_direct_prelock.py
+
+.PHONY: local-iceberg-wal-direct-stages
+local-iceberg-wal-direct-stages:
+	python3 tests/local_iceberg/wal_direct_stages.py
+
+.PHONY: local-iceberg-wal-direct-selective-stats-test
+local-iceberg-wal-direct-selective-stats-test:
+	python3 tests/local_iceberg/wal_direct_selective_stats.py
