@@ -11,6 +11,7 @@ from session import Session
 def enable_prelock(probe):
     if os.environ.get('WAL_DIRECT_PRELOCK')!='1':
         if os.environ.get('WAL_DIRECT_SELECTIVE_STATS')=='1':raise RuntimeError('selective statistics requires coordinated target locks')
+        if os.environ.get('WAL_DIRECT_STATEMENT_SNAPSHOT')=='1':raise RuntimeError('statement snapshots require the private coordinated fixture')
         return
     image=os.environ['PUSH_PG_LAKE_IMAGE']
     probe.evidence['prelock_native_runtime']=json.loads(probe.command([
@@ -18,6 +19,12 @@ def enable_prelock(probe):
         '/usr/share/pg_lake/lake-direct-prelock-prototype.json']).stdout)
     probe.sql((ROOT/'experiments/wal_direct/prelock/install.sql').read_text())
     probe.evidence['prelock_targets']=True
+    if os.environ.get('WAL_DIRECT_STATEMENT_SNAPSHOT')=='1':
+        probe.evidence['reader_snapshot_native_runtime']=json.loads(probe.command([
+            'docker','run','--rm','--entrypoint','cat',image,
+            '/usr/share/pg_lake/lake-direct-read-snapshot.json']).stdout)
+        probe.sql("ALTER DATABASE capture SET lake_direct.statement_snapshot='on'")
+        probe.evidence['statement_snapshot']=True
     if os.environ.get('WAL_DIRECT_SELECTIVE_STATS')=='1':
         probe.evidence['selective_stats_native_runtime']=json.loads(probe.command([
             'docker','run','--rm','--entrypoint','cat',image,

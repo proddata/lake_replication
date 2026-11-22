@@ -80,3 +80,61 @@ boolean `candidate`; profile entries also have `round` 1–3. An optional
 retains failed maintenance outcomes separately from completed-workload CPU
 totals and rejects incomplete correctness/profile runs. Raw sources, per-window
 counters and logs belong in the external run archive.
+
+## Same-image repetitions and reader soak
+
+Use the uninstrumented v16 image for **both** controls and candidates. The
+repeat runner sets `lake_direct.selective_stats` explicitly off/on for new
+publishing sessions, checks that setting before measurement, and rejects
+changed image/native identities between cases. Coordinated locks, source data,
+CPU/RAM/no-swap limits and the 20-second native maintenance interval match.
+
+```sh
+python3 tests/local_iceberg/wal_direct_selective_repeat.py --phase smoke
+python3 tests/local_iceberg/wal_direct_selective_repeat.py --phase pairs
+```
+
+Pairs use fresh volumes and 7,200 transactions at 8/second, in order off/on,
+on/off, off/on. A control drain timeout is retained and the sequence continues;
+unexpected failures stop it. All completed cases must have the same final row
+hashes. Total completed-workload CPU is compared only when both cases finish.
+
+The predeclared soak gate requires all three enabled cases to pass and at least
+two pairs to favor enabled completion (control hits the drain timeout) or both
+lower sampled p95 lag and lower maximum backlog. In completed pairs, enabled
+total CPU must remain within 10% of control. This is a descriptive gate, not a
+statistical significance or production-capacity test. The runner records the
+decision as `soak_eligible` and explains its reason.
+
+If that gate passes, run the one-hour candidate soak:
+
+```sh
+python3 tests/local_iceberg/wal_direct_selective_repeat.py --phase soak
+```
+
+It offers 28,800 source transactions at 8/second with the same native
+maintenance. A persistent reader checks mirror row counts, ID sums and counts
+of updated rows across both tables in one statement every five seconds after
+the previous query. A five-second statement timeout bounds each read. Failed
+or inconsistent reads fail the fixture. Exact full-row/source comparisons run
+at the end. Reader CPU, storage requests and contention are part of this
+workload; it must not be compared as if it were the no-reader paired test.
+The smoke phase exercises this reader on 300 source transactions first.
+
+On macOS, wrap each sequence with `/usr/bin/caffeinate -i` to prevent sleep
+during measurement. Do not run competing qualification. Derive compact results
+after the sequences finish with:
+
+```sh
+python3 experiments/wal_direct/selective_stats/summarize_repeat.py \
+  /path/to/smoke/results.json /path/to/pairs/results.json \
+  /path/to/soak/results.json --output /tmp/selective-repeat-summary.json
+```
+
+Omit the soak index if its gate did not pass. The summarizer rejects incomplete
+sequences, changed pair/soak image/native identities or changed executable
+harness hashes. Record the raw archive's location, availability and SHA-256
+with `--archive-metadata archive.json`; keep full captures outside Git.
+Terminal reader-soak failures are retained with their sequence error; an
+unfinished sequence is rejected. Failed cases have no completed-workload CPU
+comparison.

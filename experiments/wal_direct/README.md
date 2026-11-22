@@ -90,3 +90,8 @@ The subsequent [selective-statistics experiment](selective_stats/README.md)
 reduces the columns decoded by mutation metadata loads while preserving their
 original file locks. Both are private child images; see their reports for
 measured gains, regressions and remaining qualification limits.
+
+The subsequent [read-snapshot experiment](read_snapshot/README.md) addresses a
+native READ COMMITTED split read discovered by the concurrent-reader soak.
+It preserves the original failed result and tests a separate opt-in native
+fix; it does not change the packaged runtime.

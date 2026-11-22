@@ -11,6 +11,13 @@ be refreshed for changed candidates. The 24-hour soak, signed publication and
 independent download verification remain open. Experimental WAL-backed direct
 publication is separate local work and is not included in those archives.
 
+The 22 November [native reader finding](../performance/wal-direct-selective-repeat.md#isolate-the-reader-failure)
+adds a G3 correctness follow-up: qualify cross-table READ COMMITTED statement
+snapshots on the exact packaged runtime on both architectures. The split read
+reproduces on the experimental coordinated baseline, independently of WAL
+publication and selective statistics. Its guarded native repair is private;
+the current prerequisite patchset and release archives do not include it.
+
 The historical [ten-minute packaged soak](../qualification/beta5-short-soak.md) now passes: 1,166
 transactions, 45 assertions, exact data after all four faults, and complete
 subscription/fixture cleanup. It is not the 24-hour gate. Object storage grows

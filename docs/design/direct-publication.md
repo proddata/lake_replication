@@ -23,6 +23,13 @@ The prototype already has bounded snapshot bootstrap, coalescing, streamed spill
 
 ## Read the implementation and evidence
 
+Native reader visibility has its own [qualification finding](../performance/wal-direct-selective-repeat.md):
+the coordinated baseline can mix committed epochs in a READ COMMITTED
+cross-table statement. A guarded read-snapshot repair remains experimental.
+Its corrected reader run preserves the cross-table invariant but still misses
+the sustained-load drain deadline. Exact packaged-runtime reader qualification
+remains open in [release gate G3](../roadmap/release.md).
+
 - [Run the private prototype](../../experiments/wal_direct/README.md).
 - [Snapshot bootstrap and recovery](../qualification/wal-direct-snapshot.md).
 - [Streamed transactions and replay floor](../qualification/wal-direct-streaming.md).

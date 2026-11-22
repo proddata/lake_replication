@@ -10,6 +10,12 @@ failing 15-minute 8/second maintenance workload, with exact rows and a
 3.40-second drain. At 6/second, total CPU is slightly higher than the historical
 coordinated baseline; this is not a uniform CPU-saving result.
 
+The [same-runtime follow-up](wal-direct-selective-repeat.md) confirms the short
+completion advantage in three pairs, then discovers a native READ COMMITTED
+reader defect during the longer run. A separate guarded repair keeps readers
+consistent through a corrected hour, whose throughput still misses its drain
+deadline. The initial 15-minute pass does not establish hour-long capacity.
+
 [Compact results and provenance](../evidence/2026-11-17-wal-direct-selective-stats.json)
 retain individual pairs, diagnostics, regression outcomes and both maintenance
 envelopes, including the historical failed baseline.

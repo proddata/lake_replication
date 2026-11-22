@@ -61,6 +61,21 @@ old supervisor, and starts only that subscription again with freshly read
 credentials. The instance-wide setting remains the default for subscriptions
 that do not select a path.
 
+### Native reader statement snapshots: release follow-up
+
+The [concurrent-reader qualification](../performance/wal-direct-selective-repeat.md)
+reproduces a READ COMMITTED split read on the experimental coordinated native
+baseline, without a WAL publisher or selective statistics. Matching epochs
+committed to two native tables can appear different within one SQL statement;
+ordinary heap controls and quiescent final native rows remain consistent in
+the small reproducer. A repeatable-read control passes 500 reads.
+
+A private native statement-snapshot repair passes targeted and replication
+regressions and preserves 723 reader checks in a longer run. That load still
+misses its drain deadline and does not complete final row verification. The
+repair is not in the packaged prerequisite. Qualify the exact packaged runtime
+on both architectures before closing [release gate G3](../roadmap/release.md).
+
 ## Desirable after the first beta
 
 ### Subscription options and synchronization
