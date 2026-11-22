@@ -1,6 +1,6 @@
 # Potential improvements to the direct Iceberg write path
 
-Status: experiment plan, updated 17 November 2026. The existing-path metadata experiment below has an opt-in prototype and bounded measurements. Typed/columnar interfaces remain proposals. This follows the bounded native lock-order experiment and its diagnostic profiling; it does not select a new write interface.
+Status: experiment plan, updated 22 November 2026. The existing-path metadata experiment below has an opt-in prototype and bounded measurements. Typed/columnar interfaces remain proposals. This follows the bounded native lock-order experiment and its diagnostic profiling; it does not select a new write interface.
 
 ## Goal and current flow
 
@@ -128,6 +128,48 @@ If Option D is attempted, explicitly test worker-generated files uploaded before
 ### 5. Repeat sustained maintenance tests
 
 Only after functional/recovery checks and short matched measurements justify the candidate, repeat the same sequential 15-minute workloads at 6 and 8 transactions/second, with fresh volumes, the existing CPU/memory/no-swap limits, and maintenance enabled. Retain failed envelopes and compare backlog trajectories as well as final drain. Follow with longer soaks and broader contention before making production capacity claims.
+
+## Efficient investigation of late-run slowdown
+
+The [reader/load qualification](../performance/wal-direct-selective-repeat.md)
+owns the observed failures. Investigate the late slowdown with bounded,
+automated experiments rather than interactive log polling:
+
+1. **Reuse existing telemetry first.** Run
+   `tools/analyze_late_publication.py RESULT --output ANALYSIS.json` once.
+   It writes JSON and a six-row Markdown report covering publication rate,
+   backlog, per-service CPU deltas, process PSS, file cache, memory-limit events,
+   file counts and sampled waits. The existing hour shows roughly 8 TX/s early
+   and 6.7 TX/s late, alongside engine memory-limit/reclaim events. Mean CPU
+   remains below either one-core quota; bursts/throttling remain unmeasured.
+   This is correlation, not a proven cause or a completed-workload CPU total.
+2. **Run one decisive control.** Use the corrected v17 runtime for one hour at
+   8 TX/s with readers off. Keep source data, maintenance, CPU/RAM/no-swap caps,
+   telemetry and the 90-second drain deadline unchanged. The unattended runner
+   checks all seven executable harness hashes and image/native identities
+   against the previous reader run before comparing outcomes.
+3. **Choose the next experiment from that result.** If similar late growth
+   persists without readers, focus on catalog/maintenance and memory behavior.
+   If it disappears, isolate reader/session memory with one controlled reader
+   lifecycle experiment. Add CPU-throttle, I/O or memory-stall counters only
+   when existing data cannot distinguish the remaining hypotheses, and use
+   identical collectors in subsequent comparisons. Use short early/late native
+   profiling windows only if attribution still needs them.
+   Small or ambiguous differences require one reversed-order confirmation
+   before treating them as an optimization target.
+4. **Keep agent involvement bounded.** Logs stay on disk. The job writes
+   `status.json` at start, every ten minutes and exit, then automatically emits
+   `analysis.json`, `analysis.md` and the same analysis for its baseline. Review
+   startup validity and the final summary; inspect raw logs only on an invalid
+   run or a specific unresolved question. No periodic model-driven log tails.
+
+Run `tests/local_iceberg/wal_direct_late_job.py --baseline RESULT --readers off`
+with the same three pinned image environment variables as the qualification.
+On macOS, wrap it with `caffeinate -i`. `--smoke` uses 300 transactions to check
+the runner before spending an hour. Each job has a 70-minute wall budget,
+normal failure cleanup and a distinct `passed`, `drain_timeout` or `invalid`
+outcome. A timeout remains a failed load envelope; counters from its observed
+windows must not become a completed-workload CPU comparison.
 
 ## Decision
 
