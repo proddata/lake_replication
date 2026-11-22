@@ -27,6 +27,7 @@ def main():
     parser.add_argument('--baseline', required=True, type=Path)
     parser.add_argument('--readers', choices=['off', 'on'], default='off')
     parser.add_argument('--smoke', action='store_true')
+    parser.add_argument('--engine-memory-mib', type=int, choices=[2048, 3072, 4096])
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     baseline = json.loads(args.baseline.read_text())
@@ -38,6 +39,11 @@ def main():
         started_utc=datetime.now(timezone.utc).isoformat(),
         baseline=str(args.baseline), baseline_sha256=hashlib.sha256(args.baseline.read_bytes()).hexdigest(),
         hard_wall_seconds=4200, smoke=args.smoke)
+    engine_bytes = args.engine_memory_mib * 2**20 if args.engine_memory_mib else None
+    if engine_bytes:
+        status['intervention'] = dict(service='pgduck', memory_max=engine_bytes,
+            baseline_memory_max=baseline['measurement']['before']['pgduck']['memory_max'],
+            query_budget='unchanged')
 
     def save():
         temp = output / 'status.tmp'
@@ -46,11 +52,15 @@ def main():
 
     save()
     try:
+        if engine_bytes and (args.readers == 'on') != baseline['concurrent_reader']['enabled']:
+            raise RuntimeError('memory control must keep reader presence unchanged')
         inputs = {'tests/local_iceberg/' + name for name in CORE}
         inputs.update(['deploy/local/compose.yml', 'deploy/local/limits.compose.yml',
             'deploy/local/sizing.compose.yml', 'experiments/wal_direct/install.sql',
             'experiments/wal_direct/prelock/install.sql'])
         for module in list(sys.modules.values()):
+            if getattr(module, '__name__', None) == '__main__':
+                continue  # The controller is the declared experiment, not a benchmark dependency.
             name = getattr(module, '__file__', None)
             if name:
                 try:
@@ -80,9 +90,32 @@ def main():
         analyzer = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(analyzer)
         milestone_lock = threading.Lock()
+        overlay = None
+        if engine_bytes:
+            overlay = (output / 'engine-memory.compose.yml').resolve()
+            overlay.write_text('services:\n  pgduck:\n    mem_limit: ' + str(args.engine_memory_mib)
+                + 'm\n    memswap_limit: ' + str(args.engine_memory_mib) + 'm\n')
 
         class Control(SelectedMaintenance):
             last_milestone = 0
+
+            def __init__(self, *values):
+                super().__init__(*values)
+                if overlay:
+                    self.compose += ['-f', str(overlay)]
+                    self.evidence['comparison_scope'] = (
+                        'Pinned no-reader memory control; only engine container RAM/swap ceiling changes, '
+                        'with swap still disabled and internal query memory unchanged.')
+                    self.evidence['resource_intervention'] = dict(status['intervention'],
+                        overlay=overlay.read_text(),
+                        overlay_sha256=hashlib.sha256(overlay.read_bytes()).hexdigest())
+
+            def check(self, label, actual, expected):
+                # Adapt the inherited post-run budget assertion, not telemetry or workload.
+                # All mutation, recovery and other resource assertions remain intact.
+                if engine_bytes and label == 'pgduck uses the requested memory cap':
+                    expected = str(engine_bytes)
+                return super().check(label, actual, expected)
 
             def frontier(self):
                 elapsed = time.monotonic() - started
@@ -110,19 +143,24 @@ def main():
             raise RuntimeError('observed runtime/configuration differs from baseline')
         for service in ('postgres', 'pgduck'):
             for key in ('memory_max', 'swap_max', 'cpu_max'):
-                if (probe.evidence['measurement']['before'][service][key]
-                        != baseline['measurement']['before'][service][key]):
+                expected = baseline['measurement']['before'][service][key]
+                if engine_bytes and service == 'pgduck' and key == 'memory_max':
+                    expected = str(engine_bytes)
+                if probe.evidence['measurement']['before'][service][key] != expected:
                     raise RuntimeError('observed resource cap differs: ' + service + '/' + key)
         analysis = analyzer.summarize(evidence)
         (output / 'analysis.json').write_text(json.dumps(analysis, indent=2) + '\n')
         (output / 'analysis.md').write_text(analyzer.markdown(analysis))
         baseline_analysis = analyzer.summarize(args.baseline)
         (output / 'baseline-analysis.json').write_text(json.dumps(baseline_analysis, indent=2) + '\n')
+        (output / 'comparison.md').write_text(analyzer.comparison(baseline_analysis, analysis))
         invalid = (probe.evidence['cleanup_returncode'] != 0 or
                    (code and probe.evidence.get('error') != 'mirror failed to drain within its bounded timeout'))
         status.update(state='finished', outcome='invalid' if invalid else ('passed' if code == 0 else 'drain_timeout'),
             elapsed_wall_seconds=time.monotonic()-started, fixture_exit_code=code,
             error=probe.evidence.get('error'), analysis=str(output / 'analysis.md'))
+        status.update(published=analysis['last_published'], observed_source_commits=analysis['source_commits'],
+                      peak_backlog=analysis['peak_backlog'], comparison=str(output / 'comparison.md'))
         save()
         print('Final summary: ' + str(output / 'analysis.md'), flush=True)
         return 1 if invalid else 0

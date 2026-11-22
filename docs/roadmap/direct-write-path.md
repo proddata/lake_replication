@@ -171,6 +171,28 @@ normal failure cleanup and a distinct `passed`, `drain_timeout` or `invalid`
 outcome. A timeout remains a failed load envelope; counters from its observed
 windows must not become a completed-workload CPU comparison.
 
+The 22 November no-reader control also misses its deadline (28,297/28,800
+published), with late throughput about 7.26 TX/s. Readers therefore contribute
+to the observed pressure but are not necessary for the late slowdown.
+
+The next single-factor control uses that no-reader run as its baseline and
+raises only the engine container ceiling from 2 to 3 GiB:
+`wal_direct_late_job.py --baseline RESULT --readers off --engine-memory-mib 3072`.
+The engine's 1536-MB internal query limit, both one-core quotas, PostgreSQL's
+512-MiB cap, no-swap policy, maintenance and deadline remain unchanged. A generated
+Compose overlay and its hash are retained; the inherited post-run memory-cap
+assertion checks the declared new ceiling, while telemetry remains unmodified.
+The controller's experiment policy is versioned separately from the frozen
+measurement dependencies.
+
+If memory-max events disappear and late throughput recovers, confirm the
+memory-pressure hypothesis before selecting a cache/resource change. If events
+disappear but throughput still falls, target maintenance/catalog work next.
+If process memory simply grows into the new ceiling, investigate retention or
+cache lifetime rather than treating more RAM as a fix. The runner emits one
+`comparison.md` alongside the individual reports and updates final published
+counts in `status.json`; no live log review is needed.
+
 ## Decision
 
 First measure conversion costs alongside metadata and maintenance, then select the smallest change supported by those measurements. Prefer a shared native typed handoff if CSV accounts for a material cost and the replacement preserves bounded resources and existing native commit semantics. Consider a broader change-batch API only if JSON/per-operation execution remains expensive enough to justify its additional correctness surface. Worker-owned Parquet generation is a later option with a substantially larger integration burden.

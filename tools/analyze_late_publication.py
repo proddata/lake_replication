@@ -51,6 +51,11 @@ def summarize(path):
         images=data['images'], readers=data.get('concurrent_reader', {}).get('enabled', False),
         offered_transactions_per_second=data.get('offered_transactions_per_second'),
         source_commits=measurement.get('application_commits'), windows=windows,
+        resource_intervention=data.get('resource_intervention'),
+        configured_caps={service: {key: measurement['before'][service][key]
+            for key in ['memory_max', 'swap_max', 'cpu_max']} for service in measurement.get('before', {})},
+        last_published=files[-1]['published_source_transactions'] if files else None,
+        peak_backlog=max([s['observed_application_commits']-s['published_application_commits'] for s in samples]+[0]),
         limits=['Window deltas describe observed partial intervals, not completed-workload CPU totals.',
                 'Mean CPU below quota does not exclude bursts or throttling; those counters were not collected.',
                 'memory.events max counts limit/reclaim pressure, not OOM kills.',
@@ -72,6 +77,26 @@ def markdown(result):
             f"{engine['peak_process_pss_mib']:.1f} | {engine['memory_max_events_delta']} |")
     lines.extend(['', *['- ' + limit for limit in result['limits']], ''])
     return '\n'.join(lines)
+
+
+def comparison(baseline, candidate):
+    lines = ['# Late-publication control comparison', '',
+        f"Baseline: {baseline['status']}; control: {candidate['status']}. "
+        f"Final published: {baseline['last_published']} / {candidate['last_published']}.",
+        f"Engine memory caps, bytes: {baseline['configured_caps']['pgduck']['memory_max']} / "
+        f"{candidate['configured_caps']['pgduck']['memory_max']}.", '',
+        '| Minutes | Baseline/control TX/s | Baseline/control peak queue | Baseline/control engine memory-max events |',
+        '| --- | ---: | ---: | ---: |']
+    for a, b in zip(baseline['windows'], candidate['windows']):
+        if a['minutes'] != b['minutes']:
+            raise ValueError('unaligned analysis windows')
+        lines.append(f"| {a['minutes'][0]}–{a['minutes'][1]} | "
+            f"{a['published_transactions_per_second']:.2f} / {b['published_transactions_per_second']:.2f} | "
+            f"{a['peak_backlog']} / {b['peak_backlog']} | "
+            f"{a['resources']['pgduck']['memory_max_events_delta']} / "
+            f"{b['resources']['pgduck']['memory_max_events_delta']} |")
+    return '\n'.join(lines + ['', 'Observed intervals only; partial windows are diagnostic. '
+        'Memory-limit events are pressure signals, not causal proof. See individual analyses for durations and limits.', ''])
 
 
 if __name__ == '__main__':
