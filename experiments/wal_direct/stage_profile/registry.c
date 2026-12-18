@@ -1,5 +1,6 @@
 /* Private diagnostics; compiled into pg_lake_engine only in the child image. */
 #include "storage/ipc.h"
+#include "access/xact.h"
 #include "utils/guc.h"
 #include "utils/fmgrprotos.h"
 #include "utils/memutils.h"
@@ -9,6 +10,7 @@
 
 bool LnpEnabled = false;
 static bool LnpRecording = false, LnpRegistered = false;
+static bool LnpTransactionMode = false, LnpXactRegistered = false;
 static char LnpBoundary[64];
 static double LnpStartedWall, LnpStartedCpu;
 static int LnpDepth;
@@ -70,18 +72,32 @@ static void LnpExit(int code, Datum arg) {
  }
  appendStringInfo(&out,"],\"aborted_calls\":%llu}",(unsigned long long)LnpAborts);
  elog(LOG,"lake_native_profile %s",out.data);
+ pfree(out.data);
+}
+static void LnpFinishTransaction(XactEvent event, void *arg) {
+ if (!LnpTransactionMode || !LnpRecording) return;
+ if (event == XACT_EVENT_COMMIT)
+  LnpExit(0, (Datum) 0);
+ else if (event != XACT_EVENT_ABORT)
+  return;
+ LnpRecording = LnpEnabled = false;
 }
 PG_FUNCTION_INFO_V1(lake_direct_stage_profile);
 Datum lake_direct_stage_profile(PG_FUNCTION_ARGS) {
  int mode = PG_GETARG_INT32(0);
  if (!superuser()) elog(ERROR,"native profile requires superuser");
- if (mode != 1 && mode != 2) elog(ERROR,"invalid native profile mode");
+ if (mode < 1 || mode > 3) elog(ERROR,"invalid native profile mode");
  if (LnpRecording) elog(ERROR,"one profiled publication per backend required");
  memset(LnpCounters,0,sizeof(LnpCounters)); LnpDepth=0; LnpAborts=0;
  const char *boundary = GetConfigOption("lake_direct.profile_boundary",false,false);
  strlcpy(LnpBoundary,boundary,sizeof(LnpBoundary));
- if (!LnpRegistered) { on_proc_exit(LnpExit,0); LnpRegistered=true; }
+ LnpTransactionMode = mode == 3;
+ if (LnpTransactionMode && !LnpXactRegistered) {
+  RegisterXactCallback(LnpFinishTransaction, NULL);
+  LnpXactRegistered = true;
+ }
+ if (!LnpTransactionMode && !LnpRegistered) { on_proc_exit(LnpExit,0); LnpRegistered=true; }
  LnpStartedWall=LnpClock(CLOCK_MONOTONIC); LnpStartedCpu=LnpClock(CLOCK_PROCESS_CPUTIME_ID);
- LnpRecording=true; LnpEnabled=(mode==1);
+ LnpRecording=true; LnpEnabled=(mode!=2);
  PG_RETURN_VOID();
 }

@@ -193,6 +193,25 @@ cache lifetime rather than treating more RAM as a fix. The runner emits one
 `comparison.md` alongside the individual reports and updates final published
 counts in `status.json`; no live log review is needed.
 
+The 3 GiB control recorded zero engine memory-limit events, yet averaged
+7.07 TX/s in the last ten minutes (2 GiB: 7.26) and missed the drain deadline
+at 27,993 of 28,800 transactions. Offline analysis found that median native
+vacuum elapsed time rose from 0.27 to 9.22 seconds on mirror A and from 2.42
+to 7.93 seconds on mirror B, comparing each table's first and last quarters
+of completed vacuum events. Both tables show a similar increase in the 2 GiB
+run. The peak summed file count at 3 GiB reached 1,285 during minutes 20–30
+and stayed at 1,157 in each subsequent ten-minute window. These are local
+observations. Vacuum wall time includes waiting, and file peaks do not measure
+how many catalog entries each mutation examines.
+
+Collect short publishing-backend CPU samples before and after the slowdown
+on the same selective-statistics and snapshot-repair runtime. Measure catalog
+CPU seconds and entries examined per published transaction alongside vacuum
+elapsed time and lock waits. The existing fixed-batch stage fixture disables
+autovacuum, so reuse its counters in the offered-load fixture for this
+comparison. Retain the 3 GiB result locally under SHA-256
+`5e9b3d4771719eaafbb6b32fb4e20ec4363b7d374bec5e47c67957b76247799b`.
+
 ## Decision
 
 First measure conversion costs alongside metadata and maintenance, then select the smallest change supported by those measurements. Prefer a shared native typed handoff if CSV accounts for a material cost and the replacement preserves bounded resources and existing native commit semantics. Consider a broader change-batch API only if JSON/per-operation execution remains expensive enough to justify its additional correctness surface. Worker-owned Parquet generation is a later option with a substantially larger integration burden.

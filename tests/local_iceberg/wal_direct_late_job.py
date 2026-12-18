@@ -7,6 +7,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -28,6 +29,7 @@ def main():
     parser.add_argument('--readers', choices=['off', 'on'], default='off')
     parser.add_argument('--smoke', action='store_true')
     parser.add_argument('--engine-memory-mib', type=int, choices=[2048, 3072, 4096])
+    parser.add_argument('--profile-image')
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     baseline = json.loads(args.baseline.read_text())
@@ -73,12 +75,21 @@ def main():
             if hashlib.sha256((ROOT / key).read_bytes()).hexdigest() != baseline['files_sha256'][key]:
                 raise RuntimeError('baseline executable harness differs: ' + key)
         status['checked_source_inputs'] = sorted(inputs)
+        base_layers = None
         for key, identity in baseline['images'].items():
             reference = os.environ[key]
             actual = json.loads(subprocess.check_output(['docker', 'image', 'inspect', reference],
                                                         text=True, timeout=30))[0]
             if actual['Id'] != identity['id']:
                 raise RuntimeError('baseline image differs: ' + key)
+            if key == 'PUSH_PG_LAKE_IMAGE':
+                base_layers = actual['RootFS']['Layers']
+        if args.profile_image:
+            child = json.loads(subprocess.check_output(
+                ['docker', 'image', 'inspect', args.profile_image], text=True, timeout=30))[0]
+            if not base_layers or child['RootFS']['Layers'][:len(base_layers)] != base_layers:
+                raise RuntimeError('profile image must derive from the pinned baseline image')
+            os.environ['PUSH_PG_LAKE_IMAGE'] = args.profile_image
         if not baseline.get('statement_snapshot') or not baseline.get('selective_stats'):
             raise RuntimeError('baseline must use both native repairs')
         for key in ('WAL_DIRECT_PRELOCK', 'WAL_DIRECT_SELECTIVE_STATS', 'WAL_DIRECT_STATEMENT_SNAPSHOT'):
@@ -117,6 +128,46 @@ def main():
                     expected = str(engine_bytes)
                 return super().check(label, actual, expected)
 
+            def start_subscription(self):
+                if args.profile_image:
+                    self.evidence['stage_profile_runtime'] = json.loads(self.command([
+                        'docker', 'run', '--rm', '--entrypoint', 'cat', child['Id'],
+                        '/usr/share/pg_lake/lake-direct-stage-profile.json']).stdout)
+                    early, late, width = (4, 20, 10) if args.smoke else (540, 2940, 120)
+                    self.sql(f"""
+                      CREATE FUNCTION lake_direct.stage_profile(integer) RETURNS void
+                        AS '$libdir/pg_lake_engine','lake_direct_stage_profile' LANGUAGE C STRICT;
+                      REVOKE ALL ON FUNCTION lake_direct.stage_profile(integer) FROM PUBLIC;
+                      ALTER FUNCTION lake_direct.publish(pg_lsn,pg_lsn,pg_lsn,jsonb,bigint)
+                        RENAME TO profile_original_publish;
+                      CREATE FUNCTION lake_direct.publish(p_previous pg_lsn,p_commit pg_lsn,
+                        p_end pg_lsn,p_changes jsonb,p_transactions bigint DEFAULT 1)
+                        RETURNS boolean LANGUAGE plpgsql SET search_path=pg_catalog,lake_direct AS $$
+                      DECLARE elapsed double precision := extract(epoch FROM clock_timestamp()) - {time.time()};
+                              sample text;
+                      BEGIN
+                        sample := CASE
+                          WHEN elapsed >= {early} AND elapsed < {early + width} THEN 'early'
+                          WHEN elapsed >= {late} AND elapsed < {late + width} THEN 'late'
+                        END;
+                        IF sample IS NOT NULL THEN
+                          PERFORM set_config('lake_direct.profile_boundary',
+                            concat_ws(':',sample,p_end,p_transactions),true);
+                          PERFORM lake_direct.stage_profile(3);
+                        END IF;
+                        RETURN lake_direct.profile_original_publish(p_previous,p_commit,p_end,p_changes,p_transactions);
+                      END $$;
+                      REVOKE ALL ON FUNCTION lake_direct.publish(pg_lsn,pg_lsn,pg_lsn,jsonb,bigint) FROM PUBLIC;
+                    """)
+                super().start_subscription()
+
+            def collect_maintenance(self):
+                super().collect_maintenance()
+                if args.profile_image:
+                    logs = self.command(self.compose + ['logs', '--no-color', 'postgres']).stdout
+                    self.evidence['native_profiles'] = [
+                        json.loads(record) for record in re.findall(r'lake_native_profile (\{[^\n]+\})', logs)]
+
             def frontier(self):
                 elapsed = time.monotonic() - started
                 if elapsed > 4200:
@@ -137,7 +188,13 @@ def main():
         with (output / 'run.log').open('w') as log, contextlib.redirect_stdout(log), contextlib.redirect_stderr(log):
             code = probe.run()
         evidence = probe.output / 'results.json'
-        if (probe.evidence['images'] != baseline['images'] or
+        expected_images = dict(baseline['images'])
+        if args.profile_image:
+            actual_image = probe.evidence['images']['PUSH_PG_LAKE_IMAGE']
+            if actual_image['id'] != child['Id']:
+                raise RuntimeError('observed profile image differs')
+            expected_images['PUSH_PG_LAKE_IMAGE'] = actual_image
+        if (probe.evidence['images'] != expected_images or
                 probe.evidence.get('reader_snapshot_native_runtime') != baseline['reader_snapshot_native_runtime'] or
                 probe.evidence.get('writer_configuration') != baseline['writer_configuration']):
             raise RuntimeError('observed runtime/configuration differs from baseline')
@@ -149,6 +206,27 @@ def main():
                 if probe.evidence['measurement']['before'][service][key] != expected:
                     raise RuntimeError('observed resource cap differs: ' + service + '/' + key)
         analysis = analyzer.summarize(evidence)
+        if args.profile_image:
+            records = probe.evidence['native_profiles']
+            summaries = {}
+            for window in ('early', 'late'):
+                batch = [r for r in records if r['boundary'].startswith(window + ':')]
+                if len(batch) < 2 or any(r['exit_code'] or r['unfinished_depth'] or r['aborted_calls'] for r in batch):
+                    raise RuntimeError('missing or incomplete profiles in ' + window)
+                boundaries = {r['boundary'] for r in batch}
+                if len(boundaries) != len(batch):
+                    raise RuntimeError('duplicate profile boundaries in ' + window)
+                transactions = sum(int(r['boundary'].rsplit(':', 1)[1]) for r in batch)
+                catalog = [s for r in batch for s in r['stages'] if s['name'] == 'catalog_load']
+                if not catalog or transactions <= 0:
+                    raise RuntimeError('missing catalog measurements in ' + window)
+                summaries[window] = dict(
+                    batches=len(batch), transactions=transactions,
+                    catalog_cpu_seconds_per_transaction=sum(s['backend_cpu_seconds'] for s in catalog) / transactions,
+                    catalog_wall_seconds_per_transaction=sum(s['wall_seconds'] for s in catalog) / transactions,
+                    catalog_entries_per_transaction=sum(s['amount'] for s in catalog) / transactions,
+                    backend_cpu_seconds_per_transaction=sum(r['backend_cpu_seconds'] for r in batch) / transactions)
+            (output / 'profile-summary.json').write_text(json.dumps(summaries, indent=2) + '\n')
         (output / 'analysis.json').write_text(json.dumps(analysis, indent=2) + '\n')
         (output / 'analysis.md').write_text(analyzer.markdown(analysis))
         baseline_analysis = analyzer.summarize(args.baseline)

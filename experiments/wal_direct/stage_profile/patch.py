@@ -17,6 +17,13 @@ expected={
 }
 prelock=json.loads(Path('/usr/share/pg_lake/lake-direct-prelock-prototype.json').read_text())
 expected['pg_lake_table/src/fdw/writable_table.c']=prelock['source_after_sha256']
+selective_marker=Path('/usr/share/pg_lake/lake-direct-selective-stats.json')
+if selective_marker.exists():
+ selective=json.loads(selective_marker.read_text())
+ for name in ('pg_lake_table/src/fdw/data_files_catalog.c','pg_lake_table/src/fdw/data_file_pruning.c'):
+  identity=selective['sources'][name]
+  if identity['before']!=expected[name]:raise RuntimeError('unsupported selective statistics origin: '+name)
+  expected[name]=identity['after']
 functions={
  'pg_lake_engine/src/csv/csv_writer.c': [('CopyOneRowTo',0,'1'),('CopySendEndOfRow',1,'cstate->fe_msgbuf->len'),('copy_dest_startup',2,'0'),('copy_dest_shutdown',3,'0')],
  'pg_lake_engine/src/pgduck/write_data.c':[('ConvertCSVFileTo',4,'0'),('WriteQueryResultTo',5,'0')],
@@ -26,6 +33,10 @@ functions={
  'pg_lake_table/src/fdw/data_file_pruning.c':[('PruneDataFiles',9,'0')],
  'pg_lake_table/src/fdw/writable_table.c':[('PrepareCSVInsertion',10,'rowCount'),('ApplyDataFileModifications',11,'0'),('LockTableForUpdate',12,'0'),('PrepareToAddQueryResultToTable',13,'0'),('ApplyMetadataChanges',17,'0'),('ApplyInsertFile',18,'0'),('ApplyDeleteFile',19,'0')],
 }
+if selective_marker.exists():
+ # Both selective mutation scans and ordinary catalog reads call this implementation.
+ functions['pg_lake_table/src/fdw/data_files_catalog.c']=[
+  ('LakeDirectCatalogFiles',8,'0')]
 record=dict(diagnostic_only=True,scope='Private opt-in native stage wall/process-CPU timers; original function signatures and results preserved',sources={},libraries={})
 for name,entries in functions.items():
  p=base/name;raw=p.read_bytes();digest=hashlib.sha256(raw).hexdigest()
@@ -46,6 +57,8 @@ for name,entries in functions.items():
   wrapper=f'\n{ret}\n{function}({params})\n{{\n if (!LnpEnabled) {{ {direct} }}\n LnpMark mark=LnpEnter(); uint64 amount={amount};\n {invocation}\n LnpLeave(mark,{metric},amount); {tail}\n}}\n'
   if metric==1:
    wrapper=wrapper.replace('uint64 amount=cstate->fe_msgbuf->len;', 'uint64 beforeBytes=cstate->bytes_processed;').replace('LnpLeave(mark,1,amount);','LnpLeave(mark,1,cstate->bytes_processed-beforeBytes);')
+  if function=='LakeDirectCatalogFiles':
+   wrapper=wrapper.replace('LnpLeave(mark,8,amount);','LnpLeave(mark,8,hash_get_num_entries(value));')
   prototype=match[0][:-2]+';\n'
   s=s[:match.start()]+prototype+match[0].replace(function+'(','LnpOriginal'+function+'(',1)+s[match.end():]+wrapper
  if name.endswith('/csv_writer.c'):s+='\n'+Path('/opt/lake-native-profile/registry.c').read_text()

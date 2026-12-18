@@ -14,6 +14,18 @@ exit after COMMIT; parsing the incoming request before that point is excluded.
 Other PostgreSQL processes, engine CPU and storage CPU are outside these
 backend counters. Existing cgroup observations remain separate.
 
+For an offered-load run with native maintenance, build this image with
+`--build-arg BASE_IMAGE=lake-local-iceberg:wal-direct-read-snapshot-v17`.
+Pass the child tag as `--profile-image` to `wal_direct_late_job.py`, keeping
+`PUSH_PG_LAKE_IMAGE` set to the baseline tag. Use the 3 GiB control as the
+baseline and pass `--engine-memory-mib 3072`. The loader checks the parent
+image layers, samples around minutes 10 and 50 and writes
+`profile-summary.json`. Use `--smoke` to check two abbreviated windows.
+The offered-load mode reports at transaction commit so the persistent backend
+can measure successive batches. For selective statistics builds, the catalog
+count is the number of entries returned by the shared loader, including
+repeated loads. The count excludes rows filtered out within the SQL executor.
+
 Build the optional image:
 
 ```sh
