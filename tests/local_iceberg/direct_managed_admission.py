@@ -23,6 +23,17 @@ class ManagedAdmission(LocalIcebergProbe):
                        competing.returncode != 0 and '55P03' in competing.stderr, True)
             self.sql("SET lock_timeout='250ms'; SELECT lake_replication.lock_target_claim('independent_mirror')")
             holder.query('ROLLBACK')
+        with closing(Session(self.sql_args())) as holder:
+            holder.query("BEGIN; SELECT lake_replication.lock_target_claim('iceberg_mirror')")
+            for statement in (
+                "UPDATE lake_replication.worker_launch_config SET destination_schema=destination_schema",
+                "UPDATE lake_replication.relations SET destination_relation=destination_relation "
+                "WHERE destination_relation IS NOT NULL",
+            ):
+                blocked = self.sql("SET lock_timeout='250ms'; " + statement, required=False)
+                self.check('journal writer participates in target fence',
+                           blocked.returncode != 0 and '55P03' in blocked.stderr, True)
+            holder.query('ROLLBACK')
         subscription, generation = self.value("""
             SELECT subscription_id || ':' || config_generation
             FROM lake_replication.subscriptions
@@ -53,6 +64,17 @@ class ManagedAdmission(LocalIcebergProbe):
             JOIN lake_replication.sources src USING(source_id)
             JOIN lake_replication.worker_launch_config launch USING(subscription_id)
             WHERE s.subscription_id={subscription};
+            DO $$ BEGIN
+                BEGIN
+                    UPDATE lake_replication.worker_launch_config
+                    SET destination_schema=destination_schema WHERE subscription_id={subscription};
+                    RAISE EXCEPTION 'journal launch bypassed native ownership';
+                EXCEPTION WHEN object_not_in_prerequisite_state THEN
+                    IF SQLERRM <> 'journal launch conflicts with a native target claim' THEN
+                        RAISE;
+                    END IF;
+                END;
+            END $$;
             DO $$ BEGIN
                 BEGIN
                     UPDATE lake_replication.relations SET destination_relation=destination_relation

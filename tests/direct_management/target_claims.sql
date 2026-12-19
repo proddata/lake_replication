@@ -1,9 +1,8 @@
 -- Disposable cross-mode preflight. Install after managed_admission.sql.
 -- Native bootstrap reserves an entire schema. Journal workers may already
 -- have mapped tables there or may create them later from launch configuration.
--- The journal mapping guard participates in the schema fence. The native
--- controller must acquire it before checking and inserting a reservation.
--- Journal launch registration and target DDL still need runtime integration.
+-- Both reservation and journal metadata writes participate in the schema fence.
+-- Target DDL and lifecycle cutover remain outside this disposable overlay.
 BEGIN;
 CREATE TABLE lake_replication.target_claim_fence (target_schema name PRIMARY KEY);
 REVOKE ALL ON lake_replication.target_claim_fence FROM PUBLIC;
@@ -72,4 +71,38 @@ REVOKE ALL ON FUNCTION lake_replication.guard_journal_target_claim() FROM PUBLIC
 CREATE TRIGGER guard_journal_target_claim
 BEFORE INSERT OR UPDATE OF destination_relation, subscription_id ON lake_replication.relations
 FOR EACH ROW EXECUTE FUNCTION lake_replication.guard_journal_target_claim();
+COMMIT;
+
+BEGIN;
+CREATE FUNCTION lake_replication.guard_native_reservation()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM lake_replication.assert_native_target_available(NEW.subscription_id, NEW.target_schema);
+    RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.guard_native_reservation() FROM PUBLIC;
+CREATE TRIGGER guard_native_reservation
+BEFORE INSERT OR UPDATE OF subscription_id, target_schema ON lake_replication.native_registration
+FOR EACH ROW EXECUTE FUNCTION lake_replication.guard_native_reservation();
+
+CREATE FUNCTION lake_replication.guard_journal_launch_target()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NEW.destination_database = current_database() THEN
+        PERFORM lake_replication.lock_target_claim(NEW.destination_schema::name);
+        IF EXISTS (
+            SELECT FROM lake_replication.native_registration n
+            WHERE n.target_schema = NEW.destination_schema::name
+        ) THEN
+            RAISE EXCEPTION 'journal launch conflicts with a native target claim'
+                USING ERRCODE = '55000';
+        END IF;
+    END IF;
+    RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.guard_journal_launch_target() FROM PUBLIC;
+CREATE TRIGGER guard_journal_launch_target
+BEFORE INSERT OR UPDATE OF subscription_id, destination_database, destination_schema
+ON lake_replication.worker_launch_config
+FOR EACH ROW EXECUTE FUNCTION lake_replication.guard_journal_launch_target();
 COMMIT;
