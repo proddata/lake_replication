@@ -21,3 +21,19 @@ Both tables ended with 100 rows each and matched ordered replay exactly, includi
 ## Catalog and maintenance
 
 See the [extended file-count comparison](../performance/wal-direct-late-catalog.md#extending-the-compaction-comparison-to-192-transactions) for the reversed trials. The private experiments leave the packaged journal default unchanged.
+
+## Ordinary WAL comparison
+
+The [isolated WAL harness](../../experiments/wal_direct/consolidation/README.md#disposable-ordinary-wal-overlay) repeated the mixed workload with pgoutput, the unchanged direct worker and wave2-guard. Each fresh arm began with four matching rows per table and two files. The [manifest](../evidence/2026-12-19-native-fold.json) records 80 direct checks and 21 packaged journal checks, all passing. The harness gained the paced option between trials. The overlay SQL stayed fixed.
+
+| Mode | 32 prequeued commits, worker seconds | Final files | 128 commits targeting 8/s, final drain seconds | Final files |
+|---|---:|---:|---:|---:|
+| Ordered | 2.583 | 130 | 2.757 | 514 |
+| Folded | 1.251 | 130 | 1.289 | 514 |
+| Folded and grouped | 0.274 | 6 | 0.178 | 30 |
+
+Both mirrors matched their source tables with EXCEPT ALL in both directions. Each publication covered 32 commits and 384 original changes. Paced runs reversed the arm order and completed four publications with feedback at the final checkpoint. Worker seconds include process launch and exit. Final drain measures time from source client exit until worker exit. These single observations cannot establish steady-state throughput, application latency or a freshness guarantee.
+
+In grouped mode a rolled-back SQL test rejected invalid chains, missing keys, a canceled insert on an existing key, incomplete updates, changed keys and TRUNCATE. A fully canceled batch advanced counters. An exact retry returned without reapplication. Changes to the original payload with the same final effect, previous position, commit position or transaction count failed. A separate worker exit after publication left feedback behind. Restart applied the next transaction once and preserved exact rows.
+
+Exclusive mirror access is assumed. The stream row serializes cooperating publishers only. Managed ownership, power loss, large mirrors, streamed transactions, reader visibility during maintenance and five-minute publication remain unqualified.

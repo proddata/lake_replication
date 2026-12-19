@@ -1,0 +1,140 @@
+{
+  "scope": "Local arm64 disposable mirrors, one run per mode and workload. Raw results under .qualification/<project>/results.json. No release qualification.",
+  "runs": [
+    {
+      "project": "lake-push-probe-20261219-124912-72f4df29",
+      "status": "passed",
+      "checks": 21,
+      "results_sha256": "b0f7a65637dfb9fec088e7ce4ffa478967b13787e5d0fbf4bd0311be7e21e3cb",
+      "workload": "journal regression"
+    },
+    {
+      "project": "lake-push-probe-20261219-124945-f420d7c0",
+      "status": "passed",
+      "mode": "ordered",
+      "files_before": 2,
+      "files_after": 130,
+      "worker_wall_seconds": 2.5826896249782294,
+      "start_lsn": "0/2060550",
+      "published_lsn": "0/2084650",
+      "feedback_lsn": "0/2084650",
+      "checks": 12,
+      "results_sha256": "44a1171b90680160dec96036e361df48a935bbde34f7f3725c824ea656d318c0",
+      "workload": "prequeued",
+      "harness_sha256": "fd99a4c1f275cc53607e317f4fe57614ef9a11ed29ee9697894391ce079fb733"
+    },
+    {
+      "project": "lake-push-probe-20261219-125007-96ffc56d",
+      "status": "passed",
+      "mode": "folded",
+      "files_before": 2,
+      "files_after": 130,
+      "worker_wall_seconds": 1.2506983329658397,
+      "start_lsn": "0/20642D0",
+      "published_lsn": "0/20883D0",
+      "feedback_lsn": "0/20883D0",
+      "checks": 13,
+      "results_sha256": "f264fd7c831496f40b11cf8242f522c1c7242861c8cf6a182e7ac3bd34f74989",
+      "workload": "prequeued",
+      "harness_sha256": "fd99a4c1f275cc53607e317f4fe57614ef9a11ed29ee9697894391ce079fb733"
+    },
+    {
+      "project": "lake-push-probe-20261219-125027-1617ac9f",
+      "status": "passed",
+      "mode": "grouped",
+      "files_before": 2,
+      "files_after": 6,
+      "worker_wall_seconds": 0.2740042500081472,
+      "start_lsn": "0/20642D0",
+      "published_lsn": "0/20883D0",
+      "feedback_lsn": "0/20883D0",
+      "checks": 26,
+      "results_sha256": "1134165696e792332988d49b76fde880dc847c958229c0b691c516420a79b9b5",
+      "workload": "prequeued",
+      "harness_sha256": "fd99a4c1f275cc53607e317f4fe57614ef9a11ed29ee9697894391ce079fb733"
+    },
+    {
+      "project": "lake-push-probe-20261219-125111-199c7667",
+      "status": "passed",
+      "mode": "grouped",
+      "files_before": 2,
+      "files_after": 30,
+      "source_seconds": 16.011439291993156,
+      "drain_seconds": 0.1782534159719944,
+      "start_lsn": "0/205FDC0",
+      "published_lsn": "0/21548B8",
+      "feedback_lsn": "0/21548B8",
+      "checks": 10,
+      "results_sha256": "7f0f6de9d1a1cbd087a53b078e4ee30f2096b3cab00be2a35a3a59ac5b78dabf",
+      "workload": "paced",
+      "harness_sha256": "bf7a464530f2fcb633fe51cc5ade78b6af9a37cd8f4a6bc131fa1566a16c183c"
+    },
+    {
+      "project": "lake-push-probe-20261219-125141-5be86ad7",
+      "status": "passed",
+      "mode": "folded",
+      "files_before": 2,
+      "files_after": 514,
+      "source_seconds": 16.01804954104591,
+      "drain_seconds": 1.288816791959107,
+      "start_lsn": "0/20642D0",
+      "published_lsn": "0/2286B78",
+      "feedback_lsn": "0/2286B78",
+      "checks": 10,
+      "results_sha256": "ee36f4f2f0cd6067276e43157fda42480c161b56d735f9fbe822ce5853fde07b",
+      "workload": "paced",
+      "harness_sha256": "bf7a464530f2fcb633fe51cc5ade78b6af9a37cd8f4a6bc131fa1566a16c183c"
+    },
+    {
+      "project": "lake-push-probe-20261219-125219-cb32bde2",
+      "status": "passed",
+      "mode": "ordered",
+      "files_before": 2,
+      "files_after": 514,
+      "source_seconds": 16.00940945802722,
+      "drain_seconds": 2.7570809589815326,
+      "start_lsn": "0/2060550",
+      "published_lsn": "0/282AC90",
+      "feedback_lsn": "0/282AC90",
+      "checks": 9,
+      "results_sha256": "b75611fdf42aba09005c7221bccd4538cecef97f076258b34ab3b539dc5b23cb",
+      "workload": "paced",
+      "harness_sha256": "bf7a464530f2fcb633fe51cc5ade78b6af9a37cd8f4a6bc131fa1566a16c183c"
+    }
+  ],
+  "source_commit": "5ac9a3cab36165787f87451124e5dbc680b3c182",
+  "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+  "images": {
+    "PUSH_PG_LAKE_IMAGE": {
+      "reference": "lake-local-iceberg:wave2-guard",
+      "id": "sha256:c7d390b285fb10fe8c2de725c67487eac64c9e160829ead9bafdba7221841954",
+      "architecture": "arm64",
+      "digests": [
+        "lake-local-iceberg@sha256:c7d390b285fb10fe8c2de725c67487eac64c9e160829ead9bafdba7221841954"
+      ]
+    },
+    "PUSH_STORAGE_IMAGE": {
+      "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+      "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+      "architecture": "arm64",
+      "digests": [
+        "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+      ]
+    },
+    "PUSH_STORAGE_INIT_IMAGE": {
+      "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+      "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+      "architecture": "arm64",
+      "digests": [
+        "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      ]
+    }
+  },
+  "direct_binary_sha256": "139f9fdd8b71996fc1d438e7303c5ef8e1eaf56f8d82f154b2c61196c945abff",
+  "sql_sha256": {
+    "experiments/wal_direct/install.sql": "4688aaed37414ebfc51f5f4f1e61bfaef529a726eeab2e30fa066c71a8391860",
+    "experiments/wal_direct/consolidation/publish.sql": "49f2688c1bf32b1108aeb1a96e6b80e1cf9893992303ed60944a3d8b1e699dc5",
+    "experiments/wal_direct/consolidation/fold.sql": "75d0b98e1e9d1b6c96746fd13564f996d95c1b70242daa20bb0c6595b7d0eb92",
+    "experiments/wal_direct/consolidation/retry.sql": "e817d1722ff65c54a8a28d07e7035fca7ec31a46f9987084be0151bdf89e1304"
+  }
+}

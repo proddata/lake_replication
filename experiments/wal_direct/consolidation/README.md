@@ -1,6 +1,6 @@
 # Consolidate changes for a current-state mirror
 
-This offline [asynchronous publication experiment](../../../docs/roadmap/async-publication.md) folds repeated writes to a single key across an atomic batch. No worker, journal, SQL publication function or WAL feedback runs here. The model assumes independent tables with no triggers, inter-key constraints, foreign keys, generated values, history consumers or concurrent writers. It explicitly trusts a frozen mapping for fixture relations 1 and 2 at schema version 1 with columns id bigint PRIMARY KEY and note text. The native implementation would need to verify these conditions before applying anything.
+This offline [asynchronous publication experiment](../../../docs/roadmap/async-publication.md) folds repeated writes to a single key across an atomic batch. The offline planner runs independently of SQL and WAL feedback. A separate disposable WAL comparison is described below. The model assumes independent tables with no triggers, inter-key constraints, foreign keys, generated values, history consumers or concurrent writers. It explicitly trusts a frozen mapping for fixture relations 1 and 2 at schema version 1 with columns id bigint PRIMARY KEY and note text. The native implementation would need to verify these conditions before applying anything.
 
 From the repository root run the following example. LSNs are unsigned integers in this fixture. The change objects follow the direct worker's [staging fields](../../../worker/src/staging.rs).
 
@@ -27,3 +27,18 @@ The [offline tests](../../../tests/performance/test_consolidation.py) compare ag
 With the private wave1-durable image and pinned storage environment from the [local checks](../../../docs/evidence/2026-12-19-native-wave2.json), run `python3 experiments/wal_direct/consolidation/check.py`. This separate harness maps the trusted synthetic keys to local relation OIDs, checks required initial counts in the applying transaction, and calls the private apply_payload routine on three independent pairs of mirrors. It verifies rollback, exact multiset equality, expected counts and rejection against an already changed target. The fixture assumes exclusive access. Its source positions are synthetic. It never creates a slot, writes progress or sends feedback. Keep it outside both replication workers.
 
 The third arm also groups surviving changes by destination and operation **only for this controlled fixture**. It verifies that each key appears at most once after folding. Independent keys on these two trigger-free tables have no cross-key constraints. This intentionally changes survivor order and would need its own eligibility checks in a real writer. The planner itself preserves survivor order. Never apply the grouped arm to history consumers or a general publication.
+
+## Disposable ordinary WAL overlay
+
+Use the image references from the [WAL comparison manifest](../../../docs/evidence/2026-12-19-native-fold.json) as PUSH_PG_LAKE_IMAGE, PUSH_STORAGE_IMAGE and PUSH_STORAGE_INIT_IMAGE. Verify the image IDs before use. Run from the repository root on an isolated Docker host.
+
+~~~sh
+python3 experiments/wal_direct/consolidation/wal_check.py
+python3 experiments/wal_direct/consolidation/wal_check.py --paced --modes grouped folded ordered
+~~~
+
+Each arm starts fresh with four matching rows per table, creates a slot, then publishes via the unchanged direct binary. Ordered uses the stock experiment SQL. The other arms install [fold.sql](fold.sql) and [publish.sql](publish.sql) only inside their disposable databases. The fixture sets a role default for new connections. Never apply these overrides to an existing deployment.
+
+The worker submits a flat JSONB array. The overlay hashes that original array together with the previous position, last commit and end positions and transaction count. It cannot recover intermediate transaction boundaries from that request. Under the stream row lock, an exact repeat of the latest request returns false before inspecting initial rows. A conflicting request at that position fails. New requests validate the mapping and frozen shapes, then check starting multiplicities including canceled keys. Effects and original progress commit together. Unsupported input fails the ordinary batch. Streamed chunks bypass this experiment.
+
+The native locks protect schema checks. They allow other DML. The isolated fixture provides exclusive writer access by construction. The receipt assumes a trusted worker and intact control tables. It provides no subscription generation fence. The initial-count joins may become expensive as mirrors grow. [Retry assertions](retry.sql) use synthetic positions inside a rollback, followed by a separate real worker exit after commit and before feedback. See the [results and limits](../../../docs/qualification/native-direct-followup.md#ordinary-wal-comparison).
