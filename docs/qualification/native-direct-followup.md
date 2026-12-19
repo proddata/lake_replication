@@ -109,3 +109,15 @@ The experimental direct worker now includes transient transport failures during 
 Connection startup now applies a five-second socket inactivity timeout to reads and writes, including TLS negotiation. Successful startup clears the timeouts before handing the connection to the worker. A loopback fixture accepted the startup packet and withheld a response. The direct worker timed out and retried, then exited on an explicit authentication rejection. The timeout applies per blocking socket operation. Whole-server restart qualification remains open.
 
 The startup retry path also recognizes PostgreSQL shutdown, crash shutdown and cannot-connect-now responses (57P01, 57P02 and 57P03) from the wire SQLSTATE field. A loopback fixture returned 57P03 then 28P01 with identical message text. The worker retried the first response and stopped on the authentication rejection.
+
+## Storage outage and invalidated WAL on 13d2c3a
+
+The ordinary and streamed [outage fixtures](../../tests/local_iceberg/wal_direct_outages.py) passed on the arm64 direct-outage-current image, manifest sha256:f3ffac17c74a9ed02ced3e36d7f2842273267b5d083c2fe8aa7f08f76a78df91. The workers were rebuilt from 13d2c3a over the direct-stream-reconnect runtime with the same pinned storage images.
+
+Both variants preserved their publication checkpoint and feedback during storage failure while source writes continued and retained WAL grew. An explicit worker restart after storage returned restored exact mirror equality. PostgreSQL then invalidated the slot with wal_removed under the fixture's 1 MiB retention setting. The worker rejected the invalidated history and preserved the last complete mirrors. An explicit fresh snapshot preserved the previous mirrors and resumed CDC on a new slot. Automatic storage recovery and full PostgreSQL restart remain open.
+
+| Passing fixture | Local qualification run | Results SHA-256 |
+| --- | --- | --- |
+| Streamed storage outage and WAL loss | lake-push-probe-20261219-154433-08f9adf9 | 8b5f9ec9c39369db7cd0c586443f3ce845118f21b7cbf72ebf264c9a8c69cf76 |
+| Ordinary storage outage and WAL loss | lake-push-probe-20261219-154537-577afc72 | 1b64b0bcef9e8707b22c49f27b1ca4fcc5f9c6ed130f31ca13920637bab22c0b |
+| Single-instance journal | lake-push-probe-20261219-154558-ad04775e | 9341b7c0b18f310c2f5df2d645d52c277d3b9a02c4009f3cb0c15916634d8805 |
