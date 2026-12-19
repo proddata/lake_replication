@@ -53,6 +53,17 @@ class ManagedAdmission(LocalIcebergProbe):
             JOIN lake_replication.sources src USING(source_id)
             JOIN lake_replication.worker_launch_config launch USING(subscription_id)
             WHERE s.subscription_id={subscription};
+            DO $$ BEGIN
+                BEGIN
+                    UPDATE lake_replication.relations SET destination_relation=destination_relation
+                    WHERE subscription_id={subscription} AND destination_relation IS NOT NULL;
+                    RAISE EXCEPTION 'journal mapping bypassed native ownership';
+                EXCEPTION WHEN object_not_in_prerequisite_state THEN
+                    IF SQLERRM <> 'journal mapping conflicts with a native target claim' THEN
+                        RAISE;
+                    END IF;
+                END;
+            END $$;
             UPDATE lake_replication.service_status SET desired_state='running'
                 WHERE subscription_id={subscription};
             UPDATE lake_replication.worker_launch_config SET desired_state='running'
