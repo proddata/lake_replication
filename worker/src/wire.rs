@@ -144,6 +144,8 @@ impl Client {
         let trace = crate::trace::QueryTrace::from_env(database, application_name);
         let stream = connect_tcp(address, CONNECT_TIMEOUT)?;
         stream.set_nodelay(true)?;
+        stream.set_read_timeout(Some(CONNECT_TIMEOUT))?;
+        stream.set_write_timeout(Some(CONNECT_TIMEOUT))?;
         Self::startup(
             Transport::Plain(stream),
             user,
@@ -167,6 +169,8 @@ impl Client {
         let trace = crate::trace::QueryTrace::from_env(database, application_name);
         let stream = connect_tcp(address, CONNECT_TIMEOUT)?;
         stream.set_nodelay(true)?;
+        stream.set_read_timeout(Some(CONNECT_TIMEOUT))?;
+        stream.set_write_timeout(Some(CONNECT_TIMEOUT))?;
         let stream = match tls {
             None => Transport::Plain(stream),
             Some(tls) => Transport::Tls(Box::new(tls_stream(stream, address, tls)?)),
@@ -325,6 +329,12 @@ impl Client {
                 }
             }
         }
+        let socket = match &client.stream {
+            Transport::Plain(stream) => stream,
+            Transport::Tls(stream) => &stream.sock,
+        };
+        socket.set_read_timeout(None)?;
+        socket.set_write_timeout(None)?;
         if let Some(trace) = &client.trace {
             trace.connected();
         }

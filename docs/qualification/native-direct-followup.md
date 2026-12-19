@@ -105,3 +105,5 @@ The streamed lost-reply test covered a successful COMMIT followed by a disconnec
 ## Startup transport retry
 
 The experimental direct worker now includes transient transport failures during sink or source connection setup in the existing three-retry budget. A local closed TCP endpoint verified that connection refusal consumes exactly three retries, then exits. Rust tests verify that authentication and protocol errors remain fatal. This check covers retry classification and exhaustion. PostgreSQL restart and storage outage qualification remain open.
+
+Connection startup now applies a five-second socket inactivity timeout to reads and writes, including TLS negotiation. Successful startup clears the timeouts before handing the connection to the worker. A loopback fixture accepted the startup packet and withheld a response. The direct worker timed out and retried, then exited on an explicit authentication rejection. The timeout applies per blocking socket operation. Whole-server restart qualification remains open.
