@@ -42,12 +42,17 @@ class ManagedGrouped(ManagedNative):
         self.wait(f'SELECT commits FROM lake_direct_{subscription}.stream', '1')
 
     def drop_and_verify(self, subscription):
+        self.change_and_wait(
+            'UPDATE native_source SET id=101 WHERE id=100')
+        self.change_and_wait(
+            'BEGIN; TRUNCATE native_source; INSERT INTO native_source VALUES (101,NULL); COMMIT')
+        self.wait_feedback(subscription)
         self.evidence['final_native_rows'] = self.value('''
             SELECT jsonb_agg(to_jsonb(m) ORDER BY id,note)::text
             FROM native_mirror.native_source m
         ''')
         self.check('original source commit count',
-                   self.value(f'SELECT commits FROM lake_direct_{subscription}.stream'), '4')
+                   self.value(f'SELECT commits FROM lake_direct_{subscription}.stream'), '6')
         super().drop_and_verify(subscription)
 
 
