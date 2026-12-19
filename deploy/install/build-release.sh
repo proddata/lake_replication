@@ -36,7 +36,7 @@ for arch in $arches; do
     esac
     stage="$work/$arch"
     mkdir -p "$stage"
-    PLATFORM="linux/$arch" VERSION="$version" REVISION="$revision" \
+    INCLUDE_NATIVE_DIRECT=0 PLATFORM="linux/$arch" VERSION="$version" REVISION="$revision" \
         "$script_dir/build-bundle.sh" "$stage"
     source_archive="$stage/lake_replication-$version.tar.gz"
     artifact="lake_replication-$version-linux-$arch.tar.gz"

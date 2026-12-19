@@ -30,6 +30,12 @@ The installer refuses PostgreSQL versions other than 18, an installation where
 architecture. `DESTDIR` is supported for package construction and filesystem
 tests. `PG_CONFIG` can select a specific PostgreSQL installation.
 
+Build the experimental native direct executables alongside the standard workers
+with `INCLUDE_NATIVE_DIRECT=1 make install-bundle`. This opt-in bundle defaults
+to `dist/native-direct/` and includes `lake-replication-direct` and
+`lake-replication-direct-init`. These binaries require explicit runtime opt-in
+and separately provisioned experimental SQL state.
+
 The bundle installs:
 
 - the receiver, publisher, initial-sync, and supervisor executables;

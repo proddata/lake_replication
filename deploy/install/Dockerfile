@@ -3,11 +3,21 @@ FROM rust:1.85-bookworm@sha256:e51d0265072d2d9d5d320f6a44dde6b9ef13653b035098feb
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY worker ./worker
-RUN cargo build --release --locked --bins \
-    && strip target/release/lake-replication-receiver \
-             target/release/lake-replication-publisher \
-             target/release/lake-replication-initial-sync \
-             target/release/lake-replication-supervisor
+ARG INCLUDE_NATIVE_DIRECT=0
+RUN set -eu; \
+    set -- lake-replication-receiver lake-replication-publisher \
+           lake-replication-initial-sync lake-replication-supervisor; \
+    case "$INCLUDE_NATIVE_DIRECT" in \
+        0) cargo build --release --locked --bins ;; \
+        1) cargo build --release --locked --bins --features wal-direct-prototype; \
+           set -- "$@" lake-replication-direct lake-replication-direct-init ;; \
+        *) echo 'INCLUDE_NATIVE_DIRECT must be 0 or 1' >&2; exit 1 ;; \
+    esac; \
+    mkdir /bundle-workers; \
+    for binary in "$@"; do \
+        strip "target/release/$binary"; \
+        cp "target/release/$binary" /bundle-workers/; \
+    done
 RUN apt-get update && apt-get install -y --no-install-recommends python3 \
     && rm -rf /var/lib/apt/lists/*
 COPY deploy/install/third-party-licenses.py /tools/third-party-licenses.py
@@ -29,12 +39,7 @@ ARG TARGETARCH
 ARG VERSION=0.1.0-beta.5
 ARG REVISION=unknown
 WORKDIR /bundle/lake_replication-${VERSION}
-COPY --from=worker-builder \
-    /src/target/release/lake-replication-receiver \
-    /src/target/release/lake-replication-publisher \
-    /src/target/release/lake-replication-initial-sync \
-    /src/target/release/lake-replication-supervisor \
-    payload/bin/
+COPY --from=worker-builder /bundle-workers/ payload/bin/
 COPY --from=extension-builder \
     /src/extensions/lake_replication/lake_replication.so \
     payload/lib/
