@@ -15,3 +15,9 @@ python3 tests/direct_management/lifecycle.py "$container"
 ~~~
 
 The harness observes the blocker PID before releasing an in-flight publication. Independent non-superuser sessions exercise service and launch locking in [the existing order](../../migrations/0028_initial_copy_leases.sql). The fixture assumes a trusted worker domain. Generation checks reject stale requests but do not authenticate a supervisor lease. A heap effect ledger models a transactional write. Actual Iceberg commits, replay authorization, slot retention, worker launch, credential rotation, upgrades and drop cleanup remain untested. No fixture object is installed by the extension.
+
+## Native stop and restart fixture
+
+Run python3 tests/local_iceberg/direct_native_lifecycle.py with the pinned local Iceberg runtime and storage images. The fixture installs native.sql after the ordinary direct bootstrap. It blocks a real publisher on the stream row, proves the stop session waits on the generation lock, then releases publication and checks that stop preserves the committed progress. A stopped generation and a stale generation cannot write the retained transaction. The next generation publishes it and catches up on feedback.
+
+The existing prototype superuser and singleton control tables limit this to a cooperative single-stream test. The role setting supplies a generation for the test. A production worker must derive authorization from server-side state bound to the session identity. The fixture verifies that rejected work cannot advance feedback beyond durable progress. Preventing a stale sender from transmitting even previously safe feedback requires fencing and reaping its replication session before takeover.

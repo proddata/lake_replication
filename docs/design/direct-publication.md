@@ -70,3 +70,9 @@ This proposal targets N9. The [transactional SQL model](../../tests/direct_manag
 The [concurrent lifecycle fixture](../../tests/direct_management/README.md) complements the sequential N4 model. It uses a heap ledger to check generation and progress fencing across sessions.
 
 N9 must exercise real concurrent takeover, stop during publication, grants, slot cleanup failure, upgrade and crash recovery. The original N4 model checks sequential state transitions only.
+
+### Worker grants for the managed implementation
+
+Use a subscription-bound sink login with EXECUTE on scoped admission, descriptor lookup, publish and replay-floor functions. Those functions resolve the subscription from server-side authorization and verify the session login, stream, generation and running state before accessing the mapping or targets. Grant the login neither direct DML on the progress tables or mirrors nor access to unfenced internal apply functions. Put privileged operations behind a dedicated function owner with a fixed search path, explicit object qualification and PUBLIC execution revoked. Keep lifecycle transitions and slot cleanup on the controller side.
+
+The source replication login needs PostgreSQL's REPLICATION attribute. That attribute grants replication capabilities beyond one publication. Keep its credentials separate from the sink login and treat source credential isolation as a deployment boundary. Test unrelated subscription reads and writes, direct internal apply, forged generation, and attempts to stop or advance a stream from the wrong login before enabling the managed path.
