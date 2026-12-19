@@ -1,6 +1,6 @@
 # Managed ordered and grouped publication on e265957
 
-On 19 December 2026 both strategies published 7,200 of 7,200 mixed transactions in one 15-minute pair. Grouped publication used 71.6% less combined PostgreSQL and pgduck CPU and served 81.8% fewer observed mirror object requests. Application p99 increased by 0.93 ms and median latency nearly doubled. Repeat with grouped first before attributing that latency change to the strategy. This single pair leaves the [one-hour concurrent-reader gate](../roadmap/native-direct.md#wave-3--qualify-the-integrated-candidate) open.
+On 19 December 2026 both strategies published 7,200 of 7,200 mixed transactions in one 15-minute pair. Grouped publication used 71.6% less combined PostgreSQL and pgduck CPU and served 81.8% fewer observed mirror object requests. Application p99 increased by 0.93 ms and median latency nearly doubled. The reverse pair reproduced the direction of the latency difference. Both pairs leave the [one-hour concurrent-reader gate](../roadmap/native-direct.md#wave-3--qualify-the-integrated-candidate) open.
 
 | Metric | Ordered first | Grouped second |
 | --- | ---: | ---: |
@@ -21,6 +21,25 @@ Each arm passed 27 checks. Both tables had 21,602 rows each. Sorted mirror rows 
 
 The controller selected the strategy. PostgreSQL recorded zero grouped planner calls for ordered and 754 for grouped including warmup. Ordered hit its 32-commit cap 131 times. Every grouped batch flushed on the interval. The comparison measures the whole managed path with the same limits and different realized batches. File counts depend on when maintenance runs.
 
+## Grouped first
+
+| Metric | Grouped first | Ordered second |
+| --- | ---: | ---: |
+| Client median / p95 / p99 (ms) | 2.36 / 4.46 / 6.46 | 1.28 / 3.82 / 6.16 |
+| Combined CPU (s) | 199.94 | 726.26 |
+| Drain through feedback (s) | 0.46 | 37.24 |
+| Sampled publication delay upper bound, p95 (s) | 3.26 | 31.55 |
+| Maximum observed backlog (commits) | 14 | 289 |
+| Publications / grouped planning calls including warmup | 751 / 752 | 267 / 0 |
+| Observed mirror object requests | 21,574 | 119,242 |
+| Generated WAL / peak observed retained WAL (MiB) | 115.09 / 8.73 | 618.90 / 51.53 |
+| Peak / last sampled files | 144 / 18 | 1,366 / 753 |
+| Logged vacuum events / deadlock retries | 86 / 0 | 72 / 35 |
+
+Both arms passed 27 checks each, with identical final row hashes across all four runs and matching feedback, replay and publication positions within each run. Grouped saved 72.5% combined CPU but added 1.08 ms to median client latency and 0.30 ms to p99. Two pairs cannot establish the cause. All grouped batches flushed on the interval. Ordered hit the transaction cap 122 times.
+
+At 22:12:29.682 UTC the ordered publisher (PID 298) deadlocked with PID 40, which logged compaction of 745 files into one on iceberg_mirror.a 109 ms later. The worker logged SQLSTATE 40P01, retained safe feedback at 0/1B772140 and retried after a 100 ms backoff. The next publication completed that same 32-transaction batch at 0/1B8D6B40. [Bounded retries](../qualification/wal-direct-deadlock-recovery.md) recovered this batch. Maintenance contention remains a performance risk. The host also read a short slice of container logs during the last minute of ordered writes to identify the blocking process.
+
 ## Method and reproduction
 
 The [fixture](../../tests/local_iceberg/managed_grouped_benchmark.py) installs the opt-in package from signed merge e265957bdff20283066d27dee4e6a618ec9fb688 on fresh volumes per arm. One source transaction warms both tables before measurement. A persistent psql client offers eight transactions per second with catch-up. Each inserts four rows of 256-byte text per table and, after the first transaction, updates one prior key and deletes another per table. Native autovacuum uses a 20-second interval. Identical test wrappers configure one-second coalescing and a 32-commit cap for the installed worker. These settings are specific to the benchmark.
@@ -32,6 +51,7 @@ Use the [recorded archive, library hashes, image references and run digests](../
 ~~~sh
 python3 tests/local_iceberg/managed_grouped_benchmark.py --transactions 48 --naptime 5
 python3 tests/local_iceberg/managed_grouped_benchmark.py --transactions 7200 --interval 0.125 --naptime 20 --order ordered-first
+python3 tests/local_iceberg/managed_grouped_benchmark.py --transactions 7200 --interval 0.125 --naptime 20 --order grouped-first
 ~~~
 
-The first smoke pair stopped because the earlier runtime image was unavailable. The second stopped because the cached image lacked a patchset marker. The fixture recorded actual shared-library hashes instead. Both 48-transaction smoke arms then passed. The sustained fixture counts grouped planning calls including retries, so it allows more calls than successful publications. Raw evidence is local only. No production capacity claim follows from this pair.
+The first smoke pair stopped because the earlier runtime image was unavailable. The second stopped because the cached image lacked a patchset marker. The fixture recorded actual shared-library hashes instead. Both 48-transaction smoke arms then passed. The sustained fixture counts grouped planning calls including retries, so it allows more calls than successful publications. Raw evidence is local only. No production capacity claim follows from these pairs.

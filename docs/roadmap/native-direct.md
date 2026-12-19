@@ -126,7 +126,7 @@ Use managed_native.py as the installed product entry point for a differential pa
 
 The fresh-subscription M2 candidate passed the paired installed lifecycle, ordered fallback, commit-before-feedback recovery, slot-loss and default archive checks on signed revision a614c49. See the [signed M2 qualification](../qualification/native-direct-followup.md#signed-m2-qualification) for evidence and scope. Keep grouped publication explicitly selected per native subscription. Matched performance qualification remains in Wave 3.
 
-A [15-minute managed baseline on e265957](../performance/managed-grouped-baseline.md) passed both arms with exact rows and feedback at 8 transactions per second. Grouped used 71.6% less combined CPU while application p99 rose from 5.44 to 6.36 ms. Repeat in reverse order to check application impact. N10 and N11 remain open.
+A [15-minute managed baseline on e265957](../performance/managed-grouped-baseline.md) passed both arms with exact rows and feedback at 8 transactions per second. Grouped used 71.6% less combined CPU while application p99 rose from 5.44 to 6.36 ms. The reverse pair also passed. Grouped used 72.5% less CPU while median client latency increased from 1.28 to 2.36 ms. Ordered logged 35 deadlock retries and grouped logged zero. N10 and N11 remain open.
 
 ## Wave 3 · qualify the integrated candidate
 

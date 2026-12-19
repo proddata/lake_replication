@@ -1,7 +1,7 @@
 {
   "_retention": {
     "availability": "Local only under .qualification/<run>/results.json. No external artifact upload.",
-    "scope": "One sequential installed pair on fresh volumes. Smoke and setup failures retained separately."
+    "scope": "Two sequential installed pairs on fresh volumes with reversed arm order. The grouped-first pair is in the separate m3-performance worktree. Smoke and setup failures retained separately."
   },
   "pairs": [
     {
@@ -419,6 +419,194 @@
           }
         }
       }
+    },
+    {
+      "run": "managed-grouped-baseline-20261219-214609-db99e295",
+      "results_sha256": "64fef155d6a5c557e9e3cd9d770594df5bbaa7b5b6d20d5eb759fb2d0162cb05",
+      "settings": {
+        "transactions": 7200,
+        "interval": 0.125,
+        "naptime": 20,
+        "order": "grouped-first"
+      },
+      "status": "passed",
+      "rows_match": true,
+      "arms": {
+        "grouped": {
+          "run": "lake-push-probe-20261219-214609-56e12e7e",
+          "results_sha256": "d9ee4fdbbead9a8a646dbf038f5227a3c2f3654514badd9c554971c17c277dc9",
+          "status": "passed",
+          "cleanup": 0,
+          "checks": 27,
+          "fixture_sha256": "952b693b88603cc635f70c6619b791ce1c6efa3efc7c14c1af459ac20b2fdaef",
+          "last_observed": {
+            "monotonic_seconds": 525741.976179166,
+            "observed_source_commits": 7200,
+            "commits": 7200,
+            "publications": 751,
+            "confirmed_flush": "0/9780500",
+            "published": "0/9780500",
+            "replay_floor": "0/9780500",
+            "slot_sender": 309,
+            "retained_wal_bytes": 4165256,
+            "safe_feedback": true,
+            "files": {
+              "iceberg_mirror.b": 9,
+              "iceberg_mirror.a": 9
+            }
+          },
+          "observations": 389,
+          "sampled_peak_files": 144,
+          "retained_wal_peak_bytes": 9156104,
+          "vacuum_events": 86,
+          "deadlock_retries": 0,
+          "final_rows_sha256": {
+            "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+            "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+          },
+          "batches": {
+            "8": 3,
+            "9": 318,
+            "10": 420,
+            "11": 8,
+            "14": 1,
+            "12": 1
+          },
+          "flush_reasons": {
+            "interval": 751
+          },
+          "planner_calls": 752,
+          "measurement": {
+            "application_commits": 7200,
+            "application_commit_median_seconds": 0.0023557294625788927,
+            "application_commit_p95_seconds": 0.004462791956029832,
+            "application_commit_p99_seconds": 0.00645862496457994,
+            "write_phase_seconds": 900.0050968329888,
+            "end_to_end_seconds": 900.465706332936,
+            "cpu_seconds": {
+              "postgres": 122.885101,
+              "pgduck": 77.054982
+            },
+            "total_database_and_engine_cpu_seconds": 199.94008300000002,
+            "database_bytes_delta": 19472384,
+            "wal_bytes": 120679640,
+            "application_transactions_per_second": 7.999954695074446,
+            "publication_transactions_per_second": 7.99586252909213,
+            "post_write_drain_seconds": 0.46060949994716793,
+            "maximum_observed_backlog_transactions": 14,
+            "observed_publication_latency_upper_bound_seconds": {
+              "median": 2.041377187531907,
+              "p95": 3.2593500419752672,
+              "maximum": 4.054263917030767,
+              "sample_interval_seconds": 2
+            },
+            "sampled_peak_pss_kib": {
+              "postgres": 128904,
+              "pgduck": 461427
+            },
+            "mirror_object_requests": 21574,
+            "memory_peak_bytes": {
+              "postgres": 269516800,
+              "pgduck": 1045983232
+            }
+          }
+        },
+        "ordered": {
+          "run": "lake-push-probe-20261219-220139-e03e4e1e",
+          "results_sha256": "9c7c1241d8264e6f1656dc61c3b8b446534a0cc35977d6cee52502e5f717bc3e",
+          "status": "passed",
+          "cleanup": 0,
+          "checks": 27,
+          "fixture_sha256": "952b693b88603cc635f70c6619b791ce1c6efa3efc7c14c1af459ac20b2fdaef",
+          "last_observed": {
+            "monotonic_seconds": 526708.737424583,
+            "observed_source_commits": 7200,
+            "commits": 7200,
+            "publications": 267,
+            "confirmed_flush": "0/277DEB98",
+            "published": "0/277DEB98",
+            "replay_floor": "0/277DEB98",
+            "slot_sender": 299,
+            "retained_wal_bytes": 48289800,
+            "safe_feedback": true,
+            "files": {
+              "iceberg_mirror.b": 600,
+              "iceberg_mirror.a": 153
+            }
+          },
+          "observations": 523,
+          "sampled_peak_files": 1366,
+          "retained_wal_peak_bytes": 54032912,
+          "vacuum_events": 72,
+          "deadlock_retries": 35,
+          "final_rows_sha256": {
+            "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+            "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+          },
+          "batches": {
+            "8": 1,
+            "13": 1,
+            "15": 1,
+            "18": 9,
+            "21": 13,
+            "19": 18,
+            "20": 16,
+            "23": 12,
+            "17": 2,
+            "30": 8,
+            "25": 9,
+            "24": 10,
+            "26": 5,
+            "32": 122,
+            "22": 17,
+            "28": 5,
+            "27": 7,
+            "31": 7,
+            "29": 3,
+            "11": 1
+          },
+          "flush_reasons": {
+            "interval": 145,
+            "transactions": 122
+          },
+          "planner_calls": 0,
+          "measurement": {
+            "application_commits": 7200,
+            "application_commit_median_seconds": 0.0012768545420840383,
+            "application_commit_p95_seconds": 0.0038239170098677278,
+            "application_commit_p99_seconds": 0.006161583005450666,
+            "write_phase_seconds": 900.0028931659181,
+            "end_to_end_seconds": 937.2465022909455,
+            "cpu_seconds": {
+              "postgres": 522.113184,
+              "pgduck": 204.142351
+            },
+            "total_database_and_engine_cpu_seconds": 726.255535,
+            "database_bytes_delta": 42164224,
+            "wal_bytes": 648964592,
+            "application_transactions_per_second": 7.999974283052287,
+            "publication_transactions_per_second": 7.682077214906409,
+            "post_write_drain_seconds": 37.24360912502743,
+            "maximum_observed_backlog_transactions": 289,
+            "observed_publication_latency_upper_bound_seconds": {
+              "median": 6.6404320624424145,
+              "p95": 31.54732325009536,
+              "maximum": 41.24972716695629,
+              "sample_interval_seconds": 2
+            },
+            "sampled_peak_pss_kib": {
+              "postgres": 155138,
+              "pgduck": 544225
+            },
+            "mirror_object_requests": 119242,
+            "memory_peak_bytes": {
+              "postgres": 536875008,
+              "pgduck": 962617344
+            }
+          }
+        }
+      },
+      "worktree": "m3-performance"
     }
   ],
   "source_commit": "e265957bdff20283066d27dee4e6a618ec9fb688",
