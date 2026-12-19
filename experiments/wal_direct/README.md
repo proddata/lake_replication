@@ -95,3 +95,5 @@ The subsequent [read-snapshot experiment](read_snapshot/README.md) addresses a
 native READ COMMITTED split read discovered by the concurrent-reader soak.
 It preserves the original failed result and tests a separate opt-in native
 fix; it does not change the packaged runtime.
+
+The experimental worker accepts LAKE_DIRECT_SOURCE_USER and optional LAKE_DIRECT_SOURCE_PASSWORD for the replication connection. LAKE_DIRECT_USER and LAKE_DIRECT_PASSWORD configure the sink. With no source override, both connections use the sink credentials. The private lifecycle fixture exercises separate roles and server-side generation binding. See [the fixture](../../tests/direct_management/README.md#native-stop-and-restart-fixture).

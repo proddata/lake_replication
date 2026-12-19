@@ -9,11 +9,14 @@ from session import Session
 
 
 class Lifecycle(CoalescingProbe):
+    def worker(self, **settings):
+        return super().worker(LAKE_DIRECT_USER=self.sink, LAKE_DIRECT_SOURCE_USER='direct_source', **settings)
+
     def exercise(self):
         self.bootstrap()
         self.sql((ROOT / 'tests/direct_management/native.sql').read_text())
-        # Role settings apply to the worker's raw PostgreSQL protocol startup.
-        self.sql("ALTER ROLE postgres SET lake_direct.generation='1'")
+        self.sql((ROOT / 'tests/direct_management/worker_grants.sql').read_text())
+        self.sink = 'direct_sink_1'
         with closing(Session(self.sql_args())) as publisher:
             publisher.query('BEGIN; SELECT id FROM lake_direct.stream FOR UPDATE')
             self.sql("INSERT INTO a VALUES(1,'first',NULL)")
@@ -40,11 +43,29 @@ class Lifecycle(CoalescingProbe):
         self.reject_generation('stopped')
         self.check('restart advances generation', self.value('SELECT lake_direct.transition(2,true)'), '3')
         self.reject_generation('stale')
-        self.sql("ALTER ROLE postgres SET lake_direct.generation='3'")
+        self.sink = 'direct_sink_3'
+        self.verify_grants()
         self.run_group(1)
         self.check('new generation applies retained WAL once', self.counts(), (2,2))
         self.check('feedback caught up', self.feedback(), self.state())
         self.sql("SELECT pg_drop_replication_slot('wal_direct_slot')")
+
+    def verify_grants(self):
+        for statement in (
+            "SELECT lake_direct.apply_payload('[]')",
+            "SELECT lake_direct.publish_unmanaged('0/1','0/2','0/3','[]',1)",
+            "UPDATE lake_direct.stream SET commits=0",
+            "SELECT lake_direct.transition(3,false)",
+            "SELECT * FROM lake_direct.worker_generation",
+            "INSERT INTO iceberg_mirror.b VALUES(99,'forbidden')",
+        ):
+            result = self.sql('SET SESSION AUTHORIZATION direct_sink_3; '+statement, required=False)
+            self.check('access denied: '+statement, result.returncode != 0 and
+                       '42501' in result.stderr, True)
+        result = self.sql("SET SESSION AUTHORIZATION direct_unbound; SET lake_direct.generation='3'; "
+                          "SELECT lake_direct.publish('0/1','0/2','0/3','[]',1)", required=False)
+        self.check('unbound login cannot forge generation', result.returncode != 0 and
+                   'generation is stopped or stale' in result.stderr, True)
 
     def reject_generation(self, label):
         before = self.state()

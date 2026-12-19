@@ -49,3 +49,11 @@ The reconnect test uses a healthy sink and does not qualify whole-server downtim
 ## Native lifecycle and sink termination
 
 The [native lifecycle fixture](../../tests/direct_management/README.md#native-stop-and-restart-fixture) proved that stop waits for an Iceberg publication, stale generations cannot publish, and a new generation resumes retained WAL. The fixture uses one manually bootstrapped stream and the trusted prototype superuser. The [sink termination test](../../tests/local_iceberg/direct_sink_loss.py) terminated the sink backend after native apply and the progress update inside the open transaction. Both rolled back, and manual worker restart published the pending transaction exactly once. Feedback caught up to the durable checkpoint. Neither test qualifies a lost reply after sink COMMIT or a managed launcher. See the [runtime and result hashes](../evidence/2026-12-19-native-lifecycle.json).
+
+## Split login and lost COMMIT reply
+
+The native lifecycle now runs with a dedicated sink login for each generation and a separate source replication login. The controller binds the generation to the authenticated sink login. The test verified stop and takeover and denied direct writes to the mirror and checkpoint, unfenced publication, internal apply, controller transitions and a forged generation from an unbound login. This is a disposable single-stream overlay with a privileged function owner.
+
+The lost-reply fixture intercepted the actual successful COMMIT completion on a loopback connection before forwarding it. Both mirrors and the checkpoint retained the commit, while the slot stayed at or behind the preceding checkpoint. Manual restart skipped the durable batch and published the next transaction. The separate pre-commit termination test still verified rollback and replay. Automatic sink reconnection, subscription-scoped admission and the managed launcher remain open.
+
+[Runtime and result hashes](../evidence/2026-12-19-native-split-login.json)

@@ -197,6 +197,16 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
     let mut max_commits: u64 = env::var("LAKE_DIRECT_MAX_COMMITS")
         .unwrap_or("1".into())
         .parse()?;
+    let source_user = env::var("LAKE_DIRECT_SOURCE_USER").ok();
+    let source_password = env::var("LAKE_DIRECT_SOURCE_PASSWORD").ok();
+    let (replication_user, replication_password) = match source_user.as_deref() {
+        Some("") => return Err("source login must be nonempty".into()),
+        Some(login) => (login, source_password.as_deref()),
+        None if source_password.is_some() => {
+            return Err("source password requires a source login".into());
+        }
+        None => (user.as_str(), password.as_deref()),
+    };
     let max_rows: usize = env::var("LAKE_DIRECT_MAX_ROWS")
         .unwrap_or("4096".into())
         .parse()?;
@@ -253,8 +263,14 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
         timeline,
         ..
     } = checkpoint;
-    let mut source =
-        Client::connect_secure(&address, &user, &database, true, password.as_deref(), None)?;
+    let mut source = Client::connect_secure(
+        &address,
+        replication_user,
+        &database,
+        true,
+        replication_password,
+        None,
+    )?;
     let identity = source.simple_query("IDENTIFY_SYSTEM")?;
     let identity = identity.first().ok_or("missing source identity")?;
     if identity.first().and_then(Option::as_deref) != Some(system.as_str())
