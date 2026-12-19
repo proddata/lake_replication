@@ -101,3 +101,7 @@ The arm64 direct-stream-reconnect image manifest is sha256:29acde54e4d1f51badd4c
 | Single-instance journal | lake-push-probe-20261219-153108-01d4dcc9 | 95012b0d639279c09719bb4f47dba1419db5d48ab4012d66025a72584305996e |
 
 The streamed lost-reply test covered a successful COMMIT followed by a disconnect before replay-floor advancement. The streaming regression separately verified the pinned replay floor with interleaved transactions, spill quota and ENOSPC, corrupt spill, and atomic rollback after a chunk failure. Managed fencing and extended server and storage outages remain open.
+
+## Startup transport retry
+
+The experimental direct worker now includes transient transport failures during sink or source connection setup in the existing three-retry budget. A local closed TCP endpoint verified that connection refusal consumes exactly three retries, then exits. Rust tests verify that authentication and protocol errors remain fatal. This check covers retry classification and exhaustion. PostgreSQL restart and storage outage qualification remain open.

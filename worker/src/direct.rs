@@ -163,6 +163,26 @@ impl std::fmt::Display for SinkDisconnected {
 }
 impl std::error::Error for SinkDisconnected {}
 
+#[derive(Debug)]
+struct StartupDisconnected(WireError);
+
+impl std::fmt::Display for StartupDisconnected {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "connection setup temporarily unavailable: {}", self.0)
+    }
+}
+impl std::error::Error for StartupDisconnected {}
+
+fn startup_error(error: WireError) -> Box<dyn std::error::Error> {
+    if connection_lost(&error)
+        || matches!(&error, WireError::Io(e) if matches!(e.kind(), ErrorKind::ConnectionRefused |
+            ErrorKind::TimedOut | ErrorKind::WouldBlock))
+    {
+        return Box::new(StartupDisconnected(error));
+    }
+    error.into()
+}
+
 fn sink_error(error: Box<dyn std::error::Error>) -> Box<dyn std::error::Error> {
     if matches!(error.downcast_ref::<WireError>(), Some(wire) if connection_lost(wire)) {
         return Box::new(SinkDisconnected(error));
@@ -197,7 +217,9 @@ fn run() -> Result<()> {
         match run_session(&mut initial) {
             Err(error)
                 if attempt < 3
-                    && (error.is::<SourceDisconnected>() || error.is::<SinkDisconnected>()) =>
+                    && (error.is::<SourceDisconnected>()
+                        || error.is::<SinkDisconnected>()
+                        || error.is::<StartupDisconnected>()) =>
             {
                 // Reacquire ownership and read durable progress before replay or feedback.
                 eprintln!("direct_reconnect attempt={} cause={error}", attempt + 1);
@@ -265,7 +287,8 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
     }
     let interval = Duration::from_millis(interval_ms);
     let mut sink =
-        Client::connect_secure(&address, &user, &database, false, password.as_deref(), None)?;
+        Client::connect_secure(&address, &user, &database, false, password.as_deref(), None)
+            .map_err(startup_error)?;
     // Every publication and replay-floor commit can authorize WAL feedback.
     // Preserve stronger synchronous standby requirements on this session.
     sink.simple_query("SELECT set_config('synchronous_commit','on',false) WHERE current_setting('synchronous_commit')='off'")?;
@@ -318,7 +341,8 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
         true,
         replication_password,
         None,
-    )?;
+    )
+    .map_err(startup_error)?;
     let identity = source.simple_query("IDENTIFY_SYSTEM")?;
     let identity = identity.first().ok_or("missing source identity")?;
     if identity.first().and_then(Option::as_deref) != Some(system.as_str())
@@ -557,6 +581,24 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn startup_retries_transport_errors_only() {
+        for kind in [
+            ErrorKind::ConnectionRefused,
+            ErrorKind::TimedOut,
+            ErrorKind::UnexpectedEof,
+        ] {
+            assert!(startup_error(WireError::Io(kind.into())).is::<StartupDisconnected>());
+        }
+        assert!(
+            !startup_error(WireError::Server("authentication failed".into()))
+                .is::<StartupDisconnected>()
+        );
+        assert!(
+            !startup_error(WireError::Protocol("invalid startup response".into()))
+                .is::<StartupDisconnected>()
+        );
+    }
     #[test]
     fn flattening_keeps_transaction_and_change_order() {
         let batch = PendingBatch {
