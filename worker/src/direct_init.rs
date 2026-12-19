@@ -89,6 +89,10 @@ fn run() -> Result<()> {
         password.as_deref(),
         None,
     )?;
+    let recovery = sink.simple_query("SELECT pg_is_in_recovery()::text")?;
+    if single_value(&recovery, "snapshot primary admission")? != "false" {
+        return Err("direct bootstrap requires a PostgreSQL primary".into());
+    }
     sink.simple_query("SET client_connection_check_interval='100ms'")?;
     // The initial checkpoint must survive a crash before streaming starts.
     sink.simple_query("SELECT set_config('synchronous_commit','on',false) WHERE current_setting('synchronous_commit')='off'")?;

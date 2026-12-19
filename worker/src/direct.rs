@@ -212,6 +212,14 @@ fn feedback(source: &mut Client, position: u64) -> Result<()> {
         .map_err(|error| source_error(source, error))
 }
 
+fn require_primary(sink: &mut Client) -> Result<()> {
+    let rows = sink.simple_query("SELECT pg_is_in_recovery()::text")?;
+    if single_value(&rows, "direct primary admission")? != "false" {
+        return Err("direct publication requires a PostgreSQL primary".into());
+    }
+    Ok(())
+}
+
 fn run() -> Result<()> {
     let mut initial = None;
     let mut observed_commits = None;
@@ -303,6 +311,7 @@ fn run_session(
     let mut sink =
         Client::connect_secure(&address, &user, &database, false, password.as_deref(), None)
             .map_err(startup_error)?;
+    require_primary(&mut sink).map_err(sink_error)?;
     // Every publication and replay-floor commit can authorize WAL feedback.
     // Preserve stronger synchronous standby requirements on this session.
     sink.simple_query("SELECT set_config('synchronous_commit','on',false) WHERE current_setting('synchronous_commit')='off'").map_err(|error| sink_error(error.into()))?;
