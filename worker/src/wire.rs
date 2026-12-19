@@ -32,6 +32,7 @@ pub enum Error {
     Io(io::Error),
     Protocol(String),
     Server(String),
+    ServerStarting(String),
 }
 
 impl std::fmt::Display for Error {
@@ -39,7 +40,9 @@ impl std::fmt::Display for Error {
         match self {
             Self::Io(error) => write!(f, "I/O error: {error}"),
             Self::Protocol(message) => write!(f, "protocol error: {message}"),
-            Self::Server(message) => write!(f, "PostgreSQL error: {message}"),
+            Self::Server(message) | Self::ServerStarting(message) => {
+                write!(f, "PostgreSQL error: {message}")
+            }
         }
     }
 }
@@ -315,7 +318,13 @@ impl Client {
                     }
                 }
                 b'S' | b'N' => {}
-                b'E' => return Err(Error::Server(error_message(&body))),
+                b'E' => {
+                    let message = error_message(&body);
+                    return Err(match error_sqlstate(&body).as_deref() {
+                        Some("57P01" | "57P02" | "57P03") => Error::ServerStarting(message),
+                        _ => Error::Server(message),
+                    });
+                }
                 b'Z' if authentication_ok => break,
                 b'Z' => {
                     return Err(Error::Protocol(
@@ -383,7 +392,7 @@ impl Client {
         if let (Some(trace), Some(started)) = (&self.trace, timing) {
             let status = match &result {
                 Ok(_) => "ok",
-                Err(Error::Server(_)) => "server_error",
+                Err(Error::Server(_) | Error::ServerStarting(_)) => "server_error",
                 Err(Error::Protocol(_)) => "protocol_error",
                 Err(Error::Io(_)) => "io_error",
             };

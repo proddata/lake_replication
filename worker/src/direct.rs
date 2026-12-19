@@ -174,7 +174,8 @@ impl std::fmt::Display for StartupDisconnected {
 impl std::error::Error for StartupDisconnected {}
 
 fn startup_error(error: WireError) -> Box<dyn std::error::Error> {
-    if connection_lost(&error)
+    if matches!(error, WireError::ServerStarting(_))
+        || connection_lost(&error)
         || matches!(&error, WireError::Io(e) if matches!(e.kind(), ErrorKind::ConnectionRefused |
             ErrorKind::TimedOut | ErrorKind::WouldBlock))
     {
@@ -591,7 +592,7 @@ mod tests {
             assert!(startup_error(WireError::Io(kind.into())).is::<StartupDisconnected>());
         }
         assert!(
-            !startup_error(WireError::Server("authentication failed".into()))
+            !startup_error(WireError::Server("authentication failed C=57P03".into()))
                 .is::<StartupDisconnected>()
         );
         assert!(

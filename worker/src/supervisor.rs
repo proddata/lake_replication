@@ -651,6 +651,9 @@ fn ancestor_fork_lsn(history: &str, ancestor: u32) -> Result<Option<u64>, String
 fn source_query_error(error: WireError) -> CycleError {
     match error {
         WireError::Io(_) => CycleError::Retry(format!("source connection failed: {error}")),
+        WireError::ServerStarting(_) => {
+            CycleError::Retry(format!("source connection rejected: {error}"))
+        }
         WireError::Server(ref message) if retryable_source_sqlstate(message) => {
             CycleError::Retry(format!("source connection rejected: {error}"))
         }
