@@ -136,3 +136,15 @@ The arm64 recovery-policy image manifest is sha256:937f69ab2f261c7a7c9f4cfc72938
 | Grouped publication with scoped generation grants | lake-push-probe-20261219-155109-a9d272a7 | 37a75c407139a87e831bd5a921c78adce2b64c9976ccf5bfc5153d8832ec01c5 |
 
 The original worker recovered buffered WAL after the PostgreSQL postmaster restarted its processes following a backend crash. The fenced fixture used non-superuser generation-bound sink logins, a separate source replication login and a privileged function owner. It rejected cross-stream progress reads, direct mirror and progress writes, unfenced publication and the stale generation. The new generation applied ordered fallback once and feedback caught up to the durable checkpoint. The fixture uses disposable controller provisioning. Packaged launcher integration remains open.
+
+## Scoped snapshot cutover
+
+The experimental initializer accepts the ordinary worker's control namespace and shares its advisory ownership lock. In the scoped fixture, the initializer exited immediately after COMMIT. A retry recognized the committed snapshot in that namespace and ordinary CDC continued from its durable position. The default snapshot regression also passed concurrent source writes, interrupted copy, and budget rollback checks. The initializer still uses a trusted login. Managed subscription claims and generation checks at bootstrap remain open.
+
+The arm64 direct-scoped-snapshot image manifest is sha256:05b4eaf75f505ba39abe75a3710b099ca620bbf1115e868d6cb29f23ec41139e. It was built from b7edf1c with the scoped initializer change over direct-recovery-policy and used the same pinned storage images.
+
+| Passing fixture | Local qualification run | Results SHA-256 |
+| --- | --- | --- |
+| Scoped snapshot and committed retry | lake-push-probe-20261219-155934-c34269d4 | cfef25904b7512a0012fac2bb3cb22df3ef2fe22aec8919e56a869468cd06ec6 |
+| Default snapshot regression | lake-push-probe-20261219-155953-a4439aca | 8414fbe0bd60aa1613a332c4f3312127fc2dedc4a61635b3a828f56cb28b530c |
+| Single-instance journal | lake-push-probe-20261219-160013-a284c2cd | 9c569b36e4ee4e3c931fb2ecd088642cefb0728181cf343749260d6c8afb21ca |

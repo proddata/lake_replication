@@ -44,6 +44,23 @@ fn run() -> Result<()> {
     {
         return Err("invalid logical slot name".into());
     }
+    let control = env::var("LAKE_DIRECT_CONTROL_SCHEMA").unwrap_or_else(|_| "lake_direct".into());
+    if control.len() > 63
+        || !control.starts_with("lake_direct")
+        || !control
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+    {
+        return Err("invalid direct control schema".into());
+    }
+    let lock_key = if control == "lake_direct" {
+        "1".into()
+    } else {
+        format!(
+            "({}::regnamespace::oid::bigint - 2147483648)::integer",
+            sql_literal(&control)
+        )
+    };
     let rows: u64 = env::var("LAKE_DIRECT_SNAPSHOT_MAX_ROWS")
         .unwrap_or("100000".into())
         .parse()?;
@@ -75,7 +92,9 @@ fn run() -> Result<()> {
     sink.simple_query("SET client_connection_check_interval='100ms'")?;
     // The initial checkpoint must survive a crash before streaming starts.
     sink.simple_query("SELECT set_config('synchronous_commit','on',false) WHERE current_setting('synchronous_commit')='off'")?;
-    let locked = sink.simple_query("SELECT pg_try_advisory_lock(1818321765,1)::text")?;
+    let locked = sink.simple_query(&format!(
+        "SELECT pg_try_advisory_lock(1818321765,{lock_key})::text"
+    ))?;
     if single_value(&locked, "snapshot ownership")? != "true" {
         return Err("another direct worker owns this database".into());
     }
@@ -92,17 +111,17 @@ fn run() -> Result<()> {
                 AND r.invalidation_reason IS NULL AND r.restart_lsn<=s.published_lsn
                 AND r.confirmed_flush_lsn<=s.published_lsn)
             AND EXISTS (
-                SELECT FROM lake_direct.snapshot_state a JOIN pg_publication p ON p.pubname=s.publication
+                SELECT FROM {control}.snapshot_state a JOIN pg_publication p ON p.pubname=s.publication
                 WHERE a.id=s.id AND a.consistent_lsn<=s.published_lsn AND a.table_count BETWEEN 1 AND 64
                 AND NOT p.puballtables AND NOT p.pubviaroot
                 AND p.pubinsert AND p.pubupdate AND p.pubdelete AND p.pubtruncate
                 AND NOT EXISTS (SELECT FROM pg_publication_namespace WHERE pnpubid=p.oid)
                 AND a.table_count=(SELECT count(*) FROM pg_publication_rel WHERE prpubid=p.oid)
-                AND a.table_count=(SELECT count(*) FROM lake_direct.snapshot_tables)
-                AND a.table_count=(SELECT count(*) FROM lake_direct.mapping)
+                AND a.table_count=(SELECT count(*) FROM {control}.snapshot_tables)
+                AND a.table_count=(SELECT count(*) FROM {control}.mapping)
                 AND a.table_count=(
-                    SELECT count(*) FROM lake_direct.mapping m
-                    JOIN lake_direct.snapshot_tables t ON t.source_relation=m.source_relation
+                    SELECT count(*) FROM {control}.mapping m
+                    JOIN {control}.snapshot_tables t ON t.source_relation=m.source_relation
                     JOIN pg_publication_rel pr ON pr.prrelid=m.source_relation AND pr.prpubid=p.oid
                     JOIN pg_class src ON src.oid=m.source_relation
                     JOIN pg_class dst ON dst.oid=m.destination_relation
@@ -111,12 +130,12 @@ fn run() -> Result<()> {
                     AND NOT src.relrowsecurity AND NOT src.relforcerowsecurity
                     AND NOT EXISTS (SELECT FROM pg_inherits WHERE inhrelid=src.oid OR inhparent=src.oid)
                     AND n.nspname={schema} AND dst.relname=src.relname
-                    AND lake_direct.descriptor(src.oid)=m.descriptor
-                    AND lake_direct.shape(src.oid)=m.source_shape
-                    AND lake_direct.shape(dst.oid)=m.destination_shape
+                    AND {control}.descriptor(src.oid)=m.descriptor
+                    AND {control}.shape(src.oid)=m.source_shape
+                    AND {control}.shape(dst.oid)=m.destination_shape
                 )
             )
-        )::text FROM lake_direct.stream s WHERE s.id=1",
+        )::text FROM {control}.stream s WHERE s.id=1",
         slot = sql_literal(&slot),
         publication = sql_literal(&publication),
         schema = sql_literal(&schema),
@@ -210,7 +229,7 @@ fn run() -> Result<()> {
             sql_literal(&point)
         ))?;
     }
-    let copied=sink.simple_query(&format!("SELECT lake_direct.bootstrap({}::name,{}::name,{}::name,{}::pg_lsn,{},{},{}::bigint,{rows},{bytes},{table_pause})::text",sql_literal(&slot),sql_literal(&publication),sql_literal(&schema),sql_literal(lsn),sql_literal(snapshot),sql_literal(system),sql_literal(timeline)))?;
+    let copied=sink.simple_query(&format!("SELECT {control}.bootstrap({}::name,{}::name,{}::name,{}::pg_lsn,{},{},{}::bigint,{rows},{bytes},{table_pause})::text",sql_literal(&slot),sql_literal(&publication),sql_literal(&schema),sql_literal(lsn),sql_literal(snapshot),sql_literal(system),sql_literal(timeline)))?;
     let copied = single_value(&copied, "copied snapshot rows")?.to_owned();
     // If the pre-export source lock connection was lost before this
     // transaction acquired its own locks, a rewrite could invalidate the

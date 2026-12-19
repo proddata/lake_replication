@@ -1,7 +1,7 @@
 """Guarded overlay for the private publication SQL."""
 import hashlib
 
-INSTALL_SHA256 = '4688aaed37414ebfc51f5f4f1e61bfaef529a726eeab2e30fa066c71a8391860'
+INSTALL_SHA256 = '3eedb6158e8bc6e2ded20e16e3fb138172c4d7b36f8da20986b237658363a9fe'
 
 
 def publication_sql(source):

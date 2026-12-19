@@ -4,6 +4,10 @@
 
 This is the owning checklist for direct delivery in the [replication roadmap](replication.md). Read the [publication contracts](../design/direct-publication.md) and [prototype instructions](../../experiments/wal_direct/README.md) first. Work starts from the prototype at `2051e5d`. Existing bounded snapshot, spill, replay, retry and crash fixtures are regression baselines.
 
+## Patroni deployment scope
+
+Use the [Patroni failover agent brief](patroni.md) for N5 recovery, N9 ownership and N10 retention work that affects multi-node deployment. Require its failover and shared-storage evidence before including Patroni in the N14 support decision. The standalone pilot can proceed independently. Patroni support remains unqualified.
+
 ## Start four agents
 
 Give each agent the brief below and its task ID. Start all four from the same reviewed commit containing this plan. Use one worktree and branch per task. The integrator owns this checklist, cross-task wiring, migration numbering, shared manifests, CI, packaging and index updates. Agents return their evidence for integration. Coordinate any file outside the assigned scope before editing it.
@@ -67,6 +71,8 @@ The [combined candidate and stopped-stream drop](../qualification/native-direct-
 - [ ] **N7 · Qualify native reader visibility** (C, N3). Own `wal_direct_reader_snapshot.py` and `experiments/wal_direct/read_snapshot/`. Preserve the known split-read reproducer and a heap control. Test joins, subqueries, prepared statements, concurrent maintenance and schema changes on the candidate. Require consistent committed epochs within each statement, exact final rows and journal crash regressions. Report any required native patch separately. Exact packaged verification remains with [G3](release.md).
 
 - [ ] **N8 · Guard bootstrap and schema changes** (A, N4 + N5). Own direct initialization and descriptor checks. Use N4's subscription keys. Enforce the bounded snapshot and frozen-schema limits for the pilot. Test concurrent writes, incompatible source and target DDL, changed type or identity, interrupted bootstrap and lost commit response. Reject unsupported cases before acknowledgement and prove a fresh snapshot restores exact rows while preserving the previous mirror.
+
+  The [scoped snapshot fixture](../qualification/native-direct-followup.md#scoped-snapshot-cutover) verified committed retry and handoff to ordinary CDC in a private namespace. Trusted initialization remains in place while managed claims and generation fencing are open.
 
 The [N9 concurrency model](../qualification/native-direct-followup.md#stop-takeover-and-permissions) now exercises a blocked stop and generation takeover. The [native lifecycle and sink tests](../qualification/native-direct-followup.md#native-lifecycle-and-sink-termination) extend this to a real slot and Iceberg effects for one trusted prototype stream. The [split-login fixture](../qualification/native-direct-followup.md#split-login-and-lost-commit-reply) binds publication to a dedicated login for each generation. The [two-stream fixture](../qualification/native-direct-followup.md#two-scoped-native-streams) exercises scope isolation and controller-driven sender reaping. Packaged launcher integration and automatic sink-failure restart remain open.
 
