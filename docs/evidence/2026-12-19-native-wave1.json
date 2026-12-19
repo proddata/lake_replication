@@ -1,0 +1,419 @@
+{
+  "runs": {
+    "lake-push-probe-20261219-095123-dbcfba00": {
+      "sha256": "c49927b94cc5f80d62b00730ea475bd02eb4e759645467a003368ac593c8defa",
+      "status": "error",
+      "checks": 3,
+      "cleanup": 0,
+      "source": "38a0946407db075237b0675f826d98a0aeaf0e97",
+      "error": "direct_started pid=199\ndirect_buffered end_lsn=0/2048280 transactions=1\ndirect_resources lifetime_peak_rss_kib=10856 lifetime_cpu_seconds=0.008927\ndirect public",
+      "PUSH_PG_LAKE_IMAGE": "lake-local-iceberg:wave1-baseline-3eab0e4",
+      "PUSH_STORAGE_IMAGE": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z",
+      "PUSH_STORAGE_INIT_IMAGE": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z"
+    },
+    "lake-push-probe-20261219-095211-e8995817": {
+      "sha256": "9ccf2b2b9db3ce1f6f268322c32a450f9442f6bd31bbe32632c100ca3064990d",
+      "status": "passed",
+      "checks": 52,
+      "cleanup": 0,
+      "source": "38a0946407db075237b0675f826d98a0aeaf0e97",
+      "PUSH_PG_LAKE_IMAGE": "lake-local-iceberg:wave1-core-3eab0e4",
+      "PUSH_STORAGE_IMAGE": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z",
+      "PUSH_STORAGE_INIT_IMAGE": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z"
+    },
+    "lake-push-probe-20261219-095232-0d3d547f": {
+      "sha256": "4c1c45221cc9037b47590943c9bba6fa1e36a3cefa820fc283faff6b4760e5a5",
+      "status": "passed",
+      "checks": 49,
+      "cleanup": 0,
+      "source": "38a0946407db075237b0675f826d98a0aeaf0e97",
+      "PUSH_PG_LAKE_IMAGE": "lake-local-iceberg:wave1-core-3eab0e4",
+      "PUSH_STORAGE_IMAGE": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z",
+      "PUSH_STORAGE_INIT_IMAGE": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z"
+    },
+    "lake-push-probe-20261219-095428-99e2b9fa": {
+      "sha256": "3def955bec5a3d611928803ec20228dd3aaf917597181e98e5ec6f2d5533e99b",
+      "status": "error",
+      "checks": 7,
+      "cleanup": 0,
+      "source": "38a0946407db075237b0675f826d98a0aeaf0e97",
+      "error": "precommit-crash: feedback remains at the pre-publication position: '0/2052EE0' != '0/2053C78'",
+      "PUSH_PG_LAKE_IMAGE": "lake-local-iceberg:wave1-core-3eab0e4",
+      "PUSH_STORAGE_IMAGE": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z",
+      "PUSH_STORAGE_INIT_IMAGE": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z"
+    },
+    "lake-push-probe-20261219-095510-9ef01fee": {
+      "sha256": "424f3216a27fcd1ac403e3dd5142327662608bcbc6d5347451cc8c32f87c7b26",
+      "status": "error",
+      "checks": 14,
+      "cleanup": 0,
+      "source": "38a0946407db075237b0675f826d98a0aeaf0e97",
+      "error": "ERROR:  23505: duplicate key value violates unique constraint \"a_pkey\"\nDETAIL:  Key (id)=(600) already exists.\nSCHEMA NAME:  public\nTABLE NAME:  a\nCONSTRAINT NA",
+      "PUSH_PG_LAKE_IMAGE": "lake-local-iceberg:wave1-core-3eab0e4",
+      "PUSH_STORAGE_IMAGE": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z",
+      "PUSH_STORAGE_INIT_IMAGE": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z"
+    },
+    "lake-push-probe-20261219-095534-ab05789d": {
+      "sha256": "b5515e42329fac4171a1ebe4cefe7e4f2fa7c7e809b789c7a35a01f0e800b6a5",
+      "status": "error",
+      "checks": 62,
+      "cleanup": 0,
+      "source": "38a0946407db075237b0675f826d98a0aeaf0e97",
+      "async_role": {
+        "ordinary": {
+          "settings_at_write": [
+            [
+              "publication",
+              "off"
+            ],
+            [
+              "replay",
+              "off"
+            ]
+          ],
+          "worker_returncode": 0
+        },
+        "streamed": {
+          "settings_at_write": [
+            [
+              "publication",
+              "off"
+            ],
+            [
+              "replay",
+              "off"
+            ]
+          ],
+          "worker_returncode": 0
+        }
+      },
+      "error": "asynchronous role: progress writes and WAL feedback require durable commits: ['ordinary/publication', 'ordinary/replay', 'streamed/publication', 'streamed/repla",
+      "PUSH_PG_LAKE_IMAGE": "lake-local-iceberg:wave1-core-3eab0e4",
+      "PUSH_STORAGE_IMAGE": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z",
+      "PUSH_STORAGE_INIT_IMAGE": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z"
+    },
+    "lake-push-probe-20261219-095655-43e2f455": {
+      "sha256": "2114cd0a9c16560fc92b9afe1570e5f8d690338a8d1cfc21e793ecfc0ab40a8c",
+      "status": "passed",
+      "checks": 62,
+      "cleanup": 0,
+      "source": "f87535753ccfa7f1970e6a30dea49d1ee7c684ec",
+      "async_role": {
+        "ordinary": {
+          "settings_at_write": [
+            [
+              "publication",
+              "on"
+            ],
+            [
+              "replay",
+              "on"
+            ]
+          ],
+          "worker_returncode": 0
+        },
+        "streamed": {
+          "settings_at_write": [
+            [
+              "publication",
+              "on"
+            ],
+            [
+              "replay",
+              "on"
+            ]
+          ],
+          "worker_returncode": 0
+        }
+      },
+      "PUSH_PG_LAKE_IMAGE": "lake-local-iceberg:wave1-durable",
+      "PUSH_STORAGE_IMAGE": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z",
+      "PUSH_STORAGE_INIT_IMAGE": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z"
+    },
+    "lake-push-probe-20261219-095725-c124eb61": {
+      "sha256": "be558894e37d2af9bcd2f0fc2993bd916c41ff763a600f5fa253375af56e331d",
+      "status": "passed",
+      "checks": 52,
+      "cleanup": 0,
+      "source": "f87535753ccfa7f1970e6a30dea49d1ee7c684ec",
+      "PUSH_PG_LAKE_IMAGE": "lake-local-iceberg:wave1-durable",
+      "PUSH_STORAGE_IMAGE": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z",
+      "PUSH_STORAGE_INIT_IMAGE": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z"
+    },
+    "lake-push-probe-20261219-095753-0d9d5ddd": {
+      "sha256": "9a34f6ea0bca1d617e45eff00f13b71d9b91d93c089075abb544493e5a14b6fd",
+      "status": "passed",
+      "checks": 49,
+      "cleanup": 0,
+      "source": "f87535753ccfa7f1970e6a30dea49d1ee7c684ec",
+      "PUSH_PG_LAKE_IMAGE": "lake-local-iceberg:wave1-durable",
+      "PUSH_STORAGE_IMAGE": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z",
+      "PUSH_STORAGE_INIT_IMAGE": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z"
+    },
+    "lake-push-probe-20261219-095842-c0ec3905": {
+      "sha256": "6671af95b608bd4f735232f07566037ec8ddfe31fe4370356b57c8d7f0856c86",
+      "status": "passed",
+      "checks": 26,
+      "cleanup": 0,
+      "source": "d2f50c2eba09c9c873574203e7ca1b96c02d5f6c",
+      "final_rows_sha256": {
+        "a": "aa0492ae8477bd074592cb897058f008e35756399fb8b3077d99ea71ef7fdcc7",
+        "b": "609a3e1d2e0f47ee7506bc3da9cb8e056d36afdf49dfcd71b09a9ba3b4109fae"
+      },
+      "PUSH_PG_LAKE_IMAGE": "lake-local-iceberg:wave1-read_snapshot",
+      "PUSH_STORAGE_IMAGE": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z",
+      "PUSH_STORAGE_INIT_IMAGE": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z"
+    },
+    "lake-push-probe-20261219-095944-172850ae": {
+      "sha256": "6279dfe0ce42a1a74683fc053d6d45e4fb1ec18ede025092dea3b25be060beca",
+      "status": "passed",
+      "checks": 26,
+      "cleanup": 0,
+      "source": "d2f50c2eba09c9c873574203e7ca1b96c02d5f6c",
+      "final_rows_sha256": {
+        "a": "aa0492ae8477bd074592cb897058f008e35756399fb8b3077d99ea71ef7fdcc7",
+        "b": "609a3e1d2e0f47ee7506bc3da9cb8e056d36afdf49dfcd71b09a9ba3b4109fae"
+      },
+      "PUSH_PG_LAKE_IMAGE": "lake-local-iceberg:wave1-stage_profile",
+      "PUSH_STORAGE_IMAGE": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z",
+      "PUSH_STORAGE_INIT_IMAGE": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z"
+    },
+    "lake-push-probe-20261219-100104-16a98313": {
+      "sha256": "98c8c5ec351ac53d813fcf51df2ab7efac5fd053fa72362a06e577a3e6c962db",
+      "status": "passed",
+      "checks": 15,
+      "cleanup": 0,
+      "source": "d2f50c2eba09c9c873574203e7ca1b96c02d5f6c",
+      "PUSH_PG_LAKE_IMAGE": "lake-local-iceberg:wave1-durable",
+      "PUSH_STORAGE_IMAGE": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z",
+      "PUSH_STORAGE_INIT_IMAGE": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z"
+    },
+    "lake-push-probe-20261219-100140-929c746b": {
+      "sha256": "75f3a1af8f1a4a36a817971dc7a2deb9f236c67d43c8e3fef45e79c79fd0fdf0",
+      "status": "passed",
+      "checks": 52,
+      "cleanup": 0,
+      "source": "d2f50c2eba09c9c873574203e7ca1b96c02d5f6c",
+      "PUSH_PG_LAKE_IMAGE": "lake-local-iceberg:wave1-durable",
+      "PUSH_STORAGE_IMAGE": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z",
+      "PUSH_STORAGE_INIT_IMAGE": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z"
+    },
+    "lake-push-probe-20261219-100212-8d5d3e9e": {
+      "sha256": "92c89e7ac79b43bed81c8c4b8441d1368f9d5e9d9ea4c54a87196676612e8582",
+      "status": "passed",
+      "checks": 30,
+      "cleanup": 0,
+      "source": "d2f50c2eba09c9c873574203e7ca1b96c02d5f6c",
+      "PUSH_PG_LAKE_IMAGE": "lake-local-iceberg:wave1-durable",
+      "PUSH_STORAGE_IMAGE": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z",
+      "PUSH_STORAGE_INIT_IMAGE": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z"
+    },
+    "lake-push-probe-20261219-100236-319bf54f": {
+      "sha256": "4604e26fe7bbe6e3041a2a5bf175e26e1cec1ca89af671039c1c9b06112f7640",
+      "status": "error",
+      "checks": 20,
+      "cleanup": 0,
+      "source": "d2f50c2eba09c9c873574203e7ca1b96c02d5f6c",
+      "error": "name 'enable_prelock' is not defined",
+      "PUSH_PG_LAKE_IMAGE": "lake-local-iceberg:wave1-durable",
+      "PUSH_STORAGE_IMAGE": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z",
+      "PUSH_STORAGE_INIT_IMAGE": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z"
+    },
+    "lake-push-probe-20261219-100317-1e813f6b": {
+      "sha256": "62f7ca60b750b1c1729579952148c439f25e708eeabb2ddc1e9125449281a9be",
+      "status": "passed",
+      "checks": 62,
+      "cleanup": 0,
+      "source": "d2f50c2eba09c9c873574203e7ca1b96c02d5f6c",
+      "async_role": {
+        "ordinary": {
+          "settings_at_write": [
+            [
+              "publication",
+              "on"
+            ],
+            [
+              "replay",
+              "on"
+            ]
+          ],
+          "worker_returncode": 0
+        },
+        "streamed": {
+          "settings_at_write": [
+            [
+              "publication",
+              "on"
+            ],
+            [
+              "replay",
+              "on"
+            ]
+          ],
+          "worker_returncode": 0
+        }
+      },
+      "PUSH_PG_LAKE_IMAGE": "lake-local-iceberg:wave1-durable",
+      "PUSH_STORAGE_IMAGE": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z",
+      "PUSH_STORAGE_INIT_IMAGE": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z"
+    },
+    "lake-push-probe-20261219-100330-a46e4a81": {
+      "sha256": "f58d242214af93d1f7611fc0085284fea0e7b72ee1b521917976dce0a1cd62b6",
+      "status": "error",
+      "checks": 20,
+      "cleanup": 0,
+      "source": "d2f50c2eba09c9c873574203e7ca1b96c02d5f6c",
+      "error": "name 'enable_prelock' is not defined",
+      "PUSH_PG_LAKE_IMAGE": "lake-local-iceberg:wave1-durable",
+      "PUSH_STORAGE_IMAGE": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z",
+      "PUSH_STORAGE_INIT_IMAGE": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z"
+    },
+    "lake-push-probe-20261219-100348-81b3d23b": {
+      "sha256": "e757bf77c4aeaab58df99284421646ef884185ee31063a886b2d9c7e594684ad",
+      "status": "passed",
+      "checks": 53,
+      "cleanup": 0,
+      "source": "d2f50c2eba09c9c873574203e7ca1b96c02d5f6c",
+      "PUSH_PG_LAKE_IMAGE": "lake-local-iceberg:wave1-durable",
+      "PUSH_STORAGE_IMAGE": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z",
+      "PUSH_STORAGE_INIT_IMAGE": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z"
+    },
+    "lake-push-probe-20261219-100355-50d7095a": {
+      "sha256": "b31ab2d4a31073db95e440802dbe9b03e0e73719d4e169492802325bd20083ef",
+      "status": "passed",
+      "checks": 27,
+      "cleanup": 0,
+      "source": "d2f50c2eba09c9c873574203e7ca1b96c02d5f6c",
+      "PUSH_PG_LAKE_IMAGE": "lake-local-iceberg:wave1-durable",
+      "PUSH_STORAGE_IMAGE": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z",
+      "PUSH_STORAGE_INIT_IMAGE": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z"
+    },
+    "qualification_20261219_095821": {
+      "sha256": "f14c9e2f657ec3c67d4cc1f2c967a5a113a1fd123860de4111d5c636992fb6e3",
+      "status": "error",
+      "checks": 0,
+      "cleanup": 1,
+      "source": null,
+      "error": "Select cached LOCAL_LOGICAL_SOURCE_IMAGE"
+    },
+    "qualification_20261219_100122": {
+      "sha256": "73689eb61db9849e8edfad81012cbe78053ae8ef8b8abe9c8f7418b670b1f601",
+      "status": "passed",
+      "checks": 54,
+      "cleanup": 0,
+      "source": null,
+      "QUALIFICATION_DESTINATION_IMAGE": "lake-local-iceberg:wave1-qual",
+      "QUALIFICATION_SOURCE_IMAGE": "lake-local-iceberg:wave1-source"
+    }
+  },
+  "images": {
+    "lake-local-iceberg:wave1-baseline-3eab0e4": "sha256:7777a4468f6312563bec6408b93e1657372a16374a8731206c9db3f2b1ea869c",
+    "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+    "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+    "lake-local-iceberg:wave1-core-3eab0e4": "sha256:a3fb40dd8532fdcd43ca7adbe52ab1c7c3ae78ff332c7c2fceff831f9b8f7f1d",
+    "lake-local-iceberg:wave1-durable": "sha256:9423fb5f862a4095237f465ec69cac9c0821487a6861eb3af7a7a835bae58c89",
+    "lake-local-iceberg:wave1-read_snapshot": "sha256:0c6bf754fb46a7a374088ab675ccda018c0797f790a759c43d2dacf0b72165cd",
+    "lake-local-iceberg:wave1-stage_profile": "sha256:21ee5770ed2a1b787a4b800eff65d32f09af0ae48b6809014cf6cafd84127fa9",
+    "lake-local-iceberg:wave1-qual": "sha256:93d98317293eee34a3221bca4c292d9691919b5a57e4e775936b16ebb7e8746c",
+    "lake-local-iceberg:wave1-source": "sha256:28c7b937362ca97bf0e34f9d0e80452294a4d36699f9e9066c3f4bfe58a21886"
+  },
+  "native": {
+    "prelock_native_runtime": {
+      "experimental": true,
+      "scope": "Private superuser-only SQL bridge to the existing transaction-scoped native table update lock; optional publication wrapper locks every mapped target in OID order before writes",
+      "source_before_sha256": "45ac53c795bebd42907cbb3a5f553c81dd901c549fed423903db5752e343c09d",
+      "source_after_sha256": "3fc6400fa227eb069bff9bf86e9505439c0214523ce02ff9b27483685e6c1167",
+      "library_before_sha256": "3ee74ab3e71c025fd09715ea7f90d1656dc24f6080a321086a5d42d4de515fc8",
+      "library_after_sha256": "3e1b666e424141013bbfc1f63757c3f66db5ab29a04edbf3e722638be1f57065"
+    },
+    "reader_snapshot_native_runtime": {
+      "experimental": true,
+      "scope": "Opt-in read-only scan uses caller active statement snapshot; result-relation mutation scans retain fresh snapshots.",
+      "source": "pg_lake_table/src/fdw/snapshot.c",
+      "before_sha256": "bed2f3bdfba0ed52c92b48eb43d03254f331334cebcd02abd64b3e3c5c4e3d24",
+      "after_sha256": "c77e674f1f16f25abb589d677dd0814f7ccfaa9a184e09c22b2210519c15b908",
+      "library_before_sha256": "e10b71214c532296a31e679abda892fa57ee3db249806cbaa7ce5d6c3dbe965d",
+      "library_after_sha256": "f74ea7a6c405d900f279e7988def395bc4783a456f52b0aa9e3998b4be79a17e"
+    },
+    "selective_stats_native_runtime": {
+      "experimental": true,
+      "scope": "Opt-in result scans load statistics only for native-pruner referenced scalar columns. Fresh snapshots and complete original file-row locks retained. Unknown shapes fall back to all statistics.",
+      "sources": {
+        "pg_lake_table/src/fdw/snapshot.c": {
+          "before": "39c2f3e4eadfa0b339cc871f8b57a489ae5f35ca5a0c3261c0fff95b77b5f080",
+          "after": "bed2f3bdfba0ed52c92b48eb43d03254f331334cebcd02abd64b3e3c5c4e3d24"
+        },
+        "pg_lake_table/src/fdw/data_file_pruning.c": {
+          "before": "91afd9dfeec1693cd3cb0622f04dff5015d465f14a4901ed1db7a1ba33169ecb",
+          "after": "26f3fd644b92ca52937e7e8ce72bd42ee861e4c56a51875b56b9edb779af74d1"
+        },
+        "pg_lake_table/src/fdw/data_files_catalog.c": {
+          "before": "af8189311e0db7e5bc6f94770ea75db1dcad1145c1379696d111f88b21b02538",
+          "after": "1786ac3e208978afea688a3862e5e63321246ab22f2f945ea9336e651b6e1aef"
+        }
+      },
+      "library_before_sha256": "3e1b666e424141013bbfc1f63757c3f66db5ab29a04edbf3e722638be1f57065",
+      "library_after_sha256": "e10b71214c532296a31e679abda892fa57ee3db249806cbaa7ce5d6c3dbe965d"
+    },
+    "stage_profile_runtime": {
+      "diagnostic_only": true,
+      "scope": "Private opt-in native stage wall/process-CPU timers; original function signatures and results preserved",
+      "sources": {
+        "pg_lake_engine/src/csv/csv_writer.c": {
+          "before": "b8b0e5b25f8a834f91b0a9c1f04251d0db5501d1bc1aa3800c6f95d2285e32fd",
+          "after": "a2438ba3ca9eaa60909b1210a3e5eac8cda3fb3d378127d9108dea0ceebbcd4a"
+        },
+        "pg_lake_engine/src/pgduck/write_data.c": {
+          "before": "e6755f6ace2677f72fe980097b105f2bbbc81f0fe7aae37baa168a68083d8e0f",
+          "after": "f646dcdb0405ecd543dba1005e4e943c093a4fbc85d9f0d0c851cbd9ea0b8237"
+        },
+        "pg_lake_engine/src/pgduck/delete_data.c": {
+          "before": "987436fcbb7ede101d91f49dff33d6fb127c77f674f611d28891dd69f6c5ef73",
+          "after": "f8b4a0078aaaeb859c966437d6462fe0b6a6a6369e1b5a148648dde42fde1608"
+        },
+        "pg_lake_engine/src/pgduck/client.c": {
+          "before": "b30e282673294742c6ffea45d1fcc2600c5ba64ac4399b2ec061e4292d96a3ea",
+          "after": "7bf9ca5087682596df2460f82fda222780edc6e23f8013498b21cf929bad03da"
+        },
+        "pg_lake_table/src/fdw/data_files_catalog.c": {
+          "before": "1786ac3e208978afea688a3862e5e63321246ab22f2f945ea9336e651b6e1aef",
+          "after": "40d61f061d53fb823355b6a3dcb0936b90e504e4fc1e3fb38b40b59151a872ea"
+        },
+        "pg_lake_table/src/fdw/data_file_pruning.c": {
+          "before": "26f3fd644b92ca52937e7e8ce72bd42ee861e4c56a51875b56b9edb779af74d1",
+          "after": "7f1841f2417e84e99e08daea9d5f94bd49179c467769bc771cf00e184eaa999a"
+        },
+        "pg_lake_table/src/fdw/writable_table.c": {
+          "before": "3fc6400fa227eb069bff9bf86e9505439c0214523ce02ff9b27483685e6c1167",
+          "after": "e64df3a207c755bec9f5b76ce6b2d210c9bc62bd98dfff2c6c02edb40de70d73"
+        }
+      },
+      "libraries": {
+        "pg_lake_engine": {
+          "before": "7c7b882c27c91382117bfc4bf4d43167878dfc7879a5f8846c38d75a34374380",
+          "after": "314f002f0666d6f1769f50333889286c1305fe98c214e45ffa268cf113ff51d5"
+        },
+        "pg_lake_table": {
+          "before": "f74ea7a6c405d900f279e7988def395bc4783a456f52b0aa9e3998b4be79a17e",
+          "after": "37daa1d7c40fffe02c7c92e001ca17f4c38c1b8ea509d120d3b2d8cc68294773"
+        }
+      }
+    }
+  },
+  "pg_lake": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+  "patches": {
+    "experiments/wal_direct/prelock/patch.py": "e97bf80b9d562df203b560055d3e7336fdbfeadad7fcc456445e87c5026f66cd",
+    "experiments/wal_direct/selective_stats/patch.py": "3b37b3407b66816068b1f3b5ad44a5490662a4187095e1ebdfb198dc501611da",
+    "experiments/wal_direct/stage_profile/patch.py": "226a87d4643c43e2a19a4a00c2b20db57cad07c72e3ed16c27afb8521ae5d87b",
+    "experiments/wal_direct/read_snapshot/patch.py": "bb262d80169989d50dfc9b8dbb67fd63e326704b16593ef2be51408d580dbeeb",
+    "experiments/wal_direct/catalog_profile/patch.py": "d6a6a7bf4550db34b1f1844f0d596a9fa6129255f0fe32481826106573c50397",
+    "experiments/wal_direct/metadata/patch.py": "08f089ea4b4b74049cbb8f29a634f0153b774e5ccdaedfc9708406ae638624ea"
+  },
+  "writer": {
+    "target_row_group_size_mb": 16,
+    "query_threads": 1,
+    "query_memory_limit": "1536MB",
+    "group_independent_inserts": true,
+    "logical_decoding_work_mem": "64kB"
+  }
+}

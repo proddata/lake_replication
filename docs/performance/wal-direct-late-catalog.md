@@ -64,6 +64,8 @@ statistics. Keep that probe separate from the timed benchmark. [Fixed-window CPU
 Offline regression checks exercised timestamped Compose events, minute-window
 aggregation, recorded drain failure, duplicate publication rejection, missing
 image preflight, the historical harness-hash gate and fresh-control option
-validation. Those checks used synthetic samples. See the [run instructions](../../experiments/wal_direct/stage_profile/README.md#offered-load-profile) for smoke and full runs. New early and late catalog measurements,
-exact final row results and the performance intervention decision remain open
-until the native fixtures run.
+validation. Those checks used synthetic samples. See the [run instructions](../../experiments/wal_direct/stage_profile/README.md#offered-load-profile) for smoke and full runs.
+
+## Rebuilt smoke pair
+
+Both 300-transaction runs with readers off, maintenance enabled and a 3 GiB engine cap passed all 26 checks each, including exact final rows. Peak queues were 48 transactions for the control and 53 with instrumentation. Neither had engine memory-limit events. The diagnostic windows covered 77 and 74 transactions. They validate collection only. Neither window included a completed vacuum. See the [local manifest](../evidence/2026-12-19-native-wave1.json) for the image and patch identities. The rebuilt pair uses pinned upstream storage images and a repaired worker. Compare only within the pair.
