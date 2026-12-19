@@ -55,17 +55,24 @@ ROLLBACK;
 
 
 class Fallback(GuardProbe):
+    def publisher_sql(self):
+        return fallback_sql((HERE / 'publish.sql').read_bytes())
+
+    def check_receipts(self):
+        before = self.snapshot()
+        self.sql(RETRIES)
+        self.check('synthetic fallback retries roll back', self.snapshot(), before)
+
     def exercise(self):
-        overlay = fallback_sql((HERE / 'publish.sql').read_bytes())
+        overlay = self.publisher_sql()
         self.evidence.update(scope=__doc__, recovery='exit after ordered publication, restart on retained WAL',
                              publication_sql_sha256=hashlib.sha256(overlay.encode()).hexdigest(),
                              direct_binary_sha256=self.command(self.compose + ['exec', '-T', 'postgres',
                              'sha256sum', '/usr/local/bin/lake-replication-direct']).stdout.split()[0])
         self.bootstrap()
         self.sql(overlay)
+        self.check_receipts()
         before = self.snapshot()
-        self.sql(RETRIES)
-        self.check('synthetic fallback retries roll back', self.snapshot(), before)
         # A foreign mirror has no unique index. Deliberately corrupt one old
         # key in a transaction and prove the original window cannot publish.
         duplicate = self.sql('''BEGIN;
