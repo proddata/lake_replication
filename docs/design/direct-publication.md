@@ -67,4 +67,6 @@ This proposal targets N9. The [transactional SQL model](../../tests/direct_manag
 4. Stop or rotate by fencing the old generation under the service and launch locks. Wait for in-flight commits before declaring stop complete. Release locks before reaping workers. Retain claims and positions. Restart with a new generation and validated credentials. Expose desired and actual state, stream identity, generation, published and replay positions, lag, pressure and sanitized last failure separately from journal metrics.
 5. Drop fences first. Stop workers, retain pending cleanup with the original source binding, then reclaim only the owned slot after revalidation. Keep claims until cleanup succeeds. Preserve existing mirrors unless explicitly removed by the operator. Never reuse an abandoned stream's progress for a new target. Rollback to journal-only binaries requires removing direct launch entries first.
 
-N9 must exercise real concurrent takeover, stop during publication, grants, slot cleanup failure, upgrade and crash recovery. The model checks sequential state transitions only.
+The [concurrent lifecycle fixture](../../tests/direct_management/README.md) complements the sequential N4 model. It uses a heap ledger to check generation and progress fencing across sessions.
+
+N9 must exercise real concurrent takeover, stop during publication, grants, slot cleanup failure, upgrade and crash recovery. The original N4 model checks sequential state transitions only.

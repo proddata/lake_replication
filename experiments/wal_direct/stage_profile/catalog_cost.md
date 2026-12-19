@@ -45,3 +45,7 @@ python3 experiments/wal_direct/stage_profile/compaction_pair.py "$control1" "$co
 ~~~
 
 Each fresh arm builds four batches of 32 mixed transactions with target autovacuum disabled. The intervention runs VACUUM on both tables before two further batches of 32. Source equality and slot feedback are checked before and after intervention and at the end. One CPU per service, 512 MiB PostgreSQL and 2 GiB engine with swap disabled. The publishing backend timer excludes other processes. Worker time includes startup and publication. Replay cgroup CPU includes observers. Whole-fixture object request counts include growth, maintenance and verification. Comparisons exclude failed or repeated projects. Compare intervention plus replay time when judging payoff.
+
+## Longer replay
+
+Add `--replay-windows 6` to each invocation of the same fixture to follow costs through 192 source transactions. The analyzer checks matched runtime, resource caps, starting file metadata, batch count and intervention order. Each compacted record includes cumulative savings against its paired control at each 32-transaction boundary. Positive savings mean that cumulative worker time avoided exceeded the measured intervention cost. A later batch may reverse that result. Compare file counts, plans and workload before extrapolating to a trigger for maintenance.

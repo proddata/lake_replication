@@ -46,3 +46,19 @@ class CompactionPairTests(unittest.TestCase):
             path.write_text(json.dumps(dict(data, **change)))
             with self.assertRaises(ValueError):
                 compare(self.paths)
+
+    def test_payoff_includes_vacuum_and_pairs_in_reverse_order(self):
+        for path, duration in zip(self.paths, (1, .75, .5, .625)):
+            data = json.loads(path.read_text())
+            data['replay_windows'] = 6
+            data['windows'] = [dict(data['windows'][0], worker_wall_seconds=duration)] * 6
+            data['intervention']['elapsed_seconds'] = .5 if data['compact'] else 0
+            path.write_text(json.dumps(data))
+        results = compare(self.paths)
+        self.assertEqual(results[1]['cumulative_net_savings_s'], [-.25, 0, .25, .5, .75, 1])
+        self.assertEqual(results[2]['cumulative_net_savings_s'][-1], .25)
+        self.assertEqual(results[2]['paired_control'], '3')
+        data['windows'].pop()
+        self.paths[-1].write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, 'unexpected replay'):
+            compare(self.paths)

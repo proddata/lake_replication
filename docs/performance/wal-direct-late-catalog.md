@@ -114,3 +114,27 @@ The [replay procedure](../../experiments/wal_direct/stage_profile/catalog_cost.m
 All four arms passed source and mirror comparisons, checkpoint and feedback checks. Compaction lowered the average catalog CPU per transaction by about 73% and reduced entries per load from 320 to 66. Replay alone finished sooner in both pairs. Adding the vacuum time made the compacted cases 0.08 and 0.35 seconds slower than their controls. These sums exclude setup, source queueing and verification. CPU excludes the vacuum interval. Each replay created a net 256 files across the mirrors. Native lock self time stayed near 0.005 ms per transaction in all arms. This test did not reproduce the lock costs of concurrent maintenance.
 
 **Decision.** Keep automatic maintenance settings unchanged. A vacuum before every such replay failed to pay for itself over 64 transactions. File growth is a measurable contributor. Next test the break-even interval with a longer replay and a fixed maintenance budget. Keep the mixed changes ordered and measure application p99, publication lag, WAL and maintenance overlap under offered load before recommending a policy. Two short repetitions cannot qualify capacity or attribute the full-run timeout.
+
+## Extending the compaction comparison to 192 transactions
+
+Four new [six-batch replays](../../experiments/wal_direct/stage_profile/catalog_cost.md#longer-replay) used the same 510-file starting point and reversed order. All passed the exact mirror, checkpoint and feedback checks. The [follow-up manifest](../evidence/2026-12-19-native-followup.json) includes input and result hashes and cumulative timings. File counts cover both tables.
+
+| Arm | Final files | Entries/load | Catalog CPU ms/tx | Worker s | Vacuum s | Combined s |
+|---|---:|---:|---:|---:|---:|---:|
+| Control 1 | 1,278 | 448 | 7.58 | 18.194 | 0 | 18.194 |
+| Compact 1 | 774 | 194 | 11.87 | 19.450 | 0.647 | 20.097 |
+| Compact 2 | 774 | 194 | 11.96 | 19.078 | 0.709 | 19.787 |
+| Control 2 | 1,278 | 448 | 7.93 | 18.399 | 0 | 18.399 |
+
+The compacted arms never broke even at any measured 32-transaction boundary. In both, catalog CPU rose from about 42 ms in the first replay batch to over 900 ms in the sixth. The short replay's initial advantage reversed. A trigger based only on file count would miss this behavior. Keep current maintenance defaults. These are prequeued batches with target autovacuum disabled. Neither the time sums nor the catalog counters establish an application latency guarantee.
+
+### Locked metadata query
+
+Three native auto_explain attempts produced no matching nested plan. The [fallback probe](../../experiments/wal_direct/loader_probe/README.md) used a reconstructed parameterized loader query under FOR UPDATE and rolled it back. The four-batch and both ten-batch checks passed. At ten batches the statistics index scan for mirror A produced the following observations. The data-only predicate excludes delete files.
+
+| Fixture | Data files | Full / selective result rows | Statistics rows filtered in selective scan | Full / selective root buffer hits |
+|---|---:|---:|---:|---:|
+| No vacuum | 639 | 1,278 / 639 | 639 | 12,262 / 7,789 |
+| Vacuum after batch four | 385 | 770 / 385 | 385 | 7,426 / 4,731 |
+
+Selective projection halved output and reduced buffer hits. The scan still filtered one statistics row per returned row on this two-column fixture. These standalone plans do not explain why the actual publishing backend used more CPU after vacuum. A fresh prepared statement can have a different plan from a reused SPI statement. Capture the plan inside the publisher, including parameter choices, row estimates and plan reuse, before changing native locking or indexing. The [independent-key grouping experiment](../qualification/native-direct-followup.md#consolidating-one-32-transaction-batch) is a separate way to address file growth at write time.

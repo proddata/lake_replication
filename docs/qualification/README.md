@@ -2,6 +2,7 @@
 
 These are evidence for specific candidates and bounded configurations, not a blanket support guarantee. [Release gates](../roadmap/release.md) own the current release decision. Journal and direct reports qualify different paths; direct tests do not promote the prototype into packaged support.
 
+- [Native direct lifecycle and consolidation follow-up](native-direct-followup.md).
 - [Native direct Wave 2 bootstrap, readers and batch capacity](native-direct-wave2.md).
 - [Native direct Wave 1 recovery and regression results](native-direct-wave1.md).
 - [Polaris alternating writers lose an external append](polaris-alternating-writers.md).

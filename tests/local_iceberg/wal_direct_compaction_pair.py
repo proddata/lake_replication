@@ -12,15 +12,16 @@ from wal_direct import DirectProbe
 
 
 class CompactionArm(NativeStages):
-    def __init__(self, compact, windows):
+    def __init__(self, compact, windows, replay_windows=2):
         super().__init__(windows=windows)
         self.compact = compact
-        self.evidence.update(scope=__doc__, compact=compact,
+        self.replay_windows = replay_windows
+        self.evidence.update(scope=__doc__, compact=compact, replay_windows=replay_windows,
                              methodology='Fresh private fixture per arm. Native target autovacuum disabled. '
-                             'Grow identical mixed batches, optionally VACUUM both mirrors, replay two more '
+                             'Grow identical mixed batches, optionally VACUUM both mirrors, replay fixed '
                              '32-transaction batches. Backend timings exclude the separately timed intervention. '
                              'This is a fixed-work diagnostic with no readers or offered load.')
-        self.transactions = (windows + 2) * self.batch
+        self.transactions = (windows + replay_windows) * self.batch
         self.evidence['workload'].update(transactions=self.transactions, publish_interval_ms=60000)
 
     def verify_boundary(self):
@@ -52,7 +53,7 @@ class CompactionArm(NativeStages):
                 def count(files):
                     return sum(row['files'] for row in files['current_files'])
                 self.check('compaction reduced file count', count(after) < count(before), True)
-            for number in range(2):
+            for number in range(self.replay_windows):
                 self.run_window(session, 'replay', number)
             self.verify_boundary()
             DirectProbe.journal_empty(self)
@@ -68,5 +69,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--compact', action='store_true')
     parser.add_argument('--windows', type=int, choices=range(2, 33), default=4)
+    parser.add_argument('--replay-windows', type=int, choices=range(2, 33), default=2)
     args = parser.parse_args()
-    sys.exit(CompactionArm(args.compact, args.windows).run())
+    sys.exit(CompactionArm(args.compact, args.windows, args.replay_windows).run())

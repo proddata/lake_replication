@@ -53,3 +53,5 @@ Advance a candidate only if correctness passes, healthy runs meet the target wit
 ## Separate follow-up for current-state mirrors
 
 Once ordered batching is qualified, test consolidating repeated changes to a key. An insert followed by several updates may need only the final row. An insert and delete of a previously absent key may cancel. Compare against ordered replay with unchanged TOAST values, key reuse, delete and reinsert, schema changes and TRUNCATE boundaries. Exclude history consumers and preserve checkpoint and transaction guarantees. Keep consolidation disabled during A1–A4 to measure its effect independently.
+
+The [private planner and native comparison](../../experiments/wal_direct/consolidation/README.md) now cover a two-table subset. Folding alone did not reduce the final file count. Grouping the remaining independent operations reduced it from 130 to 6 on this synthetic input. Before any writer integration, require receipts for the original batch, verified exclusive ownership, atomic initial-state checks and recovery across ambiguous commits. See [follow-up checks](../qualification/native-direct-followup.md).
