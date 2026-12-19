@@ -67,7 +67,7 @@ fn apply(
         bytes,
         chunks,
     } = crate::direct_writer::publish(
-        &mut crate::direct_writer::Native(sink),
+        &mut crate::direct_writer::Native(sink, "lake_direct"),
         crate::direct_writer::Input::Stream {
             store,
             xid,

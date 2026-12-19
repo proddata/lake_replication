@@ -3,9 +3,9 @@ FROM rust:1.85-bookworm@sha256:e51d0265072d2d9d5d320f6a44dde6b9ef13653b035098feb
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY worker ./worker
-RUN echo '933863747a9a77631a3377e37676aba316ad7cd6a982b7e0b09d5008cf197923  worker/src/direct.rs' | sha256sum -c - && \
+RUN echo 'bb7439da97635ea65bbbcb91056574df8f783ecf58913bc1aa3b4e89eff18fe0  worker/src/direct.rs' | sha256sum -c - && \
     sed -i '/max_batch_transactions/s/1[.][.]=32)/1..=128)/' worker/src/direct.rs && \
-    echo 'fa918c5659d67c6717c381e9d76bafba3022944ddaae889193b895c3f06b8e80  worker/src/direct.rs' | sha256sum -c - && \
+    echo '47411436eb410124b3fa33c8c31f361a5cc17571b75851bfa5a02ad2a6279296  worker/src/direct.rs' | sha256sum -c - && \
     cargo build --release --locked --features wal-direct-prototype --bin lake-replication-direct
 FROM ${BASE_IMAGE}
 COPY --from=worker /src/target/release/lake-replication-direct /usr/local/bin/

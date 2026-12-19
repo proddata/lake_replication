@@ -69,10 +69,11 @@ pub(super) fn publish(
     Ok(stats)
 }
 
-pub(super) struct Native<'a>(pub &'a mut Client);
+pub(super) struct Native<'a>(pub &'a mut Client, pub &'a str);
 impl Writer for Native<'_> {
     fn recover(&mut self) -> Result<Checkpoint> {
-        let state = self.0.simple_query("SELECT s.slot_name::text,s.publication::text,s.published_lsn::text,s.system_identifier,s.timeline::text,s.commits::text FROM lake_direct.stream s JOIN pg_replication_slots r ON r.slot_name=s.slot_name WHERE s.id=1 AND r.plugin='pgoutput' AND r.database=current_database() AND NOT r.active AND r.invalidation_reason IS NULL AND r.restart_lsn<=s.published_lsn AND r.confirmed_flush_lsn<=s.published_lsn AND s.system_identifier=(pg_control_system()).system_identifier::text AND s.timeline=(pg_control_checkpoint()).timeline_id AND s.database_oid=(SELECT oid FROM pg_database WHERE datname=current_database())")?;
+        let schema = self.1;
+        let state = self.0.simple_query(&format!("SELECT s.slot_name::text,s.publication::text,s.published_lsn::text,s.system_identifier,s.timeline::text,s.commits::text FROM {schema}.stream s JOIN pg_replication_slots r ON r.slot_name=s.slot_name WHERE s.id=1 AND r.plugin='pgoutput' AND r.database=current_database() AND NOT r.active AND r.invalidation_reason IS NULL AND r.restart_lsn<=s.published_lsn AND r.confirmed_flush_lsn<=s.published_lsn AND s.system_identifier=(pg_control_system()).system_identifier::text AND s.timeline=(pg_control_checkpoint()).timeline_id AND s.database_oid=(SELECT oid FROM pg_database WHERE datname=current_database())"))?;
         let row = state
             .first()
             .ok_or("slot/history/identity cannot resume from direct checkpoint")?;
@@ -103,7 +104,8 @@ impl Writer for Native<'_> {
             Input::Batch(batch) => {
                 let payload = batch.payload();
                 let query = format!(
-                    "SELECT lake_direct.publish({}::pg_lsn,{}::pg_lsn,{}::pg_lsn,{}::jsonb,{})::text",
+                    "SELECT {}.publish({}::pg_lsn,{}::pg_lsn,{}::pg_lsn,{}::jsonb,{})::text",
+                    self.1,
                     sql_literal(&format_lsn(previous)),
                     sql_literal(&format_lsn(batch.commit_lsn)),
                     sql_literal(&format_lsn(batch.end_lsn)),

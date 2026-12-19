@@ -105,6 +105,7 @@ impl PendingBatch {
     }
 }
 fn flush(
+    schema: &str,
     sink: &mut Client,
     source: &mut Client,
     batch: &mut PendingBatch,
@@ -116,7 +117,7 @@ fn flush(
     }
     let safe = *published;
     let bytes = direct_writer::publish(
-        &mut direct_writer::Native(sink),
+        &mut direct_writer::Native(sink, schema),
         direct_writer::Input::Batch(batch),
         published,
         &mut || {
@@ -225,6 +226,17 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
     if interval_ms > 60000 || !(1..=32).contains(&max_batch_transactions) {
         return Err("invalid coalescing bounds".into());
     }
+    let schema = env::var("LAKE_DIRECT_CONTROL_SCHEMA").unwrap_or_else(|_| "lake_direct".into());
+    if schema.is_empty()
+        || schema.len() > 63
+        || !schema.starts_with("lake_direct")
+        || !schema
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+        || (schema != "lake_direct" && env::var("LAKE_DIRECT_STREAMING").as_deref() == Ok("1"))
+    {
+        return Err("invalid ordinary direct control schema".into());
+    }
     let interval = Duration::from_millis(interval_ms);
     let mut sink =
         Client::connect_secure(&address, &user, &database, false, password.as_deref(), None)?;
@@ -232,12 +244,22 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
     // Preserve stronger synchronous standby requirements on this session.
     sink.simple_query("SELECT set_config('synchronous_commit','on',false) WHERE current_setting('synchronous_commit')='off'")?;
     // Session ownership survives commits, and is released on process/connection loss.
-    let locked = sink.simple_query("SELECT pg_try_advisory_lock(1818321765, 1)::text")?;
+    let locked = sink.simple_query(&format!(
+        "SELECT pg_try_advisory_lock(1818321765, {} )::text",
+        if schema == "lake_direct" {
+            "1".into()
+        } else {
+            format!(
+                "({}::regnamespace::oid::bigint - 2147483648)::integer",
+                sql_literal(&schema)
+            )
+        }
+    ))?;
     if single_value(&locked, "direct stream lock")? != "true" {
         return Err("another direct worker owns this database".into());
     }
     use direct_writer::{Checkpoint, Writer};
-    let checkpoint = direct_writer::Native(&mut sink).recover()?;
+    let checkpoint = direct_writer::Native(&mut sink, &schema).recover()?;
     if let Some(previous) = initial.as_ref() {
         if checkpoint.slot != previous.slot
             || checkpoint.publication != previous.publication
@@ -278,7 +300,7 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
     {
         return Err("replication connection identity differs from sink".into());
     }
-    let publication_valid = sink.simple_query("SELECT (NOT p.puballtables AND p.pubinsert AND p.pubupdate AND p.pubdelete AND p.pubtruncate AND NOT p.pubviaroot AND NOT EXISTS(SELECT FROM pg_publication_rel r WHERE r.prpubid=p.oid AND (r.prqual IS NOT NULL OR r.prattrs IS NOT NULL)) AND NOT EXISTS((SELECT prrelid FROM pg_publication_rel WHERE prpubid=p.oid EXCEPT SELECT source_relation::oid FROM lake_direct.mapping) UNION ALL (SELECT source_relation::oid FROM lake_direct.mapping EXCEPT SELECT prrelid FROM pg_publication_rel WHERE prpubid=p.oid)) AND EXISTS(SELECT FROM lake_direct.mapping))::text FROM pg_publication p JOIN lake_direct.stream s ON s.publication=p.pubname")?;
+    let publication_valid = sink.simple_query(&format!("SELECT (NOT p.puballtables AND p.pubinsert AND p.pubupdate AND p.pubdelete AND p.pubtruncate AND NOT p.pubviaroot AND NOT EXISTS(SELECT FROM pg_publication_rel r WHERE r.prpubid=p.oid AND (r.prqual IS NOT NULL OR r.prattrs IS NOT NULL)) AND NOT EXISTS((SELECT prrelid FROM pg_publication_rel WHERE prpubid=p.oid EXCEPT SELECT source_relation::oid FROM {schema}.mapping) UNION ALL (SELECT source_relation::oid FROM {schema}.mapping EXCEPT SELECT prrelid FROM pg_publication_rel WHERE prpubid=p.oid)) AND EXISTS(SELECT FROM {schema}.mapping))::text FROM pg_publication p JOIN {schema}.stream s ON s.publication=p.pubname"))?;
     if single_value(&publication_valid, "explicit unfiltered publication")? != "true" {
         return Err("prototype requires an exact, unfiltered application-table publication".into());
     }
@@ -300,7 +322,7 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
             max_bytes,
         );
     }
-    let replay = sink.simple_query("SELECT (replay_lsn IS NULL OR replay_lsn=published_lsn)::text FROM lake_direct.stream WHERE id=1")?;
+    let replay = sink.simple_query(&format!("SELECT (replay_lsn IS NULL OR replay_lsn=published_lsn)::text FROM {schema}.stream WHERE id=1"))?;
     if single_value(&replay, "stream replay boundary")? != "true" {
         return Err("unfinished streamed transaction requires streaming recovery".into());
     }
@@ -326,6 +348,7 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
     loop {
         if batch.expired(interval) {
             flush(
+                &schema,
                 &mut sink,
                 &mut source,
                 &mut batch,
@@ -372,7 +395,7 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
                             sql_literal(&(relation.replica_identity as char).to_string()),
                             sql_literal(&relation_columns_json(&relation))
                         );
-                        let valid=sink.simple_query(&format!("SELECT (descriptor={descriptor})::text FROM lake_direct.mapping WHERE source_relation={}::oid",relation.id))?;
+                        let valid=sink.simple_query(&format!("SELECT (descriptor={descriptor})::text FROM {schema}.mapping WHERE source_relation={}::oid",relation.id))?;
                         if single_value(&valid, "frozen relation descriptor")? != "true" {
                             return Err("frozen relation descriptor changed".into());
                         }
@@ -401,6 +424,7 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
                         let charged = bytes.max(payload.len());
                         if !batch.fits(&payload, rows, charged, max_rows, max_bytes) {
                             flush(
+                                &schema,
                                 &mut sink,
                                 &mut source,
                                 &mut batch,
@@ -436,7 +460,14 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
                             } else {
                                 "transactions"
                             };
-                            flush(&mut sink, &mut source, &mut batch, &mut published, reason)?;
+                            flush(
+                                &schema,
+                                &mut sink,
+                                &mut source,
+                                &mut batch,
+                                &mut published,
+                                reason,
+                            )?;
                             last_feedback = Instant::now();
                         }
                         if committed >= max_commits {
@@ -468,6 +499,7 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
                         // pressure; never include the in-progress transaction in feedback.
                         if batch.rows + rows > max_rows || batch.charged_bytes + bytes > max_bytes {
                             flush(
+                                &schema,
                                 &mut sink,
                                 &mut source,
                                 &mut batch,

@@ -57,3 +57,9 @@ The native lifecycle now runs with a dedicated sink login for each generation an
 The lost-reply fixture intercepted the actual successful COMMIT completion on a loopback connection before forwarding it. Both mirrors and the checkpoint retained the commit, while the slot stayed at or behind the preceding checkpoint. Manual restart skipped the durable batch and published the next transaction. The separate pre-commit termination test still verified rollback and replay. Automatic sink reconnection, subscription-scoped admission and the managed launcher remain open.
 
 [Runtime and result hashes](../evidence/2026-12-19-native-split-login.json)
+
+## Two scoped native streams
+
+The [two-stream fixture](../../tests/direct_management/README.md#two-native-streams-in-one-database) ran independent direct workers with separate slots and Iceberg mirrors in the same database. The first sink was denied access to the second stream's progress and publisher. The fixture controller fenced the first generation and reaped its sender. The other stream kept publishing. A new generation published the first stream's retained transaction once. Both mirrors matched the source exactly and their slot feedback caught up to durable progress. This qualifies the stop and takeover sequence inside the fixture. Packaged launcher integration and automatic sink-failure restart remain open.
+
+[Runtime and result hashes](../evidence/2026-12-19-native-scoped.json)
