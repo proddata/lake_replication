@@ -44,6 +44,10 @@ For direct streaming, acknowledged progress must never exceed the durable replay
 
 - [x] **N4 · Specify managed ownership.** No dependencies. D owns a proposed design section in [publication contracts](../design/direct-publication.md) and isolated SQL fixtures under `tests/direct_management/`. Map the singleton stream and relation keys in [install.sql](../../experiments/wal_direct/install.sql) to durable subscription-scoped state. Define configuration defaults, allowed transitions, ownership checks, worker privileges, table exclusivity, cleanup and upgrade from current journal-only installs. Show two independent subscriptions, conflicting target rejection, stale generation rejection and unchanged existing subscriptions in the fixture. Specify how ordinary and streamed replay positions survive restart. Get interface review from A before N9. No shipped migration or public syntax in N4.
 
+### Current integration sequence
+
+The [combined candidate and stopped-stream drop](../qualification/native-direct-followup.md#combined-candidate-and-stopped-stream-drop) qualify the private ordinary planner and controller fixtures. Keep N5, N6 and N9 open. Complete durable sink recovery and scoped bootstrap (N5 and N8) before attaching native workers to the packaged launcher (N9). Add pressure and progress reporting (N10) before freezing a candidate for the matched batching trials (N11). Move the packaged pilot through N12 and the release and security gates before expanding support.
+
 ## Wave 2 · safety, performance and integration
 
 [Wave 2 local results](../qualification/native-direct-wave2.md) cover bootstrap durability under two role defaults, the N7 reader matrix, a focused N8 retry guard and the experimental transaction cap. These tasks remain open for the broader coverage below.

@@ -81,3 +81,34 @@ def install_stream(probe, schema, source, target, slot, publication):
         {rewrite('tests/direct_management/native.sql')}
         {rewrite('tests/direct_management/worker_grants.sql')}
         COMMIT;""")
+
+
+def drop_stream(probe, schema, generation, *, required=True):
+    """Remove a stopped fixture's slot and control state, preserving its mirror.
+
+    The controller must reap the worker before drop. Keep the ownership claim
+    until slot removal and control cleanup succeed. A retry after slot removal
+    may complete the remaining cleanup.
+    """
+    scope = _identifier(schema)
+    if schema == 'direct_fixture' or type(generation) is not int or generation <= 0:
+        raise ValueError('invalid fixture scope or generation')
+    return probe.sql(f"""BEGIN;
+        SET LOCAL synchronous_commit = on;
+        DO $$
+        DECLARE claimed_slot name;
+        BEGIN
+            SELECT slot INTO STRICT claimed_slot FROM direct_fixture.claim
+                WHERE scope='{schema}' FOR UPDATE;
+            PERFORM FROM {scope}.lifecycle WHERE id=1 AND NOT running
+                AND generation={generation} FOR UPDATE;
+            IF NOT FOUND THEN
+                RAISE EXCEPTION 'drop requires the stopped generation';
+            END IF;
+            IF EXISTS (SELECT FROM pg_replication_slots WHERE slot_name=claimed_slot) THEN
+                PERFORM pg_drop_replication_slot(claimed_slot);
+            END IF;
+        END $$;
+        DROP SCHEMA {scope} CASCADE;
+        DELETE FROM direct_fixture.claim WHERE scope='{schema}';
+        COMMIT;""", required=required)

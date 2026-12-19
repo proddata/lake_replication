@@ -63,3 +63,11 @@ The lost-reply fixture intercepted the actual successful COMMIT completion on a 
 The [two-stream fixture](../../tests/direct_management/README.md#two-native-streams-in-one-database) ran independent direct workers with separate slots and Iceberg mirrors in the same database. The first sink was denied access to the second stream's progress and publisher. The fixture controller fenced the first generation and reaped its sender. The other stream kept publishing. A new generation published the first stream's retained transaction once. Both mirrors matched the source exactly and their slot feedback caught up to durable progress. This qualifies the stop and takeover sequence inside the fixture. Packaged launcher integration and automatic sink-failure restart remain open.
 
 [Runtime and result hashes](../evidence/2026-12-19-native-scoped.json)
+
+## Combined candidate and stopped-stream drop
+
+The [combined fixture](../../experiments/wal_direct/consolidation/combined_check.py) now installs explicit planner and publisher SQL. It passed 32 checks on the pinned arm64 direct-reconnect runtime. Range validation includes canceled keys. The fixture verified exact retries across a strategy change, rejection of a reduced retry payload, narrow ordered fallback, recovery before feedback and rejection of descriptor drift. The publisher still requires the trusted two-mirror fixture and uses the existing private writer boundary.
+
+The [drop fixture](../../tests/direct_management/README.md) passed 13 checks on the pinned arm64 direct-scoped runtime. It verified the stopped-generation requirement, retained mirror rows and continued independent progress for the second stream. It uses a disposable controller and its pre-provisioned slot claims. Managed cleanup still requires persistent ownership and source binding checks.
+
+Raw results are in the local qualification directories `lake-push-probe-20261219-152220-54d31575` and `lake-push-probe-20261219-152245-c7697607`. Their result SHA-256 values are `856d303189e364b0d45634c974f0f7b35571388e6c701c6ed96c40b87836702a` and `6638b18cb05e51d88aa51a0dafcb1fbad49a2afc13fa8fe661b7c6a273b4666b`, respectively. See the pinned [combined runtime](../evidence/2026-12-19-native-reconnect.json) and [lifecycle runtime](../evidence/2026-12-19-native-scoped.json).
