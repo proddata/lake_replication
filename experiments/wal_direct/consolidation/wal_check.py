@@ -35,6 +35,9 @@ class WalComparison(CoalescingProbe):
         self.evidence.update(scope=__doc__, mode=mode, paced=paced, unqualified=[
             'sustained throughput', 'concurrent writers', 'power loss', 'snapshot bootstrap'])
 
+    def before_slot(self):
+        """Optional fixture-only seed data shared by heap and mirror."""
+
     def bootstrap(self):
         self.sql((HERE.parent / 'install.sql').read_text())
         if self.mode != 'ordered':
@@ -52,6 +55,7 @@ class WalComparison(CoalescingProbe):
                 INSERT INTO {target} SELECT * FROM {table};
                 INSERT INTO lake_direct.mapping SELECT '{table}'::regclass,'{target}'::regclass,
                     lake_direct.descriptor('{table}'),lake_direct.shape('{table}'),lake_direct.shape('{target}');""")
+        self.before_slot()
         self.sql('CREATE PUBLICATION wal_direct_pub FOR TABLE a,b')
         self.sql("SELECT pg_create_logical_replication_slot('wal_direct_slot','pgoutput')")
         self.sql("""INSERT INTO lake_direct.stream(id,slot_name,publication,system_identifier,

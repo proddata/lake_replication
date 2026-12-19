@@ -42,3 +42,19 @@ Each arm starts fresh with four matching rows per table, creates a slot, then pu
 The worker submits a flat JSONB array. The overlay hashes that original array together with the previous position, last commit and end positions and transaction count. It cannot recover intermediate transaction boundaries from that request. Under the stream row lock, an exact repeat of the latest request returns false before inspecting initial rows. A conflicting request at that position fails. New requests validate the mapping and frozen shapes, then check starting multiplicities including canceled keys. Effects and original progress commit together. Unsupported input fails the ordinary batch. Streamed chunks bypass this experiment.
 
 The native locks protect schema checks. They allow other DML. The isolated fixture provides exclusive writer access by construction. The receipt assumes a trusted worker and intact control tables. It provides no subscription generation fence. The initial-count joins may become expensive as mirrors grow. [Retry assertions](retry.sql) use synthetic positions inside a rollback, followed by a separate real worker exit after commit and before feedback. See the [results and limits](../../../docs/qualification/native-direct-followup.md#ordinary-wal-comparison).
+
+## Aged mirrors, rejected windows and larger groups
+
+Use the pinned storage references above and verify each local image against the [follow-up manifest](../../../docs/evidence/2026-12-19-native-aged.json). These scripts create disposable Docker stacks. Run the commands sequentially from the repository root.
+
+~~~sh
+export PUSH_PG_LAKE_IMAGE=lake-local-iceberg:wave1-read_snapshot
+WAL_DIRECT_PRELOCK=1 WAL_DIRECT_SELECTIVE_STATS=1 WAL_DIRECT_STATEMENT_SNAPSHOT=1   python3 experiments/wal_direct/consolidation/aged.py grouped ordered ordered grouped
+python3 tests/local_iceberg/wal_direct_read_snapshot_journal.py --case lifecycle
+PUSH_PG_LAKE_IMAGE=lake-local-iceberg:wave2-guard python3 experiments/wal_direct/consolidation/guard_check.py
+PUSH_PG_LAKE_IMAGE=lake-local-iceberg:wave2-batch python3 experiments/wal_direct/consolidation/cap_check.py
+~~~
+
+The [aged comparison](aged.py) uses 128 committed seed files of 1,000 negative keys per mirror alongside the four positive starting keys. It checks a 32-commit synthetic fold on each side of seeding before creating the slot. It then offers the same 128 real transactions to each fresh stack. A reader compares row counts, key sums and updated counts across mirrors within each statement. A separate client runs VACUUM on both mirrors in sequence starting five seconds into the trial. Automatic target vacuum is disabled to make the intervention repeatable. The [report](../../../docs/performance/wal-direct-grouped.md) explains the limits of the timing and reader checks.
+
+The [rejection fixture](guard_check.py) is a destructive test inside the disposable stack. It changes a target default, alters a source descriptor and swaps private SQL functions with the worker stopped. The [capacity fixture](cap_check.py) patches only the reviewed grouped SQL transaction ceiling and uses the private [worker overlay](../batch_capacity/README.md). Neither technique is a supported operational recovery procedure.

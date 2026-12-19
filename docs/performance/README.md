@@ -2,6 +2,7 @@
 
 Reports describe the exact workload/runtime tested. Passing short tests do not establish production capacity; failed configurations and maintenance costs are part of the result. For the latest direct work, start with the same-runtime reader/load qualification, then follow selective statistics, its native CPU profile, native lock coordination and earlier baselines.
 
+- [Grouped WAL publication on seeded mirrors](wal-direct-grouped.md).
 - [Late-run catalog investigation and matched controls](wal-direct-late-catalog.md).
 - [Same-runtime repetitions and concurrent-reader soak](wal-direct-selective-repeat.md).
 - [Load only statistics needed by mutation filters](wal-direct-selective-stats.md).
