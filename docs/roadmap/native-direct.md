@@ -138,7 +138,7 @@ The first increment targets fresh managed native subscriptions on one primary an
 
 - [ ] **N10 · Protect the application database** (C, N7 + N9). Own pressure and outage fixtures, direct admission and pressure telemetry. Budget memory, spill disk, retained WAL and copy work per subscription and in aggregate. Expose lag, replay floor, slot health, limits and recovery actions. Test overlapping large transactions, contention, storage outage, spill exhaustion and slot invalidation. Pausing a worker alone cannot bound WAL. Verify alerts, application headroom, safe stop, catch-up and explicit rebuild after history loss. Never skip unpublished changes to relieve pressure.
 
-  The [ordinary and streamed outage regressions](../qualification/native-direct-followup.md#storage-outage-and-invalidated-wal-on-13d2c3a) passed with an explicit worker restart after storage recovery and a fresh snapshot after slot invalidation. Managed recovery and resource admission remain open.
+  The [ordinary and streamed outage regressions](../qualification/native-direct-followup.md#storage-outage-and-invalidated-wal-on-13d2c3a) passed with an explicit worker restart after storage recovery and a fresh snapshot after slot invalidation. The [first signed M3 increment on b5da589](../qualification/native-m3-b5da589.md) passed 82 assertions across nine installed fixtures, including concurrent admission, oversized transaction recovery and both slot-loss cases. Aggregate WAL, copy and spill budgets, outage recovery, contention and headroom remain open.
 
 ### Pilot capacity and operations
 

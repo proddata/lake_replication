@@ -2,6 +2,7 @@
 
 These are evidence for specific candidates and bounded configurations, not a blanket support guarantee. [Release gates](../roadmap/release.md) own the current release decision. Journal and direct reports qualify different paths; direct tests do not promote the prototype into packaged support.
 
+- [Managed native M3 admission and recovery on b5da589](native-m3-b5da589.md).
 - [Managed native M1 qualification on a4fc1d5](native-m1-a4fc1d5.md).
 - [Native direct lifecycle and consolidation follow-up](native-direct-followup.md).
 - [Native direct Wave 2 bootstrap, readers and batch capacity](native-direct-wave2.md).
