@@ -115,7 +115,12 @@ class RecoveryContract(DirectProbe):
             COMMIT
         """)
         started = datetime.now(timezone.utc).isoformat()
-        self.finite_worker(phase, required=False, LAKE_DIRECT_CRASH_POINT=point)
+        # A lost COMMIT reply is reconciled from the durable receipt on reconnect.
+        # A repeated precommit crash instead exhausts the reconnect budget.
+        error = self.finite_worker(phase, required=committed, LAKE_DIRECT_CRASH_POINT=point)
+        if committed:
+            self.check(f'{phase}: worker reconnects after losing the publication reply',
+                       'direct_reconnect attempt=1 cause=publication connection lost' in error, True)
         self.wait('SELECT 1', '1')
         logs = self.command(self.compose + ['logs', '--no-color', '--since', started, 'postgres'])
         messages = logs.stdout + logs.stderr
@@ -123,10 +128,17 @@ class RecoveryContract(DirectProbe):
         self.check(f'{phase}: publication backend crashed',
                    'was terminated by signal 9' in messages, True)
         after = self.progress(f'{phase}-crash')
-        # PostgreSQL may restore an earlier slot checkpoint after a crash.
-        # No feedback for the interrupted commit may survive it.
-        self.check(f'{phase}: feedback did not advance across crash',
-                   self.value(f"SELECT '{after['feedback']}'::pg_lsn <= '{before['feedback']}'::pg_lsn"), 't')
+        if committed:
+            self.wait_feedback(after['published'])
+            after = self.progress(f'{phase}-reconciled')
+            self.check(f'{phase}: feedback reaches the recovered publication',
+                       after['feedback'], after['published'])
+        else:
+            # PostgreSQL may restore an earlier slot checkpoint after a crash.
+            self.check(f'{phase}: feedback did not advance across crash',
+                       self.value(f"SELECT '{after['feedback']}'::pg_lsn <= '{before['feedback']}'::pg_lsn"), 't')
+        self.check(f'{phase}: source commit counted exactly once if durable',
+                   after['commits'] - before['commits'], int(committed))
         self.check(f'{phase}: published position follows the COMMIT outcome',
                    after['published'] != before['published'], committed)
         self.check(f'{phase}: publication count follows the COMMIT outcome',

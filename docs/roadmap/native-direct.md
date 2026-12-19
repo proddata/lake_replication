@@ -86,18 +86,22 @@ The [repeated-disconnect and fenced grouped fixtures](../qualification/native-di
 
 M1 covers PostgreSQL 18, one primary and database, native pg_lake with a local PostgreSQL catalog, and explicit native opt-in. Use the existing bounded snapshot, supported table and mutation shapes, ordered native writer, authenticated generation fencing, durable feedback and replay rules, and basic status and restart. Journaled remains the default. Grouped integration follows in M2. Patroni takeover, external writers, Polaris, pgBackRest, five-minute windows, resumable large copies, general schema evolution, advanced optimization and monitoring, dynamic credential rotation and extended production qualification stay in their existing roadmap sections.
 
-| Task | Status | Remaining blocker | Evidence |
-| --- | --- | --- | --- |
-| N9.1 | Implemented | Verify final bundle upgrade and default behavior. Owner: registration. | Installed CREATE accepted native mode and journal remained the default. |
-| N9.2 | Partial | SQL control plane must bind actual targets in the snapshot transaction and qualify claim cleanup and conflicts. | Installed ownership and native OID binding passed. |
-| N9.3 | Registration reached | Registration owns the extension CREATE hook, source binding, scoped control installation and controller slot provisioning. Depends on N9.1–2. | Accept only eligible local publications and reserve the scope atomically. |
-| N9.4 | Partial | Supervisor owns native dispatch under the existing subscription lock. Depends on N9.3. | Reuse mode guard and phase classifier. Start the native path with no journal fallback. |
-| N9.5 | Partial | Initializer and supervisor must commit ownership with activation and select CDC from the committed receipt. Depends on N9.3–4. | Scoped snapshot and committed-retry fixtures passed. |
-| N9.6 | Partial | Direct worker and supervisor must support continuous ordered CDC with authenticated write fencing. Depends on N9.5. | Private writer and replay-floor regression coverage exist. |
-| N9.7 | Open | Lifecycle SQL and supervisor must fence stop and resume and retain claims. Depends on N9.6. | Stop leaves results stable and resume catches up exactly. |
-| N9.8 | Local slot-loss checks passed | Supervisor must restart children from durable state and expose permanent failure. Depends on N9.6. | Installed missing and invalidated slots stayed blocked across PostgreSQL restart. |
-| N9.9 | Open | Extension DROP and controller must stop workers, remove owned slot and release claims. Depends on N9.7. | Published mirrors survive DROP. |
-| N9.10 | Reached registration | Qualification owns the installed product fixture. Depends on N9.1–9. | Bundle, create, snapshot, CDC, stop, resume, worker restart, feedback, drop and journal coexistence pass in one run. |
+**M1 passed for the local experimental scope on signed a4fc1d5.** The [qualification report](../qualification/native-m1-a4fc1d5.md) records the installed acceptance matrix and all nine regression targets, including the original lost-reply assertion failure and the corrected test rerun on unchanged binaries. M2 grouped integration can begin. Broader N9 work, including credential rotation and multi-subscription qualification, remains open.
+
+| Task | M1 status | Installed evidence |
+| --- | --- | --- |
+| N9.1 | Passed | Default archive and beta.4 ownership upgrade, including ambiguous-owner refusal. |
+| N9.2 | Passed | Native target retained through stop and resume, conflicting journal claim rejected and identities released on DROP. |
+| N9.3 | Passed | CREATE provisioned the slot and isolated source credentials. |
+| N9.4 | Passed | Supervisor dispatched the opt-in worker alongside an active journal subscription. |
+| N9.5 | Passed | Automatic snapshot reached exact rows and transitioned to CDC. |
+| N9.6 | Passed | Ordered mutations converged and sampled feedback matched the durable replay floor. |
+| N9.7 | Passed | Stop preserved rows, resume caught up and stale publication failed in both states. |
+| N9.8 | Passed | Worker restart recovered. Missing and invalidated slots stayed blocked across PostgreSQL restart. |
+| N9.9 | Passed | DROP removed owned state and preserved published mirrors. |
+| N9.10 | Passed | Installed lifecycle, slot-loss, safety and default upgrade fixtures passed. |
+
+#### Earlier M1 runs
 
 The first installed M1 run built and installed the native bundle, started the default journal subscription, created the populated source and publication, and registered native mode through CREATE SUBSCRIPTION. Automatic snapshot was the first failing acceptance step. The supervisor's source credential query failed with permission denied for schema lake_replication. The native control plane needs subscription-scoped credential and service admission, packaged worker preparation, and fenced publication before snapshot-to-CDC can be verified. The fixture retains the run under project `lake-push-probe-20261219-171532-2f314ea5`.
 
