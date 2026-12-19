@@ -15,6 +15,7 @@ class ScopedSnapshot(SnapshotProbe):
                  "INSERT INTO a VALUES (1,'seed'); CREATE PUBLICATION wal_direct_pub FOR TABLE a,b")
         install = (ROOT / 'experiments/wal_direct/install.sql').read_text()
         self.sql(re.sub(r"(?<![a-z_])lake_direct(?![a-z_])", control, install))
+        self.sql((ROOT / 'tests/direct_management/bootstrap_claims.sql').read_text())
         self.sql(f"""
             CREATE TABLE {control}.bootstrap_claim (
                 target_schema name PRIMARY KEY, slot_name name UNIQUE NOT NULL,
@@ -37,6 +38,14 @@ class ScopedSnapshot(SnapshotProbe):
             ALTER ROLE postgres SET lake_direct.bootstrap_generation='1';
         """)
         config = {'LAKE_DIRECT_CONTROL_SCHEMA': control}
+        missing = self.command(self.initializer(**config, LAKE_DIRECT_SLOT_PROVISIONING='preprovisioned'),
+                               required=False)
+        self.check('missing controller slot fails closed', missing.returncode != 0 and
+                   'controller-provisioned direct slot is missing' in missing.stderr, True)
+        self.check('initializer did not create a controller slot', self.value(
+            "SELECT count(*) FROM pg_replication_slots WHERE slot_name='wal_direct_slot'"), '0')
+        self.sql("SELECT pg_create_logical_replication_slot('wal_direct_slot','pgoutput')")
+        config['LAKE_DIRECT_SLOT_PROVISIONING'] = 'preprovisioned'
         process, log, path = self.start_init('stale-bootstrap', **config,
                                              LAKE_DIRECT_SNAPSHOT_PAUSE_MS='3000')
         try:

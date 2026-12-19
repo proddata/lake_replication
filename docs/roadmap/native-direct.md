@@ -84,6 +84,8 @@ The [repeated-disconnect and fenced grouped fixtures](../qualification/native-di
 
 ## Wave 3 · qualify the integrated candidate
 
+For native dispatch, reuse the supervisor subscription lock, service-state polling and child cleanup. Select the bootstrap or CDC phase from the durable native activation receipt. Validate slot history against the native replay floor and retain strict timeline equality. Package both native binaries for the opt-in path. Keep controller-owned slot provisioning and cleanup separate from authenticated worker admission and future external leadership fencing.
+
 - [ ] **N10 · Protect the application database** (C, N7 + N9). Own pressure and outage fixtures, direct admission and pressure telemetry. Budget memory, spill disk, retained WAL and copy work per subscription and in aggregate. Expose lag, replay floor, slot health, limits and recovery actions. Test overlapping large transactions, contention, storage outage, spill exhaustion and slot invalidation. Pausing a worker alone cannot bound WAL. Verify alerts, application headroom, safe stop, catch-up and explicit rebuild after history loss. Never skip unpublished changes to relieve pressure.
 
   The [ordinary and streamed outage regressions](../qualification/native-direct-followup.md#storage-outage-and-invalidated-wal-on-13d2c3a) passed with an explicit worker restart after storage recovery and a fresh snapshot after slot invalidation. Managed recovery and resource admission remain open.

@@ -32,6 +32,11 @@ fn run() -> Result<()> {
     let user = required("LAKE_DIRECT_USER")?;
     let password = env::var("LAKE_DIRECT_PASSWORD").ok();
     let slot = required("LAKE_DIRECT_SLOT")?;
+    let require_provisioned_slot = match env::var("LAKE_DIRECT_SLOT_PROVISIONING").as_deref() {
+        Ok("create-if-missing") | Err(env::VarError::NotPresent) => false,
+        Ok("preprovisioned") => true,
+        _ => return Err("invalid direct slot provisioning policy".into()),
+    };
     let publication = required("LAKE_DIRECT_PUBLICATION")?;
     let schema = required("LAKE_DIRECT_TARGET_SCHEMA")?;
     if publication.len() > 63 || schema.len() > 63 {
@@ -162,6 +167,9 @@ fn run() -> Result<()> {
         sql_literal(&slot)
     ))?;
     let exists = single_value(&existing, "persistent slot lookup")? != "0";
+    if require_provisioned_slot && !exists {
+        return Err("controller-provisioned direct slot is missing".into());
+    }
     if exists {
         let valid=sink.simple_query(&format!("SELECT (plugin='pgoutput' AND database=current_database() AND NOT active AND NOT temporary AND invalidation_reason IS NULL AND restart_lsn IS NOT NULL)::text FROM pg_replication_slots WHERE slot_name={}",sql_literal(&slot)))?;
         if single_value(&valid, "retained snapshot slot")? != "true" {
