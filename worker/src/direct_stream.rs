@@ -100,7 +100,7 @@ pub fn run(
     mut published: u64,
     slot: &str,
     publication: &str,
-    max_commits: u64,
+    max_commits: Option<u64>,
     max_rows: usize,
     max_bytes: usize,
 ) -> Result<()> {
@@ -134,7 +134,7 @@ pub fn run(
         std::process::id(),
         format_lsn(floor)
     );
-    if max_commits == 0 {
+    if max_commits == Some(0) {
         // An earlier open transaction can still pin the durable floor.
         return feedback(&mut source, floor);
     }
@@ -295,7 +295,7 @@ pub fn run(
                 store.append(top, &payload, changes.len() as u32)?;
             }
         }
-        if committed >= max_commits {
+        if max_commits.is_some_and(|limit| committed >= limit) {
             return Ok(());
         }
     }

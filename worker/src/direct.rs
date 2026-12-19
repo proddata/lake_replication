@@ -265,9 +265,12 @@ fn run_session(
     let database = required("LAKE_DIRECT_DATABASE")?;
     let user = required("LAKE_DIRECT_USER")?;
     let password = env::var("LAKE_DIRECT_PASSWORD").ok();
-    let mut max_commits: u64 = env::var("LAKE_DIRECT_MAX_COMMITS")
-        .unwrap_or("1".into())
-        .parse()?;
+    let mut max_commits = match env::var("LAKE_DIRECT_MAX_COMMITS") {
+        Ok(value) if value == "continuous" => None,
+        Ok(value) => Some(value.parse::<u64>()?),
+        Err(env::VarError::NotPresent) => Some(1),
+        Err(error) => return Err(error.into()),
+    };
     let source_user = env::var("LAKE_DIRECT_SOURCE_USER").ok();
     let source_password = env::var("LAKE_DIRECT_SOURCE_PASSWORD").ok();
     let (replication_user, replication_password) = match source_user.as_deref() {
@@ -284,7 +287,10 @@ fn run_session(
     let max_bytes: usize = env::var("LAKE_DIRECT_MAX_BYTES")
         .unwrap_or("8388608".into())
         .parse()?;
-    if max_commits == 0 || !(1..=4096).contains(&max_rows) || !(1..=8388608).contains(&max_bytes) {
+    if max_commits == Some(0)
+        || !(1..=4096).contains(&max_rows)
+        || !(1..=8388608).contains(&max_bytes)
+    {
         return Err("invalid prototype bounds".into());
     }
     let interval_ms: u64 = env::var("LAKE_DIRECT_PUBLISH_INTERVAL_MS")
@@ -311,6 +317,12 @@ fn run_session(
     let mut sink =
         Client::connect_secure(&address, &user, &database, false, password.as_deref(), None)
             .map_err(startup_error)?;
+    if env::var("LAKE_PUBLICATION_MODE").as_deref() == Ok("native") {
+        let generation: i64 = env::var("LAKE_CONFIG_GENERATION")?.parse()?;
+        sink.simple_query(&format!(
+            "SELECT set_config('lake_replication.native_generation','{generation}',false)"
+        ))?;
+    }
     require_primary(&mut sink).map_err(sink_error)?;
     // Every publication and replay-floor commit can authorize WAL feedback.
     // Preserve stronger synchronous standby requirements on this session.
@@ -345,11 +357,15 @@ fn run_session(
         {
             return Err("direct stream identity or progress changed during reconnect".into());
         }
-        max_commits = checkpoint
+        let completed = checkpoint
             .commits
             .checked_sub(previous.commits)
-            .and_then(|n| max_commits.checked_sub(n))
             .ok_or("direct commit counter changed during reconnect")?;
+        if let Some(limit) = &mut max_commits {
+            *limit = limit
+                .checked_sub(completed)
+                .ok_or("direct commit counter changed during reconnect")?;
+        }
     } else {
         *initial = Some(checkpoint.clone());
     }
@@ -412,7 +428,7 @@ fn run_session(
     // No streaming into durable staging: oversized committed transactions fail
     // the buffer limits below. pgoutput retains WAL; no spill is acknowledged.
     source.start_replication(&format!("START_REPLICATION SLOT {} LOGICAL {} (proto_version '1', publication_names {}, streaming 'false')",ident(&slot),format_lsn(published),format!("'{}'", ident(&publication).replace('\'', "''")))).map_err(|error| source_error(&source, error))?;
-    if max_commits == 0 {
+    if max_commits == Some(0) {
         feedback(&mut source, published)?;
         return Ok(());
     }
@@ -532,11 +548,11 @@ fn run_session(
                         committed += 1;
                         if interval_ms == 0
                             || batch.len() >= max_batch_transactions
-                            || committed >= max_commits
+                            || max_commits.is_some_and(|limit| committed >= limit)
                         {
                             let reason = if interval_ms == 0 {
                                 "immediate"
-                            } else if committed >= max_commits {
+                            } else if max_commits.is_some_and(|limit| committed >= limit) {
                                 "exit"
                             } else {
                                 "transactions"
@@ -551,7 +567,7 @@ fn run_session(
                             )?;
                             last_feedback = Instant::now();
                         }
-                        if committed >= max_commits {
+                        if max_commits.is_some_and(|limit| committed >= limit) {
                             return Ok(());
                         }
                     }

@@ -12,6 +12,7 @@ CREATE TABLE lake_replication.native_registration (
     generation bigint NOT NULL CHECK (generation > 0),
     worker_oid oid NOT NULL UNIQUE,
     running boolean NOT NULL DEFAULT false,
+    slot_state text NOT NULL DEFAULT 'pending' CHECK (slot_state IN ('pending','provisioning','ready')),
     system_identifier numeric(20,0) NOT NULL,
     database_oid oid NOT NULL,
     timeline bigint NOT NULL CHECK (timeline > 0),
@@ -166,6 +167,28 @@ CREATE TRIGGER guard_journal_launch_target
 BEFORE INSERT OR UPDATE OF subscription_id, destination_database, destination_schema, publication_mode
 ON lake_replication.worker_launch_config
 FOR EACH ROW EXECUTE FUNCTION lake_replication.guard_journal_launch_target();
+
+CREATE TABLE lake_replication.slot_claim_fence (slot_name name PRIMARY KEY);
+REVOKE ALL ON lake_replication.slot_claim_fence FROM PUBLIC;
+
+CREATE FUNCTION lake_replication.guard_local_slot_claim()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    IF NEW.source_database=current_database() AND NEW.source_address=NEW.destination_address THEN
+        INSERT INTO lake_replication.slot_claim_fence VALUES (NEW.slot_name::name)
+        ON CONFLICT (slot_name) DO UPDATE SET slot_name=EXCLUDED.slot_name;
+        IF EXISTS (SELECT FROM lake_replication.native_registration n
+                   WHERE n.slot_name=NEW.slot_name::name AND n.subscription_id<>NEW.subscription_id) THEN
+            RAISE EXCEPTION 'local slot is claimed by another native subscription' USING ERRCODE='55000';
+        END IF;
+    END IF;
+    RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.guard_local_slot_claim() FROM PUBLIC;
+CREATE TRIGGER guard_local_slot_claim
+BEFORE INSERT OR UPDATE OF subscription_id,source_database,source_address,destination_address,slot_name
+ON lake_replication.worker_launch_config
+FOR EACH ROW EXECUTE FUNCTION lake_replication.guard_local_slot_claim();
 
 -- A mapped relation can enter a reserved schema without a mapping UPDATE.
 -- Check the resulting catalog identity while PostgreSQL still holds the DDL locks.
@@ -322,5 +345,254 @@ REVOKE ALL ON FUNCTION lake_replication.guard_native_target_identity() FROM PUBL
 CREATE EVENT TRIGGER guard_native_target_identity ON ddl_command_end
 WHEN TAG IN ('ALTER TABLE', 'ALTER FOREIGN TABLE', 'DROP TABLE', 'DROP FOREIGN TABLE', 'DROP SCHEMA')
 EXECUTE FUNCTION lake_replication.guard_native_target_identity();
+
+-- Require the authenticated sink login and the original primary. Lifecycle
+-- callers take the service row before locking launch and registration.
+CREATE FUNCTION lake_replication.native_control_admitted(p_subscription_id bigint, p_generation bigint)
+RETURNS boolean LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    RETURN NOT pg_is_in_recovery() AND EXISTS (
+        SELECT FROM lake_replication.worker_launch_config launch
+        JOIN lake_replication.native_registration n USING(subscription_id)
+        JOIN lake_replication.subscriptions s USING(subscription_id)
+        JOIN lake_replication.sources src USING(source_id)
+        WHERE n.subscription_id=p_subscription_id AND n.worker_oid=session_user::regrole::oid
+          AND launch.publication_mode='native' AND launch.config_generation=p_generation
+          AND n.generation=p_generation AND launch.desired_state='running' AND n.running
+          AND n.slot_state='ready'
+          AND s.slot_name=n.slot_name AND s.publication_names=ARRAY[n.publication::text]
+          AND launch.slot_name=n.slot_name::text AND launch.publication_name=n.publication::text
+          AND launch.destination_schema=n.target_schema::text
+          AND launch.source_database=current_database() AND launch.destination_database=current_database()
+          AND launch.source_address=launch.destination_address
+          AND src.system_identifier=n.system_identifier AND src.database_oid=n.database_oid
+          AND src.timeline=n.timeline
+          AND n.system_identifier=(pg_control_system()).system_identifier::numeric
+          AND n.database_oid=(SELECT oid FROM pg_database WHERE datname=current_database())
+          AND n.timeline=(pg_control_checkpoint()).timeline_id
+        FOR SHARE OF launch,n,s,src NOWAIT
+    );
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.native_control_admitted(bigint,bigint) FROM PUBLIC;
+
+CREATE FUNCTION lake_replication.native_source_credentials(p_subscription_id bigint,p_generation bigint)
+RETURNS TABLE(source_user text, source_password text, tls_mode text, tls_rootcert text, tls_hostname text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE tls text[];
+BEGIN
+    IF NOT lake_replication.native_control_admitted(p_subscription_id,p_generation) THEN
+        RAISE EXCEPTION 'native worker credential admission failed' USING ERRCODE='42501';
+    END IF;
+    tls := lake_replication.source_tls_settings(p_subscription_id);
+    RETURN QUERY SELECT c.source_user,c.source_password,tls[1],tls[2],tls[3]
+    FROM lake_replication.source_credentials(p_subscription_id) c;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.native_source_credentials(bigint,bigint) FROM PUBLIC;
+
+CREATE FUNCTION lake_replication.native_service_state(p_subscription_id bigint,p_generation bigint)
+RETURNS TABLE(desired_state text, subscription_state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    IF NOT lake_replication.native_control_admitted(p_subscription_id,p_generation) THEN
+        RETURN QUERY SELECT 'stopped'::text, 'stopped'::text;
+        RETURN;
+    END IF;
+    RETURN QUERY SELECT ss.desired_state, s.state FROM lake_replication.service_status ss
+    JOIN lake_replication.subscriptions s USING(subscription_id)
+    WHERE ss.subscription_id=p_subscription_id;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.native_service_state(bigint,bigint) FROM PUBLIC;
+
+CREATE FUNCTION lake_replication.start_native_service(p_subscription_id bigint,p_generation bigint,p_pid bigint)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    PERFORM FROM lake_replication.service_status WHERE subscription_id=p_subscription_id FOR NO KEY UPDATE;
+    IF NOT FOUND OR NOT lake_replication.native_control_admitted(p_subscription_id,p_generation) THEN
+        RAISE EXCEPTION 'native service start admission failed' USING ERRCODE='42501';
+    END IF;
+    PERFORM lake_replication.start_service(p_subscription_id,p_pid);
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.start_native_service(bigint,bigint,bigint) FROM PUBLIC;
+
+CREATE FUNCTION lake_replication.report_native_service_cycle(p_subscription_id bigint,p_generation bigint)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    PERFORM FROM lake_replication.service_status
+    WHERE subscription_id=p_subscription_id AND desired_state='running' FOR NO KEY UPDATE;
+    IF FOUND AND lake_replication.native_control_admitted(p_subscription_id,p_generation) THEN
+        PERFORM lake_replication.report_service_cycle(p_subscription_id,'running',0,0);
+    END IF;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.report_native_service_cycle(bigint,bigint) FROM PUBLIC;
+
+CREATE FUNCTION lake_replication.report_native_service_failure(
+    p_subscription_id bigint,p_generation bigint,p_error text,p_retry_ms bigint
+) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    PERFORM FROM lake_replication.service_status
+    WHERE subscription_id=p_subscription_id AND desired_state='running' FOR NO KEY UPDATE;
+    IF FOUND AND lake_replication.native_control_admitted(p_subscription_id,p_generation) THEN
+        PERFORM lake_replication.report_service_failure(p_subscription_id,left(p_error,2000),coalesce(p_retry_ms,0));
+        IF p_retry_ms IS NULL THEN
+            UPDATE lake_replication.service_status SET state='error', next_retry_at=NULL
+            WHERE subscription_id=p_subscription_id;
+        END IF;
+    END IF;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.report_native_service_failure(bigint,bigint,text,bigint) FROM PUBLIC;
+
+CREATE FUNCTION lake_replication.report_native_service_stopped(p_subscription_id bigint,p_generation bigint)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    PERFORM FROM lake_replication.service_status
+    WHERE subscription_id=p_subscription_id AND desired_state='stopped' FOR NO KEY UPDATE;
+    IF FOUND AND NOT pg_is_in_recovery() THEN
+        PERFORM FROM lake_replication.worker_launch_config launch
+        JOIN lake_replication.native_registration n USING(subscription_id)
+        WHERE launch.subscription_id=p_subscription_id AND launch.publication_mode='native'
+          AND launch.config_generation=p_generation AND n.generation=p_generation
+          AND n.worker_oid=session_user::regrole::oid
+          AND n.timeline=(pg_control_checkpoint()).timeline_id
+        FOR SHARE OF launch,n;
+        IF FOUND THEN
+            PERFORM lake_replication.report_service_stopped(p_subscription_id);
+        END IF;
+    END IF;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.report_native_service_stopped(bigint,bigint) FROM PUBLIC;
+
+-- Called after the controller has taken the exclusive service fence and
+-- removed the launch row. A failure leaves the reservation intact for retry.
+CREATE FUNCTION lake_replication.drop_native_slot(p_subscription_id bigint)
+RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
+DECLARE
+    reservation lake_replication.native_registration%ROWTYPE;
+    slot record;
+    deadline timestamptz := clock_timestamp() + interval '5 seconds';
+BEGIN
+    SELECT * INTO STRICT reservation FROM lake_replication.native_registration
+    WHERE subscription_id=p_subscription_id FOR UPDATE;
+    IF pg_is_in_recovery()
+       OR reservation.timeline<>(pg_control_checkpoint()).timeline_id
+       OR reservation.system_identifier<>(pg_control_system()).system_identifier::numeric
+       OR reservation.database_oid<>(SELECT oid FROM pg_database WHERE datname=current_database()) THEN
+        RAISE EXCEPTION 'native slot cleanup requires the original PostgreSQL primary' USING ERRCODE='55000';
+    END IF;
+    IF reservation.slot_state='pending' THEN
+        RETURN;
+    END IF;
+    IF reservation.slot_state='provisioning' THEN
+        RAISE EXCEPTION 'native slot provisioning outcome requires operator verification' USING ERRCODE='55000';
+    END IF;
+    LOOP
+        SELECT * INTO slot FROM pg_replication_slots WHERE slot_name=reservation.slot_name;
+        IF NOT FOUND THEN
+            RETURN;
+        END IF;
+        IF slot.plugin IS DISTINCT FROM 'pgoutput' OR slot.datoid IS DISTINCT FROM reservation.database_oid
+           OR slot.temporary OR slot.failover OR slot.synced THEN
+            RAISE EXCEPTION 'native slot cleanup found a conflicting slot' USING ERRCODE='55000';
+        END IF;
+        BEGIN
+            PERFORM pg_drop_replication_slot(reservation.slot_name);
+            RETURN;
+        EXCEPTION WHEN undefined_object THEN
+            RETURN;
+        WHEN object_in_use THEN
+            IF clock_timestamp() >= deadline THEN
+                RAISE;
+            END IF;
+        END;
+        PERFORM pg_sleep(0.05);
+    END LOOP;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.drop_native_slot(bigint) FROM PUBLIC;
+
+-- CREATE SUBSCRIPTION calls this in the registration transaction before launch.
+CREATE FUNCTION lake_replication.reserve_native_subscription(p_subscription_id bigint, p_worker name)
+RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
+DECLARE
+    launch lake_replication.worker_launch_config%ROWTYPE;
+    source lake_replication.sources%ROWTYPE;
+    login_oid oid;
+BEGIN
+    SELECT * INTO STRICT launch FROM lake_replication.worker_launch_config
+    WHERE subscription_id=p_subscription_id FOR UPDATE;
+    IF launch.publication_mode <> 'journaled' OR EXISTS (
+        SELECT FROM lake_replication.relations WHERE subscription_id=p_subscription_id
+    ) THEN
+        RAISE EXCEPTION 'native reservation requires a new subscription' USING ERRCODE='55000';
+    END IF;
+    IF launch.slot_name !~ '^[a-z0-9_]{1,63}$' THEN
+        RAISE EXCEPTION 'invalid native replication slot name' USING ERRCODE='22023';
+    END IF;
+    IF EXISTS (SELECT FROM pg_replication_slots WHERE slot_name=launch.slot_name::name)
+       OR EXISTS (SELECT FROM lake_replication.worker_launch_config other
+                  WHERE other.subscription_id<>p_subscription_id
+                    AND other.source_database=launch.source_database
+                    AND other.source_address=launch.source_address
+                    AND other.slot_name=launch.slot_name) THEN
+        RAISE EXCEPTION 'native subscription requires an unused replication slot name' USING ERRCODE='55000';
+    END IF;
+    SELECT src.* INTO STRICT source FROM lake_replication.sources src
+    JOIN lake_replication.subscriptions sub USING(source_id)
+    WHERE sub.subscription_id=p_subscription_id;
+    SELECT oid INTO STRICT login_oid FROM pg_roles
+    WHERE rolname=p_worker AND rolcanlogin AND NOT rolsuper AND NOT rolreplication
+      AND NOT pg_has_role(oid, 'lake_replication_worker', 'MEMBER');
+    IF pg_is_in_recovery() OR launch.source_database<>current_database()
+       OR launch.destination_database<>current_database()
+       OR launch.source_address<>launch.destination_address
+       OR source.database_oid<>(SELECT oid FROM pg_database WHERE datname=current_database())
+       OR source.system_identifier<>(pg_control_system()).system_identifier::numeric
+       OR source.timeline<>(pg_control_checkpoint()).timeline_id
+       OR octet_length(launch.destination_schema)>63 THEN
+        RAISE EXCEPTION 'native subscription requires the local PostgreSQL primary and database' USING ERRCODE='55000';
+    END IF;
+    INSERT INTO lake_replication.native_registration
+        (subscription_id,target_schema,slot_name,publication,generation,worker_oid,running,
+         system_identifier,database_oid,timeline)
+    VALUES (p_subscription_id,launch.destination_schema,launch.slot_name,launch.publication_name,
+            launch.config_generation,login_oid,true,source.system_identifier,source.database_oid,source.timeline);
+    UPDATE lake_replication.worker_launch_config SET publication_mode='native'
+    WHERE subscription_id=p_subscription_id;
+    INSERT INTO lake_replication.service_status(subscription_id,desired_state,state)
+    VALUES (p_subscription_id,launch.desired_state,'starting')
+    ON CONFLICT (subscription_id) DO NOTHING;
+    EXECUTE format('GRANT USAGE ON SCHEMA lake_replication TO %I',p_worker);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION '
+        'lake_replication.native_source_credentials(bigint,bigint), '
+        'lake_replication.native_service_state(bigint,bigint), '
+        'lake_replication.start_native_service(bigint,bigint,bigint), '
+        'lake_replication.report_native_service_cycle(bigint,bigint), '
+        'lake_replication.report_native_service_failure(bigint,bigint,text,bigint), '
+        'lake_replication.report_native_service_stopped(bigint,bigint) TO %I',p_worker);
+
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.reserve_native_subscription(bigint,name) FROM PUBLIC;
+
+-- The launcher row is the lifecycle authority. Keep the worker's durable
+-- reservation across stop and advance its generation on resume.
+CREATE FUNCTION lake_replication.sync_native_launch_generation()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    IF NEW.publication_mode='native' THEN
+        UPDATE lake_replication.native_registration
+        SET generation=NEW.config_generation, running=NEW.desired_state='running'
+        WHERE subscription_id=NEW.subscription_id;
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'native launch requires a reservation' USING ERRCODE='55000';
+        END IF;
+        IF NEW.desired_state='stopped' AND OLD.desired_state='running' THEN
+            PERFORM lake_replication.report_service_stopped(NEW.subscription_id);
+        END IF;
+    END IF;
+    RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.sync_native_launch_generation() FROM PUBLIC;
+CREATE TRIGGER sync_native_launch_generation
+AFTER UPDATE OF publication_mode,config_generation,desired_state
+ON lake_replication.worker_launch_config
+FOR EACH ROW EXECUTE FUNCTION lake_replication.sync_native_launch_generation();
 
 COMMIT;

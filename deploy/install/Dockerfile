@@ -31,8 +31,12 @@ COPY extensions/lake_replication /src/extensions/lake_replication
 COPY migrations /src/migrations
 COPY deploy/install/build-current-beta5-refresh.sh /src/deploy/install/build-current-beta5-refresh.sh
 RUN sh /src/deploy/install/build-current-beta5-refresh.sh > /src/current_beta5.sql
+ARG INCLUDE_NATIVE_DIRECT=0
+COPY experiments/wal_direct/install.sql /src/native-writer-template.sql
 RUN make -C /src/extensions/lake_replication all \
     && strip --strip-unneeded /src/extensions/lake_replication/lake_replication.so
+
+RUN if [ "$INCLUDE_NATIVE_DIRECT" = 1 ]; then       apt-get update && apt-get install -y --no-install-recommends python3 &&       python3 /src/extensions/lake_replication/build-native-control.py         /src/native-writer-template.sql /src/extensions/lake_replication/native-control.sql > /tmp/native-control.sql &&       for sql in /src/extensions/lake_replication/*--0.1.0-beta.5.sql; do         sed '1d' /tmp/native-control.sql >> "$sql" || exit;       done;     fi
 
 FROM debian:bookworm-slim@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251 AS assembler
 ARG TARGETARCH

@@ -105,6 +105,12 @@ fn run() -> Result<()> {
         password.as_deref(),
         None,
     )?;
+    if env::var("LAKE_PUBLICATION_MODE").as_deref() == Ok("native") {
+        let generation: i64 = env::var("LAKE_CONFIG_GENERATION")?.parse()?;
+        sink.simple_query(&format!(
+            "SELECT set_config('lake_replication.native_generation','{generation}',false)"
+        ))?;
+    }
     let recovery = sink.simple_query("SELECT pg_is_in_recovery()::text")?;
     if single_value(&recovery, "snapshot primary admission")? != "false" {
         return Err("direct bootstrap requires a PostgreSQL primary".into());

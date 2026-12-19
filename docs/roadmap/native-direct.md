@@ -82,6 +82,27 @@ The [N9 concurrency model](../qualification/native-direct-followup.md#stop-takeo
 
 The [repeated-disconnect and fenced grouped fixtures](../qualification/native-direct-followup.md#repeated-disconnects-and-fenced-grouped-publication) passed with the experimental worker and controller. N5 and N9 remain open for packaged generation fencing and automatic storage recovery.
 
+### N9 · M1 installed managed native lifecycle
+
+M1 covers PostgreSQL 18, one primary and database, native pg_lake with a local PostgreSQL catalog, and explicit native opt-in. Use the existing bounded snapshot, supported table and mutation shapes, ordered native writer, authenticated generation fencing, durable feedback and replay rules, and basic status and restart. Journaled remains the default. Grouped integration follows in M2. Patroni takeover, external writers, Polaris, pgBackRest, five-minute windows, resumable large copies, general schema evolution, advanced optimization and monitoring, dynamic credential rotation and extended production qualification stay in their existing roadmap sections.
+
+| Task | Status | Remaining blocker | Evidence |
+| --- | --- | --- | --- |
+| N9.1 | Implemented | Verify final bundle upgrade and default behavior. Owner: registration. | Installed CREATE accepted native mode and journal remained the default. |
+| N9.2 | Partial | SQL control plane must bind actual targets in the snapshot transaction and qualify claim cleanup and conflicts. | Installed ownership and native OID binding passed. |
+| N9.3 | Registration reached | Registration owns the extension CREATE hook, source binding, scoped control installation and controller slot provisioning. Depends on N9.1–2. | Accept only eligible local publications and reserve the scope atomically. |
+| N9.4 | Partial | Supervisor owns native dispatch under the existing subscription lock. Depends on N9.3. | Reuse mode guard and phase classifier. Start the native path with no journal fallback. |
+| N9.5 | Partial | Initializer and supervisor must commit ownership with activation and select CDC from the committed receipt. Depends on N9.3–4. | Scoped snapshot and committed-retry fixtures passed. |
+| N9.6 | Partial | Direct worker and supervisor must support continuous ordered CDC with authenticated write fencing. Depends on N9.5. | Private writer and replay-floor regression coverage exist. |
+| N9.7 | Open | Lifecycle SQL and supervisor must fence stop and resume and retain claims. Depends on N9.6. | Stop leaves results stable and resume catches up exactly. |
+| N9.8 | Partial | Supervisor must restart children from durable state and expose permanent failure. Depends on N9.6. | Standalone reconnect and lost-reply recovery passed. |
+| N9.9 | Open | Extension DROP and controller must stop workers, remove owned slot and release claims. Depends on N9.7. | Published mirrors survive DROP. |
+| N9.10 | Reached registration | Qualification owns the installed product fixture. Depends on N9.1–9. | Bundle, create, snapshot, CDC, stop, resume, worker restart, feedback, drop and journal coexistence pass in one run. |
+
+The first installed M1 run built and installed the native bundle, started the default journal subscription, created the populated source and publication, and registered native mode through CREATE SUBSCRIPTION. Automatic snapshot was the first failing acceptance step. The supervisor's source credential query failed with permission denied for schema lake_replication. The native control plane needs subscription-scoped credential and service admission, packaged worker preparation, and fenced publication before snapshot-to-CDC can be verified. The fixture retains the run under project `lake-push-probe-20261219-171532-2f314ea5`.
+
+Installed acceptance passed through automatic snapshot, CDC, exact mutations, stop, resume, worker restart, durable WAL feedback, drop and continued journal publication in project lake-push-probe-20261219-191734-ca528d84. The previous run reached durable WAL feedback and failed scoped schema cleanup. The passing bundle binds each control schema by OID and removes it on native registration deletion. M1 qualification still requires the safety and packaging regressions.
+
 ## Wave 3 · qualify the integrated candidate
 
 For native dispatch, reuse the supervisor subscription lock, service-state polling and child cleanup. Select the bootstrap or CDC phase from the durable native activation receipt. Validate slot history against the native replay floor and retain strict timeline equality. Package both native binaries for the opt-in path. Keep controller-owned slot provisioning and cleanup separate from authenticated worker admission and future external leadership fencing.
