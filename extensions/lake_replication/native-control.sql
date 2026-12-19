@@ -38,31 +38,57 @@ DECLARE
     slot record;
     has_stream boolean;
     has_snapshot boolean;
+    failure text;
+    diagnostic text;
+    replay_floor pg_lsn;
 BEGIN
+    -- Serialize with stop/drop before taking the launch and registration fences.
+    PERFORM FROM lake_replication.service_status WHERE subscription_id=p_subscription
+        FOR NO KEY UPDATE;
     PERFORM lake_replication.assert_native_worker(p_subscription, p_generation);
     SELECT * INTO STRICT reservation FROM lake_replication.native_registration
     WHERE subscription_id=p_subscription;
+    IF reservation.slot_state <> 'ready' THEN
+        RAISE EXCEPTION 'native controller has not confirmed slot provisioning' USING ERRCODE='55000';
+    END IF;
+    control_schema := 'lake_direct_' || p_subscription;
     SELECT * INTO slot FROM pg_replication_slots WHERE slot_name=reservation.slot_name;
     IF NOT FOUND OR slot.plugin IS DISTINCT FROM 'pgoutput'
        OR slot.database IS DISTINCT FROM current_database() OR slot.temporary
        OR slot.invalidation_reason IS NOT NULL OR slot.restart_lsn IS NULL
-       OR slot.confirmed_flush_lsn IS NULL THEN
-        RAISE EXCEPTION 'native logical slot requires resynchronization' USING ERRCODE='55000';
-    END IF;
-    control_schema := 'lake_direct_' || p_subscription;
-    IF reservation.control_namespace IS NULL THEN
+       OR slot.confirmed_flush_lsn IS NULL OR slot.restart_lsn > slot.confirmed_flush_lsn THEN
+        failure := 'resync_required';
+    ELSIF reservation.control_namespace IS NULL THEN
         PERFORM lake_replication.install_native_control(p_subscription);
         UPDATE lake_replication.native_registration SET control_namespace=to_regnamespace(control_schema)
         WHERE subscription_id=p_subscription;
+        has_stream := false;
     ELSIF NOT EXISTS (SELECT FROM pg_namespace WHERE nspname=control_schema
                       AND oid=reservation.control_namespace
                       AND nspowner=current_user::regrole::oid) THEN
-        RAISE EXCEPTION 'native control schema ownership mismatch' USING ERRCODE='55000';
+        failure := 'invalid_control';
+        diagnostic := 'native control schema ownership mismatch';
+    ELSE
+        EXECUTE format('SELECT EXISTS (SELECT FROM %I.stream), EXISTS (SELECT FROM %I.snapshot_state)',
+                       control_schema,control_schema) INTO has_stream,has_snapshot;
+        IF has_stream IS DISTINCT FROM has_snapshot THEN
+            failure := 'incomplete_activation';
+            diagnostic := 'incomplete native activation receipt';
+        ELSIF has_stream THEN
+            EXECUTE format('SELECT coalesce(replay_lsn,published_lsn) FROM %I.stream',control_schema)
+                INTO STRICT replay_floor;
+            IF slot.confirmed_flush_lsn > replay_floor THEN
+                failure := 'resync_required';
+            END IF;
+        END IF;
     END IF;
-    EXECUTE format('SELECT EXISTS (SELECT FROM %I.stream), EXISTS (SELECT FROM %I.snapshot_state)',
-                   control_schema,control_schema) INTO has_stream,has_snapshot;
-    IF has_stream IS DISTINCT FROM has_snapshot THEN
-        RAISE EXCEPTION 'incomplete native activation receipt' USING ERRCODE='55000';
+    IF failure IS NOT NULL THEN
+        -- Raising here would roll back both the diagnostic and the launch fence.
+        PERFORM lake_replication.report_native_service_failure(p_subscription,p_generation,
+            coalesce(diagnostic,'native logical slot requires resynchronization'),NULL);
+        UPDATE lake_replication.worker_launch_config SET native_failure=failure
+        WHERE subscription_id=p_subscription AND config_generation=p_generation;
+        RETURN;
     END IF;
     activated := has_stream;
     RETURN NEXT;

@@ -717,7 +717,9 @@ lake_replication_worker_main(Datum main_arg)
 			"destination_schema, credential_file, config_generation, create_slot, "
 			"coalesce(to_jsonb(config)->>'publication_mode', 'journaled') "
 			"FROM lake_replication.worker_launch_config config "
-			"WHERE subscription_id = %lld AND lake_replication.worker_binding_matches(subscription_id)", (long long) subscriptionId),
+			"WHERE subscription_id = %lld AND desired_state='running' "
+            "AND to_jsonb(config)->>'native_failure' IS NULL "
+            "AND lake_replication.worker_binding_matches(subscription_id)", (long long) subscriptionId),
 			true, 1) == SPI_OK_SELECT && SPI_processed == 1)
 	{
 		publicationMode = MemoryContextStrdup(TopMemoryContext,
@@ -1039,7 +1041,9 @@ lake_replication_launcher_main(Datum main_arg)
 			ret = SPI_execute(
 				"SELECT subscription_id, destination_database, desired_state, "
 				"config_generation "
-				"FROM lake_replication.worker_launch_config", true, 0);
+				"FROM lake_replication.worker_launch_config config "
+                /* Older journal-only schemas have no native failure column. */
+                "WHERE to_jsonb(config)->>'native_failure' IS NULL", true, 0);
 
 			if (ret == SPI_OK_SELECT)
 			{

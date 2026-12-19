@@ -899,7 +899,10 @@ fn run_native(
         let rows = destination.simple_query(&format!(
             "SELECT control_schema, activated::text FROM lake_replication.prepare_native_worker({subscription},{generation})"
         ))?;
-        let row = rows.first().ok_or("missing native worker admission")?;
+        // An empty result commits a terminal admission failure and launch fence.
+        let Some(row) = rows.first() else {
+            return Ok(());
+        };
         let schema = field(row, 0, "native control schema")?;
         let activated = match field(row, 1, "native activation status")? {
             "true" => true,
