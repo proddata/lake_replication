@@ -15,6 +15,8 @@ The goal is to mirror ordinary PostgreSQL tables into pg_lake Iceberg tables. A 
 
 Direct publication still has a worker, small PostgreSQL control/checkpoint state, native metadata writes and temporary/spill files. Removing the durable bulk journal does not remove native Iceberg write, conversion, catalog or maintenance costs.
 
+For a proposed multi-node deployment, see the [Patroni failover plan](../roadmap/patroni.md). It covers leader-only publication, logical slot continuity and fencing across nodes. The current standalone results do not qualify automatic takeover.
+
 ## Native delivery and future writers
 
 The [native direct delivery plan](../roadmap/native-direct.md) targets managed direct publication into pg_lake tables using the local PostgreSQL catalog. Capture determines what can be replayed and acknowledged. The writer determines how a batch becomes visible and how to verify the outcome. Keep these decisions separate. Both current paths use pg_lake. No external writer or runtime switch is implemented.

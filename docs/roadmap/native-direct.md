@@ -8,6 +8,8 @@ This is the owning checklist for direct delivery in the [replication roadmap](re
 
 Use the [Patroni failover agent brief](patroni.md) for N5 recovery, N9 ownership and N10 retention work that affects multi-node deployment. Require its failover and shared-storage evidence before including Patroni in the N14 support decision. The standalone pilot can proceed independently. Patroni support remains unqualified.
 
+Keep slot provisioning behind the controller so standalone slot creation and future failover slot provisioning can share the same exported-snapshot contract. Store the accepted source timeline with durable progress. A timeline change remains a hard stop pending HA3 continuity proof and HA5 rebinding. Keep worker login and generation checks in PostgreSQL, with a separate admission point for external leadership checks before bootstrap or publication. A local primary check cannot establish that an old primary has lost access to the warehouse.
+
 ## Start four agents
 
 Give each agent the brief below and its task ID. Start all four from the same reviewed commit containing this plan. Use one worktree and branch per task. The integrator owns this checklist, cross-task wiring, migration numbering, shared manifests, CI, packaging and index updates. Agents return their evidence for integration. Coordinate any file outside the assigned scope before editing it.

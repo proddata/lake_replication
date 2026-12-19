@@ -4,6 +4,7 @@
 | --- | --- |
 | [Replication roadmap](replication.md) | Product direction, next direct/journal work and implementation record |
 | [Native direct delivery](native-direct.md) | Assignable work, dependencies, acceptance tests and future writer boundary |
+| [Patroni failover](patroni.md) | Agent assignments and qualification criteria for leader-only publication, slot continuity and shared-storage fencing |
 | [Asynchronous Iceberg publication](async-publication.md) | Compare continuous CDC with delayed direct and journaled publication against a five-minute freshness target |
 | [Release gates](release.md) | Current beta candidate, pass/fail evidence and remaining release checks |
 | [Security roadmap](security.md) | Privilege, credential, data-access and retention follow-up |
