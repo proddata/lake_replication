@@ -31,6 +31,8 @@ class ManagedGrouped(ManagedNative):
 worker=/usr/local/bin/lake-replication-direct
 if mkdir /tmp/m2-feedback-injected 2>/dev/null; then
     export LAKE_DIRECT_EXIT_BEFORE_FEEDBACK=1
+else
+    while [ ! -f /tmp/m2-feedback-release ]; do sleep 0.1; done
 fi
 exec "$worker.real" "$@"
 WRAPPER
@@ -43,6 +45,17 @@ WRAPPER
         injected_sender = int(self.value(slot))
         prior = int(self.value(f'SELECT commits FROM {stream}'))
         self.sql("INSERT INTO native_source VALUES (102,'recover committed batch')")
+        self.wait(f'SELECT ({slot}) IS NULL', 't')
+        self.native_equal()
+        self.wait(f'SELECT commits FROM {stream}', str(prior + 1))
+        boundary = f"FROM pg_replication_slots JOIN {stream} USING(slot_name)"
+        self.check('commit is durable before WAL feedback', self.value(
+            'SELECT confirmed_flush_lsn < replay_lsn AND replay_lsn=published_lsn ' + boundary), 't')
+        self.evidence['before_replacement_feedback'] = self.value(
+            "SELECT json_build_object('confirmed_flush',confirmed_flush_lsn, "
+            "'published',published_lsn,'replay_floor',replay_lsn)::text " + boundary)
+        self.command(self.compose + ['exec', '-T', '-u', 'postgres', 'postgres',
+                                     'touch', '/tmp/m2-feedback-release'])
         self.wait(f'SELECT coalesce(({slot}) <> {injected_sender},false)', 't')
         self.native_equal()
         self.wait(f'SELECT commits FROM {stream}', str(prior + 1))
