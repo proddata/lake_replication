@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Exercise private native admission against packaged subscription records."""
+import sys
+
+from probe import LocalIcebergProbe, ROOT
+
+
+class ManagedAdmission(LocalIcebergProbe):
+    def exercise(self):
+        self.setup()
+        self.sql('ALTER SUBSCRIPTION local_iceberg DISABLE')
+        self.wait("SELECT health_state FROM lake_replication.subscription_status "
+                  "WHERE subscription_name='local_iceberg'", 'stopped')
+        self.sql((ROOT / 'tests/direct_management/managed_admission.sql').read_text())
+        self.sql((ROOT / 'tests/direct_management/target_claims.sql').read_text())
+        subscription, generation = self.value("""
+            SELECT subscription_id || ':' || config_generation
+            FROM lake_replication.subscriptions
+            JOIN lake_replication.worker_launch_config USING(subscription_id)
+            WHERE subscription_name='local_iceberg'
+        """).split(':')
+        subscription, generation = int(subscription), int(generation)
+        self.sql(f"SELECT lake_replication.assert_native_target_available({subscription},'iceberg_mirror')")
+        occupied = self.sql("SELECT lake_replication.assert_native_target_available(0,'iceberg_mirror')",
+                            required=False)
+        self.check('another subscription cannot claim a journal target schema',
+                   occupied.returncode != 0 and 'claimed by another subscription' in occupied.stderr, True)
+        self.sql(f"""
+            BEGIN;
+            CREATE ROLE native_admission_sink LOGIN;
+            CREATE ROLE native_admission_other LOGIN;
+            GRANT USAGE ON SCHEMA lake_replication TO native_admission_sink,native_admission_other;
+            GRANT EXECUTE ON FUNCTION lake_replication.assert_native_worker(bigint,bigint)
+                TO native_admission_sink,native_admission_other;
+            INSERT INTO lake_replication.native_registration
+                (subscription_id,target_schema,slot_name,publication,generation,worker_oid,
+                 running,system_identifier,database_oid,timeline)
+            SELECT s.subscription_id, launch.destination_schema, s.slot_name,
+                s.publication_names[1], launch.config_generation,
+                'native_admission_sink'::regrole::oid, true,
+                src.system_identifier, src.database_oid, src.timeline
+            FROM lake_replication.subscriptions s
+            JOIN lake_replication.sources src USING(source_id)
+            JOIN lake_replication.worker_launch_config launch USING(subscription_id)
+            WHERE s.subscription_id={subscription};
+            UPDATE lake_replication.service_status SET desired_state='running'
+                WHERE subscription_id={subscription};
+            UPDATE lake_replication.worker_launch_config SET desired_state='running'
+                WHERE subscription_id={subscription};
+            SET SESSION AUTHORIZATION native_admission_sink;
+            SELECT lake_replication.assert_native_worker({subscription},{generation});
+            {self.denied(subscription, generation + 1)}
+            RESET SESSION AUTHORIZATION;
+            SET SESSION AUTHORIZATION native_admission_other;
+            {self.denied(subscription, generation)}
+            RESET SESSION AUTHORIZATION;
+            UPDATE lake_replication.native_registration SET timeline=timeline+1
+                WHERE subscription_id={subscription};
+            SET SESSION AUTHORIZATION native_admission_sink;
+            {self.denied(subscription, generation)}
+            RESET SESSION AUTHORIZATION;
+            UPDATE lake_replication.native_registration SET timeline=timeline-1
+                WHERE subscription_id={subscription};
+            UPDATE lake_replication.service_status SET desired_state='stopped'
+                WHERE subscription_id={subscription};
+            SET SESSION AUTHORIZATION native_admission_sink;
+            {self.denied(subscription, generation)}
+            RESET SESSION AUTHORIZATION;
+            ROLLBACK;
+        """)
+        self.check('admission left the packaged subscription stopped', self.value(f'''
+            SELECT desired_state FROM lake_replication.service_status
+            WHERE subscription_id={subscription}'''), 'stopped')
+        self.equal()
+        self.sql('DROP SUBSCRIPTION local_iceberg')
+
+    @staticmethod
+    def denied(subscription, generation):
+        return f"""DO $$ BEGIN
+            BEGIN
+                PERFORM lake_replication.assert_native_worker({subscription},{generation});
+                RAISE EXCEPTION 'native admission unexpectedly succeeded';
+            EXCEPTION WHEN insufficient_privilege THEN NULL;
+            END;
+        END $$;"""
+
+
+if __name__ == '__main__':
+    sys.exit(ManagedAdmission().run())
