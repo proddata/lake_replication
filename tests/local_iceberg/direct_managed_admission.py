@@ -117,6 +117,16 @@ class ManagedAdmission(LocalIcebergProbe):
                 WHERE subscription_id={subscription};
             UPDATE lake_replication.worker_launch_config SET desired_state='running'
                 WHERE subscription_id={subscription};
+            UPDATE lake_replication.worker_launch_config SET publication_mode='native'
+                WHERE subscription_id={subscription};
+            DO $$ BEGIN
+                BEGIN
+                    PERFORM lake_replication.assert_worker({subscription},{generation});
+                    RAISE EXCEPTION 'journal worker admitted to native mode';
+                EXCEPTION WHEN object_not_in_prerequisite_state THEN
+                    IF SQLERRM <> 'managed worker is stopped or obsolete' THEN RAISE; END IF;
+                END;
+            END $$;
             SET SESSION AUTHORIZATION native_admission_sink;
             SELECT lake_replication.assert_native_worker({subscription},{generation});
             {self.denied(subscription, generation + 1)}

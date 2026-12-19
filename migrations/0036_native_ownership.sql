@@ -247,4 +247,29 @@ CREATE EVENT TRIGGER guard_native_namespace ON ddl_command_end
 WHEN TAG IN ('ALTER SCHEMA', 'DROP SCHEMA')
 EXECUTE FUNCTION lake_replication.guard_native_namespace();
 
+CREATE OR REPLACE FUNCTION lake_replication.assert_worker(p_subscription_id bigint,p_generation bigint)
+RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,lake_replication,pg_temp AS $$
+DECLARE desired text; generation bigint; launch_desired text; mode text;
+BEGIN
+ IF p_generation<=0 THEN RAISE EXCEPTION 'managed worker generation is required' USING ERRCODE='55000'; END IF;
+ -- Heartbeats take NO KEY UPDATE on this row. Allow them while retaining
+ -- conflict with stop's explicit FOR UPDATE and with deletion of the service.
+ SELECT desired_state INTO desired FROM service_status WHERE subscription_id=p_subscription_id FOR KEY SHARE NOWAIT;
+ IF NOT FOUND OR desired<>'running' THEN
+  RAISE EXCEPTION 'managed worker is stopped or obsolete' USING ERRCODE='55000';
+ END IF;
+ SELECT config_generation,desired_state,publication_mode INTO generation,launch_desired,mode FROM worker_launch_config
+ WHERE subscription_id=p_subscription_id FOR SHARE NOWAIT;
+ IF NOT FOUND OR generation<>p_generation OR launch_desired<>'running' OR mode<>'journaled' THEN
+  RAISE EXCEPTION 'managed worker is stopped or obsolete' USING ERRCODE='55000';
+ END IF;
+ PERFORM 1 FROM checkpoint_ingress i JOIN checkpoint_publication p USING(subscription_id)
+ WHERE i.subscription_id=p_subscription_id AND i.staged_lsn>=p.published_lsn;
+ IF NOT FOUND THEN
+  RAISE EXCEPTION 'checkpoint state is incomplete or invalid' USING ERRCODE='55000';
+ END IF;
+ -- Lazy creation avoids generating duplicate policy rows during pg_dump restore.
+ INSERT INTO journal_limits(subscription_id) VALUES(p_subscription_id) ON CONFLICT DO NOTHING;
+END $$;
+
 COMMIT;
