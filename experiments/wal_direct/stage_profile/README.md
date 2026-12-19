@@ -14,17 +14,7 @@ exit after COMMIT; parsing the incoming request before that point is excluded.
 Other PostgreSQL processes, engine CPU and storage CPU are outside these
 backend counters. Existing cgroup observations remain separate.
 
-For an offered-load run with native maintenance, build this image with
-`--build-arg BASE_IMAGE=lake-local-iceberg:wal-direct-read-snapshot-v17`.
-Pass the child tag as `--profile-image` to `wal_direct_late_job.py`, keeping
-`PUSH_PG_LAKE_IMAGE` set to the baseline tag. Use the 3 GiB control as the
-baseline and pass `--engine-memory-mib 3072`. The loader checks the parent
-image layers, samples around minutes 10 and 50 and writes
-`profile-summary.json`. Use `--smoke` to check two abbreviated windows.
-The offered-load mode reports at transaction commit so the persistent backend
-can measure successive batches. For selective statistics builds, the catalog
-count is the number of entries returned by the shared loader, including
-repeated loads. The count excludes rows filtered out within the SQL executor.
+## Fixed-batch profiling
 
 Build the optional image:
 
@@ -81,3 +71,58 @@ CSV callbacks remains unattributed. Engine CSV parsing, Parquet encoding,
 statistics and object-store work are not separated internally. A low measured
 formatting cost does not establish that every possible typed handoff is useless,
 especially for different row widths or large INSERT-only batches.
+
+## Offered-load profile
+
+Use the verified 3 GiB no-reader result as the baseline when available. If it
+is unavailable, rebuild or recover the v17 runtime and source-pinned storage
+images. An installed local qualification runtime with the pinned native
+prerequisite is the base for the direct worker image, followed by prelock,
+selective statistics and [statement snapshots](../read_snapshot/README.md).
+The original native source guards must pass on a rebuild. Initialize the
+pinned pg_lake submodule so provenance records its actual checkout revision.
+Select the resulting tags with the three standard fixture environment variables.
+
+```sh
+docker build -f experiments/wal_direct/stage_profile/Dockerfile \
+  --build-arg BASE_IMAGE="$PUSH_PG_LAKE_IMAGE" \
+  -t lake-local-iceberg:wal-direct-late-stages .
+
+# Start with a short unprofiled run if the original 3 GiB result is unavailable.
+python3 tests/local_iceberg/wal_direct_late_job.py --fresh-control \
+  --readers off --engine-memory-mib 3072 --smoke
+
+# Use the fixture evidence path named in the control's status.json.
+python3 tests/local_iceberg/wal_direct_late_job.py --baseline "$SMOKE_RESULT" \
+  --profile-image lake-local-iceberg:wal-direct-late-stages \
+  --readers off --engine-memory-mib 3072 --smoke
+
+# Regenerate the full unprofiled baseline if needed.
+python3 tests/local_iceberg/wal_direct_late_job.py --fresh-control \
+  --readers off --engine-memory-mib 3072
+
+python3 tests/local_iceberg/wal_direct_late_job.py --baseline "$FULL_RESULT" \
+  --profile-image lake-local-iceberg:wal-direct-late-stages \
+  --readers off --engine-memory-mib 3072
+```
+
+Run on a dedicated host with no competing fixtures. The controller writes
+one fixture on fresh private volumes per invocation. A full run requires 3,600
+seconds of offered writes plus the bounded drain and fixture overhead. It uses
+8 source transactions/s, two one-core quotas, a 512 MiB PostgreSQL cap, a 3 GiB
+engine cap, a 1536 MB engine query budget and no swap. Keep the v17 parent tag
+selected by `PUSH_PG_LAKE_IMAGE`. The controller verifies the profile child's
+parent layers and the baseline's executable input hashes and image identities.
+A fresh baseline records new provenance as captured.
+
+The offered-load mode logs from the persistent publishing backend on transaction
+commit. Two short sampling windows centered near minutes 10 and 50 are
+scheduled from the wrapper's installation. The analyzer translates the schedule
+to workload elapsed time and records the first and last profile commit in each
+window. The smoke uses abbreviated windows. In `profile-summary.json` catalog
+CPU, wall time and file entries returned are divided by profiled source
+transactions. The existing counter counts loader hash entries including repeated
+loads. Executor scan effort and rows filtered within the executor require a
+separate probe. The diagnostic also records window throughput, backlog, vacuum
+elapsed time and sampled backend waits. These windows are descriptive even if
+the complete fixture misses its drain deadline.
