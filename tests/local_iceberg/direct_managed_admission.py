@@ -13,6 +13,16 @@ class ManagedAdmission(LocalIcebergProbe):
         self.sql('ALTER SUBSCRIPTION local_iceberg DISABLE')
         self.wait("SELECT health_state FROM lake_replication.subscription_status "
                   "WHERE subscription_name='local_iceberg'", 'stopped')
+        self.sql((ROOT / 'migrations/0035_journal_target_ownership.sql').read_text())
+        self.check('existing mirror ownership backfilled', self.value(
+            'SELECT count(*) FROM lake_replication.journal_target_ownership'), '2')
+        conflicting_mapping = self.sql("""
+            UPDATE lake_replication.relations SET destination_relation='iceberg_mirror.a'::regclass
+            WHERE destination_relation='iceberg_mirror.b'::regclass
+        """, required=False)
+        self.check('direct metadata update cannot acquire another relation target',
+                   conflicting_mapping.returncode != 0 and
+                   'journal target is owned by another source relation' in conflicting_mapping.stderr, True)
         self.sql((ROOT / 'tests/direct_management/managed_admission.sql').read_text())
         self.sql((ROOT / 'tests/direct_management/target_claims.sql').read_text())
         with closing(Session(self.sql_args())) as holder:
@@ -146,6 +156,8 @@ class ManagedAdmission(LocalIcebergProbe):
         self.check('stopped subscription still protects its mapped target',
                    dropped.returncode != 0 and 'cannot drop a mapped journal target' in dropped.stderr, True)
         self.sql('DROP SUBSCRIPTION local_iceberg')
+        self.check('subscription deletion releases ownership', self.value(
+            'SELECT count(*) FROM lake_replication.journal_target_ownership'), '0')
         self.equal()
         self.sql('DROP FOREIGN TABLE iceberg_mirror.a')
 
