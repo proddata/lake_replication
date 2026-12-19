@@ -39,6 +39,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .to_owned();
     let initial_sync = executable_directory.join(binary_name("lake-replication-initial-sync"));
     let mut destination = config.connect()?;
+    acquire_supervisor_lock(&mut destination, config.subscription_id)?;
+    require_journal_publication_mode(&mut destination, &config)?;
     let push_transport = push_subscription(&mut destination, config.subscription_id)?;
     if push_transport && !cfg!(feature = "push-prototype") {
         return Err("iceberg_push requires the optional push-prototype worker build".into());
@@ -70,7 +72,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     if !push_transport {
         require_binary(&initial_sync)?;
     }
-    acquire_supervisor_lock(&mut destination, config.subscription_id)?;
     control_query(
         &mut destination,
         &config,
@@ -318,6 +319,12 @@ fn control_query(
                             );
                             continue;
                         }
+                    }
+                    if let Err(error) = require_journal_publication_mode(&mut replacement, config) {
+                        if matches!(error.downcast_ref::<WireError>(), Some(WireError::Io(_))) {
+                            continue;
+                        }
+                        return Err(error);
                     }
                     match replacement.simple_query(&format!(
                         "SELECT lake_replication.report_service_reconnected({}, {})",
@@ -804,6 +811,37 @@ fn push_subscription(
         .and_then(|row| row.first())
         .and_then(Option::as_deref)
         == Some("t"))
+}
+
+// Resolve the persisted mode before either worker path can start. Existing
+// extension versions lack this column, so preserve the journal default.
+fn require_journal_publication_mode(
+    destination: &mut Client,
+    config: &Config,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let rows = destination.simple_query(&format!(
+        "SELECT CASE WHEN to_jsonb(launch) ? 'publication_mode'
+         THEN to_jsonb(launch)->>'publication_mode' ELSE 'journaled' END
+         FROM lake_replication.worker_launch_config launch WHERE subscription_id={}",
+        config.subscription_id,
+    ))?;
+    let Some(row) = rows.first() else {
+        // Manually supervised legacy subscriptions may lack a launcher row.
+        if config.config_generation == 0 {
+            return Ok(());
+        }
+        return Err("subscription launch configuration is missing".into());
+    };
+    validate_journal_publication_mode(field(row, 0, "publication mode")?)?;
+    Ok(())
+}
+
+fn validate_journal_publication_mode(mode: &str) -> Result<(), &'static str> {
+    match mode {
+        "journaled" => Ok(()),
+        "native" => Err("managed native publication admission is unavailable"),
+        _ => Err("unknown supervisor publication mode"),
+    }
 }
 
 fn run_cycle(
@@ -1373,6 +1411,13 @@ fn truncate(value: &str, maximum: usize) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn experimental_or_unknown_mode_cannot_start_journal_workers() {
+        assert!(validate_journal_publication_mode("journaled").is_ok());
+        assert!(validate_journal_publication_mode("native").is_err());
+        assert!(validate_journal_publication_mode("future-mode").is_err());
+    }
 
     pub(super) fn expected_source() -> ExpectedSource {
         ExpectedSource {
