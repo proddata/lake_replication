@@ -8,7 +8,7 @@ use lake_replication_worker::{
     staging::{changes_json_slice, format_lsn, parse_lsn, relation_columns_json, single_value},
     wire::{Client, Error as WireError},
 };
-use sha2::{Digest, Sha256};
+
 use std::{
     collections::HashMap,
     env,
@@ -62,59 +62,26 @@ fn apply(
         store.remove(xid)?;
         return Ok(false);
     }
-    let (total, bytes, chunks) = crate::direct_retry::transaction(
-        sink,
-        source,
-        floor,
-        |sink, source| {
-            sink.simple_query("BEGIN; SET LOCAL statement_timeout='30s'; SELECT id FROM lake_direct.stream WHERE id=1 FOR UPDATE")?;
-            let mut replay = store.replay(xid)?;
-            let mut chunk = String::from("[");
-            let mut rows = 0usize;
-            let mut total = 0u64;
-            let mut bytes = 0u64;
-            let mut chunks = 0u64;
-            let mut digest = Sha256::new();
-            while let Some((payload, count)) = replay.next()? {
-                if chunk.len() > 1
-                    && (chunk.len() + payload.len() > chunk_limit
-                        || rows + count as usize > row_limit)
-                {
-                    chunk.push(']');
-                    sink.simple_query(&format!(
-                        "SELECT lake_direct.apply_payload({}::jsonb)",
-                        sql_literal(&chunk)
-                    ))?;
-                    source.standby_status(floor)?;
-                    chunks += 1;
-                    chunk = String::from("[");
-                    rows = 0;
-                }
-                digest.update((payload.len() as u64).to_be_bytes());
-                digest.update(payload.as_bytes());
-                bytes += payload.len() as u64;
-                total += u64::from(count);
-                if payload.len() > 2 {
-                    if chunk.len() > 1 {
-                        chunk.push(',')
-                    }
-                    chunk.push_str(&payload[1..payload.len() - 1]);
-                    rows += count as usize;
-                }
-            }
-            if chunk.len() > 1 {
-                chunk.push(']');
-                sink.simple_query(&format!(
-                    "SELECT lake_direct.apply_payload({}::jsonb)",
-                    sql_literal(&chunk)
-                ))?;
-                chunks += 1;
-            }
-            sink.simple_query(&format!("SELECT lake_direct.finish_large({}::pg_lsn,{}::pg_lsn,{}::pg_lsn,{total},{bytes},{chunks},{}); COMMIT",sql_literal(&format_lsn(*published)),sql_literal(&format_lsn(commit.commit_lsn)),sql_literal(&format_lsn(commit.end_lsn)),sql_literal(&digest.finalize().iter().map(|b|format!("{b:02x}")).collect::<String>())))?;
-            Ok((total, bytes, chunks))
+    let crate::direct_writer::Stats {
+        rows: total,
+        bytes,
+        chunks,
+    } = crate::direct_writer::publish(
+        &mut crate::direct_writer::Native(sink),
+        crate::direct_writer::Input::Stream {
+            store,
+            xid,
+            commit,
+            chunk_limit,
+            row_limit,
+        },
+        published,
+        &mut || {
+            source.standby_status(floor)?;
+            Ok(floor)
         },
     )?;
-    *published = commit.end_lsn;
+
     if env::var("LAKE_DIRECT_EXIT_BEFORE_FEEDBACK").as_deref() == Ok("1") {
         return Err("injected exit after publication before feedback".into());
     }

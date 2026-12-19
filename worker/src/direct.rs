@@ -3,11 +3,12 @@
 mod direct_retry;
 mod direct_spill;
 mod direct_stream;
+mod direct_writer;
 use lake_replication_worker::journal::TransactionAssembler;
 use lake_replication_worker::pgoutput::{self, Message};
 use lake_replication_worker::sql::sql_literal;
 use lake_replication_worker::staging::{
-    changes_json, format_lsn, parse_lsn, relation_columns_json, single_value,
+    changes_json, format_lsn, relation_columns_json, single_value,
 };
 use lake_replication_worker::wire::Error as WireError;
 use lake_replication_worker::wire::{Client, address_is_loopback};
@@ -113,38 +114,18 @@ fn flush(
     if batch.len() == 0 {
         return Ok(());
     }
-    let payload = batch.payload();
-    let query = format!(
-        "SELECT lake_direct.publish({}::pg_lsn,{}::pg_lsn,{}::pg_lsn,{}::jsonb,{})::text",
-        sql_literal(&format_lsn(*published)),
-        sql_literal(&format_lsn(batch.commit_lsn)),
-        sql_literal(&format_lsn(batch.end_lsn)),
-        sql_literal(&payload),
-        batch.len()
-    );
-    // Never acknowledge buffered input or an unknown COMMIT outcome.
-    direct_retry::transaction(sink, source, *published, |sink, _source| {
-        if env::var("LAKE_DIRECT_TRACE_PHASES").as_deref() == Ok("1") {
-            // Diagnostic mode adds round trips; it is not a throughput benchmark.
-            for (phase, statement) in [
-                ("begin", "BEGIN"),
-                ("apply", query.as_str()),
-                ("commit", "COMMIT"),
-            ] {
-                let started = Instant::now();
-                sink.simple_query(statement)?;
-                eprintln!(
-                    "direct_phase end_lsn={} phase={phase} elapsed_us={}",
-                    format_lsn(batch.end_lsn),
-                    started.elapsed().as_micros()
-                );
-            }
-        } else {
-            sink.simple_query(&format!("BEGIN; {query}; COMMIT"))?;
-        }
-        Ok(())
-    })?;
-    *published = batch.end_lsn;
+    let safe = *published;
+    let bytes = direct_writer::publish(
+        &mut direct_writer::Native(sink),
+        direct_writer::Input::Batch(batch),
+        published,
+        &mut || {
+            source.standby_status(safe)?;
+            Ok(safe)
+        },
+    )?
+    .bytes;
+
     if env::var("LAKE_DIRECT_EXIT_BEFORE_FEEDBACK").as_deref() == Ok("1") {
         return Err("injected exit after publication before feedback".into());
     }
@@ -154,7 +135,7 @@ fn flush(
         format_lsn(*published),
         batch.len(),
         batch.rows,
-        payload.len()
+        bytes
     );
     *batch = PendingBatch::default();
     Ok(())
@@ -201,24 +182,20 @@ fn run() -> Result<()> {
     if single_value(&locked, "direct stream lock")? != "true" {
         return Err("another direct worker owns this database".into());
     }
-    let state = sink.simple_query("SELECT s.slot_name::text,s.publication::text,s.published_lsn::text,s.system_identifier,s.timeline::text FROM lake_direct.stream s JOIN pg_replication_slots r ON r.slot_name=s.slot_name WHERE s.id=1 AND r.plugin='pgoutput' AND r.database=current_database() AND NOT r.active AND r.invalidation_reason IS NULL AND r.restart_lsn<=s.published_lsn AND r.confirmed_flush_lsn<=s.published_lsn AND s.system_identifier=(pg_control_system()).system_identifier::text AND s.timeline=(pg_control_checkpoint()).timeline_id AND s.database_oid=(SELECT oid FROM pg_database WHERE datname=current_database())")?;
-    let row = state
-        .first()
-        .ok_or("slot/history/identity cannot resume from direct checkpoint")?;
-    let field = |n: usize| -> Result<&str> {
-        row.get(n)
-            .and_then(Option::as_deref)
-            .ok_or("missing direct state field".into())
-    };
-    let slot = field(0)?.to_owned();
-    let publication = field(1)?.to_owned();
-    let mut published = parse_lsn(field(2)?)?;
+    use direct_writer::{Checkpoint, Writer};
+    let Checkpoint {
+        slot,
+        publication,
+        mut published,
+        system,
+        timeline,
+    } = direct_writer::Native(&mut sink).recover()?;
     let mut source =
         Client::connect_secure(&address, &user, &database, true, password.as_deref(), None)?;
     let identity = source.simple_query("IDENTIFY_SYSTEM")?;
     let identity = identity.first().ok_or("missing source identity")?;
-    if identity.first().and_then(Option::as_deref) != Some(field(3)?)
-        || identity.get(1).and_then(Option::as_deref) != Some(field(4)?)
+    if identity.first().and_then(Option::as_deref) != Some(system.as_str())
+        || identity.get(1).and_then(Option::as_deref) != Some(timeline.as_str())
     {
         return Err("replication connection identity differs from sink".into());
     }
