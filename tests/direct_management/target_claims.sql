@@ -152,3 +152,44 @@ CREATE EVENT TRIGGER guard_mapped_target_drop ON sql_drop
 WHEN TAG IN ('DROP TABLE', 'DROP FOREIGN TABLE', 'DROP SCHEMA')
 EXECUTE FUNCTION lake_replication.guard_mapped_target_drop();
 COMMIT;
+
+BEGIN;
+ALTER TABLE lake_replication.native_registration ADD COLUMN target_namespace oid;
+
+CREATE FUNCTION lake_replication.bind_native_target_namespace()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM lake_replication.lock_target_claim(NEW.target_schema);
+    SELECT oid INTO NEW.target_namespace FROM pg_namespace WHERE nspname=NEW.target_schema;
+    RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.bind_native_target_namespace() FROM PUBLIC;
+CREATE TRIGGER bind_native_target_namespace
+BEFORE INSERT OR UPDATE OF target_schema ON lake_replication.native_registration
+FOR EACH ROW EXECUTE FUNCTION lake_replication.bind_native_target_namespace();
+
+CREATE FUNCTION lake_replication.guard_native_namespace()
+RETURNS event_trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    changed name;
+BEGIN
+    FOR changed IN
+        SELECT ns.nspname FROM pg_event_trigger_ddl_commands() cmd
+        JOIN pg_namespace ns ON cmd.classid='pg_namespace'::regclass AND cmd.objid=ns.oid
+        ORDER BY ns.nspname
+    LOOP
+        PERFORM lake_replication.lock_target_claim(changed);
+    END LOOP;
+    IF EXISTS (
+        SELECT FROM lake_replication.native_registration claim
+        LEFT JOIN pg_namespace ns ON ns.oid=claim.target_namespace
+        WHERE claim.target_namespace IS NOT NULL AND ns.nspname IS DISTINCT FROM claim.target_schema
+    ) THEN
+        RAISE EXCEPTION 'cannot change a reserved native target schema identity' USING ERRCODE='55000';
+    END IF;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.guard_native_namespace() FROM PUBLIC;
+CREATE EVENT TRIGGER guard_native_namespace ON ddl_command_end
+WHEN TAG IN ('ALTER SCHEMA', 'DROP SCHEMA')
+EXECUTE FUNCTION lake_replication.guard_native_namespace();
+COMMIT;

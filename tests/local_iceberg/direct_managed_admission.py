@@ -69,6 +69,18 @@ class ManagedAdmission(LocalIcebergProbe):
                 WHERE subscription_id={subscription};
             DO $$ BEGIN
                 BEGIN
+                    ALTER SCHEMA reserved_native RENAME TO renamed_native;
+                    RAISE EXCEPTION 'reserved schema was renamed';
+                EXCEPTION WHEN object_not_in_prerequisite_state THEN NULL;
+                END;
+                BEGIN
+                    DROP SCHEMA reserved_native;
+                    RAISE EXCEPTION 'reserved schema was dropped';
+                EXCEPTION WHEN object_not_in_prerequisite_state THEN NULL;
+                END;
+            END $$;
+            DO $$ BEGIN
+                BEGIN
                     ALTER FOREIGN TABLE iceberg_mirror.a SET SCHEMA reserved_native;
                     RAISE EXCEPTION 'mapped target moved into a native reservation';
                 EXCEPTION WHEN object_not_in_prerequisite_state THEN
