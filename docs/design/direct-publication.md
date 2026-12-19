@@ -46,3 +46,23 @@ remains open in [release gate G3](../roadmap/release.md).
 - [Proposed write-path experiments](../roadmap/direct-write-path.md).
 
 The optional source-push change-log transport is a different design: capture publishes intermediate logs and an importer feeds the journal. Local direct publication does not require those logs, that importer or another PostgreSQL instance.
+
+## Proposed managed direct ownership (N4)
+
+This proposal targets N9. The [transactional SQL model](../../tests/direct_management/ownership.sql) exercises constraints in temporary tables. It does not install a migration or exercise launcher concurrency.
+
+### Registration and upgrade
+
+* Add a non-null publication path to launch configuration, defaulting to journaled on upgrade and new subscriptions. Direct requires explicit opt-in at creation, a local source and database, a local catalog and a compatible worker build. Derive the native writer from this supported combination. Reject unknown writers, external catalogs and in-place path changes even while stopped. Never infer a path from worker availability.
+* Replace the prototype singleton with one progress row per subscription. Keep the existing source system, database, timeline, slot and publication binding, plus a stable stream identity distinct from the worker generation. Key descriptors by subscription and source relation. Bind each target to one subscription across both paths. A target claim reserves its relation OID while the relation exists. Guard DDL, verify the descriptor and reject recreation under the same name. Backfill existing claims before enabling direct registrations. Report conflicts and leave direct disabled until resolved. Preserve all journal checkpoints and workers. Private prototype rows require explicit rebuild into fresh targets.
+* Only administrators register, map, rotate and drop. Bind the worker login to the subscription server-side before granting credential lookup and execution of scoped operations. Session settings alone cannot establish identity. Until [credential isolation](../roadmap/security.md) is implemented, restrict the pilot to a single trusted domain. Keep secrets out of launch arguments, metrics and errors.
+
+### Lifecycle and commit protocol
+
+1. Register stopped. Reserve the target and source slot binding before bootstrap. Start only after validating the binding and limits. A single supervisor leases the subscription. Export a bounded snapshot and initialize the mirror and both positions atomically. No feedback on a failed bootstrap.
+2. On every copy commit, publication or floor advance, assert the running service and generation in the same transaction using the [existing lock order](../../migrations/0028_initial_copy_leases.sql). Lock the direct progress row, verify stream identity, both prior positions and target ownership before mutation. Commit effects and progress together. Reject a missing, stale or stopped owner. A lock conflict retries only after a confirmed abort. A lost response requires reconciliation on a new connection.
+3. Ordinary publication advances replay and publication together. An earlier open stream pins replay even when a later transaction publishes. Persist a floor-only advance when safe. On restart read both durable positions, revalidate slot history and replay from the floor, skipping committed effects. Require rebuild on lost history. Never use the last published LSN alone for feedback during streamed replay.
+4. Stop or rotate by fencing the old generation under the service and launch locks. Wait for in-flight commits before declaring stop complete. Release locks before reaping workers. Retain claims and positions. Restart with a new generation and validated credentials. Expose desired and actual state, stream identity, generation, published and replay positions, lag, pressure and sanitized last failure separately from journal metrics.
+5. Drop fences first. Stop workers, retain pending cleanup with the original source binding, then reclaim only the owned slot after revalidation. Keep claims until cleanup succeeds. Preserve existing mirrors unless explicitly removed by the operator. Never reuse an abandoned stream's progress for a new target. Rollback to journal-only binaries requires removing direct launch entries first.
+
+N9 must exercise real concurrent takeover, stop during publication, grants, slot cleanup failure, upgrade and crash recovery. The model checks sequential state transitions only.
