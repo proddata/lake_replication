@@ -117,6 +117,14 @@ with test-only credentials and no host PostgreSQL port exposure. Select cached
 The PostgreSQL image must contain the default qualified lake_replication bundle.
 The test needs neither optional capture nor optional push extension.
 
+The Docker fixtures use the PostgreSQL catalog and store Iceberg files in MinIO.
+They set `pg_lake_iceberg.enable_object_store_catalog=off` to stop the optional
+catalog exporter from retrying every second without a configured prefix.
+This leaves native vacuum and PostgreSQL warning levels unchanged. Recreate
+the PostgreSQL service to pick up changes to the Compose command. Deployments
+using `catalog=object_store` need the exporter enabled and a catalog location
+prefix configured separately from the data file prefix.
+
 Single-instance measurements must include PostgreSQL, its workers and its one
 pgduck engine. Earlier two-instance push benchmarks measured an intermediate
 Iceberg transport architecture and do not measure this topology. Performance,
