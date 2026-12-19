@@ -73,3 +73,17 @@ The [drop fixture](../../tests/direct_management/README.md) passed 13 checks on 
 Raw results are in the local qualification directories `lake-push-probe-20261219-152220-54d31575` and `lake-push-probe-20261219-152245-c7697607`. Their result SHA-256 values are `856d303189e364b0d45634c974f0f7b35571388e6c701c6ed96c40b87836702a` and `6638b18cb05e51d88aa51a0dafcb1fbad49a2afc13fa8fe661b7c6a273b4666b`, respectively. See the pinned [combined runtime](../evidence/2026-12-19-native-reconnect.json) and [lifecycle runtime](../evidence/2026-12-19-native-scoped.json).
 
 The standard single-instance journal fixture passed on the direct-reconnect runtime. Results are in local qualification run lake-push-probe-20261219-152408-85ee2eb7 with SHA-256 b499557f8e1bb54191a06985e96fed018521032a25f003fad5a7d4ff177ab547. The separate logical regression requires a pinned source image. The statement-snapshot journal variant requires its own overlay image. Both setup attempts are retained locally.
+
+## Automatic ordinary sink reconnect
+
+The opt-in ordinary worker restarts both sessions after a recognized transport disconnect during publication. It reacquires the advisory lock and validates durable progress, source identity and slot history before feedback. The original invocation commit budget is reduced by durable commits. This covers loss of a live publication connection. Startup connection failures, streamed apply and managed generations still need separate recovery coverage.
+
+The rebuilt arm64 image lake-local-iceberg:direct-sink-reconnect has manifest sha256:6a65e394d1fac4f6808c94af558d62445a2062f40a1ec0c144718eb82242d21e. It uses the direct-reconnect base and pinned storage in the [reconnect manifest](../evidence/2026-12-19-native-reconnect.json). Build inputs are checkout 7152ae2 with the ordinary sink reconnect change. The worker source SHA-256 is ea25abb021c2f51b6475d13725d077c9bae0f0dabd0b7505920f6a85a1d8231a.
+
+| Fixture | Local qualification run | Results SHA-256 |
+| --- | --- | --- |
+| Lost successful COMMIT reply | lake-push-probe-20261219-152634-f44cc8d7 | 773d3ab1d47f74c33b7b5f0e61edbf9e7fa249a827ba20f28bad62aeeb45fa9d |
+| WAL sender reconnect | lake-push-probe-20261219-152655-2414e343 | ef0f40ff8b1ced71edcc91bd05446ddfd99be0f1dffedd8adcff3089378c0391 |
+| Single-instance journal | lake-push-probe-20261219-152709-e0c11e37 | 954a70ad5bee6b5f42ce003ebe0c62e28701553c65d3f53921e60478af37d667 |
+
+All three fixtures passed. The lost-reply worker reconciled the committed batch in the same process, caught feedback up to durable publication and preserved exact mirror contents. A later invocation published the next transaction once.

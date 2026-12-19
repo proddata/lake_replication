@@ -124,7 +124,13 @@ fn flush(
             feedback(source, safe)?;
             Ok(safe)
         },
-    )?
+    )
+    .map_err(|error| {
+        if matches!(error.downcast_ref::<WireError>(), Some(wire) if connection_lost(wire)) {
+            return Box::new(SinkDisconnected(error)) as Box<dyn std::error::Error>;
+        }
+        error
+    })?
     .bytes;
 
     if env::var("LAKE_DIRECT_EXIT_BEFORE_FEEDBACK").as_deref() == Ok("1") {
@@ -152,9 +158,23 @@ impl std::fmt::Display for SourceDisconnected {
 }
 impl std::error::Error for SourceDisconnected {}
 
-fn source_error(source: &Client, error: WireError) -> Box<dyn std::error::Error> {
-    if matches!(&error, WireError::Io(e) if matches!(e.kind(), ErrorKind::UnexpectedEof |
+#[derive(Debug)]
+struct SinkDisconnected(Box<dyn std::error::Error>);
+
+impl std::fmt::Display for SinkDisconnected {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "publication connection lost: {}", self.0)
+    }
+}
+impl std::error::Error for SinkDisconnected {}
+
+fn connection_lost(error: &WireError) -> bool {
+    matches!(error, WireError::Io(e) if matches!(e.kind(), ErrorKind::UnexpectedEof |
         ErrorKind::BrokenPipe | ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted))
+}
+
+fn source_error(source: &Client, error: WireError) -> Box<dyn std::error::Error> {
+    if connection_lost(&error)
         || matches!(&error, WireError::Server(_) if source.last_query_sqlstate() == Some("57P01"))
     {
         SourceDisconnected(error).into()
@@ -173,7 +193,11 @@ fn run() -> Result<()> {
     let mut initial = None;
     for attempt in 0..=3 {
         match run_session(&mut initial) {
-            Err(error) if attempt < 3 && error.is::<SourceDisconnected>() => {
+            Err(error)
+                if attempt < 3
+                    && (error.is::<SourceDisconnected>() || error.is::<SinkDisconnected>()) =>
+            {
+                // Reacquire ownership and read durable progress before replay or feedback.
                 eprintln!("direct_reconnect attempt={} cause={error}", attempt + 1);
                 std::thread::sleep(Duration::from_millis(500 << attempt));
             }

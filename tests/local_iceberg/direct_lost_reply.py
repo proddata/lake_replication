@@ -88,8 +88,9 @@ class LostReply(CoalescingProbe):
                 result = self.command(self.worker(LAKE_DIRECT_ADDRESS='127.0.0.1:15432',
                                                   LAKE_DIRECT_TRACE_PHASES='1'), required=False)
                 self.expect_proxy(proxy, 'dropped successful COMMIT completion')
-                self.check('worker reports unknown outcome', result.returncode != 0 and
-                           'I/O error' in result.stderr and ' phase=commit ' not in result.stderr, True)
+                self.check('worker reconnects after lost sink reply', result.returncode == 0 and
+                           'direct_reconnect attempt=1 cause=publication connection lost' in result.stderr
+                           and ' phase=commit ' not in result.stderr, True)
             finally:
                 proxy.stdin.close()
                 try:
@@ -99,9 +100,8 @@ class LostReply(CoalescingProbe):
                     proxy.wait()
         self.check('committed batch durable', self.counts(), (1, 1))
         self.equal()
-        self.check('lost reply leaves feedback behind', self.value(f"""SELECT
-            confirmed_flush_lsn<='{before}'::pg_lsn AND published_lsn>'{before}'::pg_lsn
-            FROM pg_replication_slots JOIN lake_direct.stream USING(slot_name)"""), 't')
+        self.wait(f"""SELECT confirmed_flush_lsn=published_lsn AND published_lsn>'{before}'::pg_lsn
+            FROM pg_replication_slots JOIN lake_direct.stream USING(slot_name)""", 't')
         self.wait("SELECT active FROM pg_replication_slots WHERE slot_name='wal_direct_slot'", 'f')
         self.sql("INSERT INTO a VALUES(2,'after restart',NULL)")
         self.run_group(1)
