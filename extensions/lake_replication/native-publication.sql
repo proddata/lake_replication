@@ -92,6 +92,94 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION __control__.fold_candidate_changes(jsonb, boolean) FROM PUBLIC;
 
+-- The caller validates frozen relation shapes and bounds the original request.
+-- Classify a narrow ordered fallback before applying changes. The original
+-- effects can be replayed once their layout and initial state are validated.
+CREATE FUNCTION __control__.plan_changes(p_changes jsonb, p_group boolean)
+RETURNS TABLE (effects jsonb, expected_rows bigint)
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    specials int;
+    pos int;
+    special jsonb;
+    rel bigint;
+    meta jsonb;
+    guards jsonb;
+    same_table jsonb;
+    suffix jsonb;
+    new_id text;
+    non_dml int := 0;
+BEGIN
+    IF p_group IS NULL OR jsonb_typeof(p_changes) IS DISTINCT FROM 'array'
+       OR jsonb_array_length(p_changes) > 4096 OR octet_length(p_changes::text) > 8388608 THEN
+        RAISE EXCEPTION 'invalid or oversized fold input';
+    END IF;
+
+    SELECT count(*), min(seq)::int INTO specials, pos
+    FROM jsonb_array_elements(p_changes) WITH ORDINALITY t(c,seq)
+    WHERE c->>'operation'='truncate' OR (c->>'operation'='update'
+          AND c#>'{old_tuple,id}' IS DISTINCT FROM c#>'{new_tuple,id}');
+    IF specials = 0 THEN
+        effects := __control__.fold_candidate_changes(p_changes, p_group);
+    ELSE
+        IF specials <> 1 THEN RAISE EXCEPTION 'ambiguous fallback window'; END IF;
+        special := p_changes->(pos-1);
+        SELECT source_relation::oid::bigint INTO STRICT rel FROM __control__.mapping
+            WHERE source_relation::oid=(special->>'remote_relation_id')::oid;
+        meta := jsonb_build_object('remote_relation_id',rel,'relation_schema_version',1);
+        -- Only the other independent mirror can have arbitrary ordinary DML.
+        -- Validate all original rows there including changes that would cancel.
+        SELECT coalesce(jsonb_agg(c ORDER BY seq),'[]'::jsonb) INTO guards
+        FROM jsonb_array_elements(p_changes) WITH ORDINALITY t(c,seq)
+        WHERE c->'remote_relation_id' IS DISTINCT FROM to_jsonb(rel);
+        IF special->>'operation'='truncate' THEN
+            IF special IS DISTINCT FROM (meta || '{"operation":"truncate"}'::jsonb) THEN
+                RAISE EXCEPTION 'invalid truncate';
+            END IF;
+            -- The only same-table suffix allowed is one complete insert into
+            -- the now empty table. A preexisting key is valid after TRUNCATE.
+            SELECT jsonb_agg(c ORDER BY seq) INTO same_table
+            FROM jsonb_array_elements(p_changes) WITH ORDINALITY t(c,seq)
+            WHERE c->'remote_relation_id'=to_jsonb(rel);
+            IF same_table->0 IS DISTINCT FROM special OR jsonb_array_length(same_table)>2 THEN
+                RAISE EXCEPTION 'ambiguous fallback window';
+            END IF;
+            IF jsonb_array_length(same_table)=2 THEN
+                suffix := same_table->1;
+                new_id := suffix#>>'{new_tuple,id}';
+                IF new_id IS NULL OR new_id<>new_id::bigint::text
+                   OR coalesce(jsonb_typeof(suffix#>'{new_tuple,note}'),'') NOT IN ('string','null')
+                   OR suffix IS DISTINCT FROM (meta || jsonb_build_object('operation','insert',
+                      'new_tuple',jsonb_build_object('id',new_id,'note',suffix#>'{new_tuple,note}'))) THEN
+                    RAISE EXCEPTION 'invalid truncate suffix';
+                END IF;
+            END IF;
+            -- PostgreSQL TRUNCATE contributes zero to ROW_COUNT.
+            non_dml := 1;
+        ELSE
+            IF jsonb_array_length(guards)+1 <> jsonb_array_length(p_changes) THEN
+                RAISE EXCEPTION 'ambiguous fallback window';
+            END IF;
+            -- A key move requires exactly one old key and zero new keys.
+            -- Retain the original update's other fields for strict validation.
+            -- Use the two synthetic changes for guards only, never for replay.
+            IF special->'remote_relation_id' IS DISTINCT FROM to_jsonb(rel) OR
+               jsonb_typeof(special#>'{old_tuple,id}') IS DISTINCT FROM 'string' OR
+               jsonb_typeof(special#>'{new_tuple,id}') IS DISTINCT FROM 'string' THEN
+                RAISE EXCEPTION 'invalid key move';
+            END IF;
+            guards := guards || jsonb_build_array(
+                jsonb_set(special,'{new_tuple,id}',special#>'{old_tuple,id}'),
+                meta || jsonb_build_object('operation','insert','new_tuple',special->'new_tuple'));
+        END IF;
+        PERFORM __control__.fold_candidate_changes(guards, false);
+        effects := p_changes;
+    END IF;
+    expected_rows := jsonb_array_length(effects)::bigint - non_dml;
+    RETURN NEXT;
+END $$;
+REVOKE ALL ON FUNCTION __control__.plan_changes(jsonb, boolean) FROM PUBLIC;
+
 CREATE FUNCTION __control__.publish_internal(
     p_previous pg_lsn, p_commit pg_lsn, p_end pg_lsn, p_changes jsonb, p_transactions bigint, p_strategy text
 ) RETURNS boolean LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
@@ -99,6 +187,7 @@ DECLARE
     state __control__.stream%ROWTYPE;
     receipt text;
     effects jsonb;
+    expected_rows bigint;
 BEGIN
     IF p_previous IS NULL OR p_commit IS NULL OR p_end IS NULL
        OR p_previous>p_commit OR p_commit>=p_end
@@ -137,8 +226,9 @@ BEGIN
         ) THEN
             RAISE EXCEPTION 'unsupported grouped relation descriptor';
         END IF;
-        effects := __control__.fold_candidate_changes(p_changes,true);
-        IF __control__.apply_payload(effects) IS DISTINCT FROM jsonb_array_length(effects)::bigint THEN
+        SELECT plan.effects,plan.expected_rows INTO STRICT effects,expected_rows
+        FROM __control__.plan_changes(p_changes,true) AS plan;
+        IF __control__.apply_payload(effects) IS DISTINCT FROM expected_rows THEN
             RAISE EXCEPTION 'unexpected grouped row count';
         END IF;
     ELSIF p_strategy = 'ordered' THEN

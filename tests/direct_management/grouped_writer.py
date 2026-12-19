@@ -104,6 +104,43 @@ BEGIN
 END $$;
 ROLLBACK;
 """
+fallback = """
+DO $$
+DECLARE
+    meta jsonb := jsonb_build_object('remote_relation_id','writer_probe.source'::regclass::oid::bigint,
+                                    'relation_schema_version',1);
+    move jsonb;
+    clear jsonb := meta || '{"operation":"truncate"}';
+    planned jsonb;
+    affected bigint;
+BEGIN
+    INSERT INTO writer_probe.mirror VALUES (100,'move');
+    move := meta || '{"operation":"update","old_tuple":{"id":"100"},"new_tuple":{"id":"101","note":"moved"}}';
+    SELECT effects,expected_rows INTO STRICT planned,affected
+    FROM writer_probe.plan_changes(jsonb_build_array(move),true);
+    IF planned IS DISTINCT FROM jsonb_build_array(move) OR affected <> 1 THEN
+        RAISE EXCEPTION 'key move did not select ordered replay';
+    END IF;
+    SELECT effects,expected_rows INTO STRICT planned,affected
+    FROM writer_probe.plan_changes(jsonb_build_array(clear),true);
+    IF planned IS DISTINCT FROM jsonb_build_array(clear) OR affected <> 0 THEN
+        RAISE EXCEPTION 'truncate did not select ordered replay';
+    END IF;
+    BEGIN
+        PERFORM writer_probe.publish_internal('0/20','0/29','0/30',jsonb_build_array(move,clear),1,'grouped');
+        RAISE EXCEPTION 'ambiguous window was accepted';
+    EXCEPTION WHEN raise_exception THEN
+        IF SQLERRM <> 'ambiguous fallback window' THEN RAISE; END IF;
+    END;
+    IF NOT EXISTS (SELECT FROM writer_probe.stream WHERE published_lsn='0/20'
+                   AND replay_lsn='0/20' AND commits=2 AND publications=1)
+       OR NOT EXISTS (SELECT FROM writer_probe.mirror WHERE id=100 AND note='move')
+       OR EXISTS (SELECT FROM writer_probe.mirror WHERE id=101) THEN
+        RAISE EXCEPTION 'rejected fallback changed rows or progress';
+    END IF;
+END $$;
+ROLLBACK;
+"""
 subprocess.run(sys.argv[1:], input=setup + publication + writer.replace('__control__', 'writer_probe')
                + checks.removesuffix('ROLLBACK;' + chr(10))
-               + 'TRUNCATE writer_probe.mirror;' + retry, text=True, check=True)
+               + 'TRUNCATE writer_probe.mirror;' + retry.removesuffix('ROLLBACK;' + chr(10)) + fallback, text=True, check=True)
