@@ -46,9 +46,16 @@ For direct streaming, acknowledged progress must never exceed the durable replay
 
 ## Wave 2 · safety, performance and integration
 
+Pending native checks after N2 releases the benchmark host
+
+- For N5 run `python3 tests/local_iceberg/direct_contract_bootstrap.py` with the snapshot fixture images. Check inherited off and remote_apply defaults, deferred commit observations and restart after an injected post-commit exit. This does not simulate power loss.
+- For N7 follow the [statement snapshot setup](../../experiments/wal_direct/read_snapshot/README.md) and run `python3 tests/local_iceberg/wal_direct_reader_snapshot.py --query matrix --statement-snapshot --require-consistent --iterations 2000`. Repeat with `--isolation 'repeatable read'` in place of `--statement-snapshot` as a control. Keep the original split-read reproducer. These cases disable per-table autovacuum. Concurrent maintenance and schema changes still need separate coverage.
+
 - [ ] **N5 · Enforce durable outcomes** (A, N1 + N3). Own direct writer and stream progress. Validate effective durability settings for direct copy, apply and replay-floor updates, including unsafe role defaults. Use durable state to handle unknown commits and fence stale publishers. Prove N3 passes without duplicate effects or feedback beyond the safe floor. Escalate any journal-specific failures to the [release owner](release.md) with a reproducer and require a separate fix before promotion.
 
 - [ ] **N6 · Test one performance change** (B, N2). Own an isolated experiment under `experiments/wal_direct/` and matched benchmark fixtures. Compare unchanged and candidate builds in reversed order on identical aged workloads. Keep maintenance, hardware, reader workload and deadlines fixed. Report application p99, CPU, published rows/s, lag, retained and generated WAL, memory, file counts, request counts and recovery. Preserve negative findings. Adopt only a measured improvement that passes correctness controls. If it fails, record the decision and next experiment. No automatic promotion of diagnostic patches.
+
+  See the [asynchronous publication investigation](async-publication.md) for the five-minute freshness experiment shared with N11.
 
 - [ ] **N7 · Qualify native reader visibility** (C, N3). Own `wal_direct_reader_snapshot.py` and `experiments/wal_direct/read_snapshot/`. Preserve the known split-read reproducer and a heap control. Test joins, subqueries, prepared statements, concurrent maintenance and schema changes on the candidate. Require consistent committed epochs within each statement, exact final rows and journal crash regressions. Report any required native patch separately. Exact packaged verification remains with [G3](release.md).
 

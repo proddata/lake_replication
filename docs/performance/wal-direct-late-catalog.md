@@ -69,3 +69,11 @@ validation. Those checks used synthetic samples. See the [run instructions](../.
 ## Rebuilt smoke pair
 
 Both 300-transaction runs with readers off, maintenance enabled and a 3 GiB engine cap passed all 26 checks each, including exact final rows. Peak queues were 48 transactions for the control and 53 with instrumentation. Neither had engine memory-limit events. The diagnostic windows covered 77 and 74 transactions. They validate collection only. Neither window included a completed vacuum. See the [local manifest](../evidence/2026-12-19-native-wave1.json) for the image and patch identities. The rebuilt pair uses pinned upstream storage images and a repaired worker. Compare only within the pair.
+
+## Rebuilt one-hour control
+
+The uninstrumented run at 8 source transactions/s with readers off and a 3 GiB engine cap passed 26 checks. Both tables matched exactly after 28,800 source transactions and 3.38 seconds of final drain. The queue peaked at 591 transactions and the p95 upper bound on publication latency was 69.74 seconds. Throughput fell to 7.34 transactions/s in minutes 10–20 and recovered to 8.05 in minutes 50–60. The historical drain failure did not recur in this run. The different runtime and a single repetition limit any causal interpretation.
+
+The worker log includes one warm-up publication. Across all 931 publications, 786 flushed at the transaction limit, 144 on the interval and one on exit. The measured phase used 930 publications. The 32-transaction ceiling frequently bound even with a one-second window. The [asynchronous investigation](../roadmap/async-publication.md) should vary capacity separately from the interval. Check latency as well as throughput.
+
+Local evidence under .qualification/lake-push-probe-20261219-100427-78310a74 uses harness 8b60b10e81910d90d4dc0583e313e69de33461ed. The results.json SHA-256 is 98d94bc75645090ec5fd82ad2ac8a656a91500628fd77370c390c62a2d073bb4. The run used the rebuilt smoke control images.

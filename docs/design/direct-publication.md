@@ -21,6 +21,8 @@ The [native direct delivery plan](../roadmap/native-direct.md) targets managed d
 
 Keep one writer per mirror. In the [Polaris alternating-writer experiment](../qualification/polaris-alternating-writers.md), the next pg_lake INSERT omitted a previously committed external append from the current snapshot. A future external writer would own separate tables with read-only pg_lake attachments. Its recovery and multi-table visibility contract needs independent qualification.
 
+The [asynchronous publication investigation](../roadmap/async-publication.md) proposes longer batching windows under the existing acknowledgement rules.
+
 ## Intended direct support
 
 The intended product path includes consistent initial copy followed by continuous INSERT/UPDATE/DELETE, key changes and TRUNCATE; bounded atomic handling of large/streamed transactions; safe restart/replay and unknown-COMMIT reconciliation; explicit ownership and credentials; subscription lifecycle and health/lag/pressure reporting; guarded schema changes; and documented retention, rebuild and resource limits. These are requirements to qualify, not a claim of parity with the packaged pipeline today.

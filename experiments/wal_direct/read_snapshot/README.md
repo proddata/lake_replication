@@ -45,6 +45,25 @@ python3 tests/local_iceberg/wal_direct_reader_snapshot.py \
   --isolation 'repeatable read' --require-consistent --iterations 2000
 ```
 
+For the N7 diagnostic, use the same pinned image and storage environment.
+Run these sequentially on an idle host.
+
+~~~sh
+python3 tests/local_iceberg/wal_direct_reader_snapshot.py --query matrix --iterations 2000 --statement-snapshot --require-consistent
+python3 tests/local_iceberg/wal_direct_reader_snapshot.py --query matrix --iterations 2000 --isolation 'repeatable read' --require-consistent
+~~~
+
+The matrix rotates a join on the stable payload and two scalar subqueries,
+each issued directly and via a prepared statement. Use `--query join`,
+`--query subquery`, `--query prepared_join` or `--query prepared_subquery`
+to isolate a case. Each statement must return exactly one matching pair of
+epochs. The separate heap and mirror statements can see different epochs at
+READ COMMITTED. The fixture records the two plans per shape, first skew,
+read counts and epoch range. Positive runs require progress for each shape.
+The final check reuses the reader session and its prepared statements after
+the writer stops. This fixture excludes concurrent maintenance and schema
+changes. Those N7 checks and journal crash regressions remain separate.
+
 For existing direct fixtures, `WAL_DIRECT_STATEMENT_SNAPSHOT=1` checks the image
 marker and enables the private parameter for new sessions. Run type/full-row
 identity/lifecycle journal checks with
