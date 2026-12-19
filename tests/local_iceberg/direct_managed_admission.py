@@ -89,6 +89,18 @@ class ManagedAdmission(LocalIcebergProbe):
                     END IF;
                 END;
             END $$;
+            CREATE TABLE reserved_native.bound_target(id bigint) USING iceberg;
+            SELECT lake_replication.bind_native_targets({subscription},
+                ARRAY['reserved_native.bound_target'::regclass::oid]);
+            DO $$ BEGIN
+                BEGIN
+                    DROP FOREIGN TABLE reserved_native.bound_target;
+                    RAISE EXCEPTION 'native claim allowed replacement of its target';
+                EXCEPTION WHEN object_not_in_prerequisite_state THEN
+                    IF SQLERRM <> 'cannot drop or move a bound native target' THEN RAISE; END IF;
+                END;
+            END $$;
+            DELETE FROM lake_replication.native_target_identity WHERE subscription_id={subscription};
             UPDATE lake_replication.native_registration SET target_schema='iceberg_mirror'
                 WHERE subscription_id={subscription};
             DO $$ BEGIN

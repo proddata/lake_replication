@@ -5,7 +5,7 @@ ALTER TABLE lake_replication.worker_launch_config ADD COLUMN publication_mode te
     NOT NULL DEFAULT 'journaled' CHECK (publication_mode IN ('journaled', 'native'));
 
 CREATE TABLE lake_replication.native_registration (
-    subscription_id bigint PRIMARY KEY REFERENCES lake_replication.subscriptions,
+    subscription_id bigint PRIMARY KEY REFERENCES lake_replication.subscriptions ON DELETE CASCADE,
     target_schema name NOT NULL UNIQUE,
     slot_name name NOT NULL UNIQUE,
     publication name NOT NULL,
@@ -48,6 +48,7 @@ BEGIN
         JOIN lake_replication.sources src USING(source_id)
         JOIN lake_replication.worker_launch_config launch USING(subscription_id)
         WHERE n.subscription_id=p_subscription_id AND n.generation=p_generation AND n.running
+          AND launch.publication_mode='native'
           AND n.worker_oid=session_user::regrole::oid
           AND s.slot_name=n.slot_name AND s.publication_names=ARRAY[n.publication::text]
           AND launch.slot_name=n.slot_name::text AND launch.publication_name=n.publication::text
@@ -271,5 +272,55 @@ BEGIN
  -- Lazy creation avoids generating duplicate policy rows during pg_dump restore.
  INSERT INTO journal_limits(subscription_id) VALUES(p_subscription_id) ON CONFLICT DO NOTHING;
 END $$;
+
+-- Called by the trusted cutover transaction after creating all mirror tables.
+-- Names alone cannot authorize a replacement relation.
+CREATE TABLE lake_replication.native_target_identity (
+    target_oid oid PRIMARY KEY,
+    subscription_id bigint NOT NULL REFERENCES lake_replication.native_registration ON DELETE CASCADE
+);
+REVOKE ALL ON lake_replication.native_target_identity FROM PUBLIC;
+
+CREATE FUNCTION lake_replication.bind_native_targets(p_subscription_id bigint, p_targets oid[])
+RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
+DECLARE
+    reservation lake_replication.native_registration%ROWTYPE;
+    namespace_oid oid;
+BEGIN
+    SELECT * INTO STRICT reservation FROM lake_replication.native_registration
+    WHERE subscription_id=p_subscription_id FOR UPDATE;
+    PERFORM lake_replication.lock_target_claim(reservation.target_schema);
+    SELECT oid INTO STRICT namespace_oid FROM pg_namespace WHERE nspname=reservation.target_schema;
+    IF (reservation.target_namespace IS NOT NULL AND reservation.target_namespace<>namespace_oid)
+       OR coalesce(cardinality(p_targets),0) NOT BETWEEN 1 AND 64
+       OR (SELECT count(*) FROM pg_class c WHERE c.oid=ANY(p_targets)
+           AND c.relnamespace=namespace_oid AND c.relkind='f') <> cardinality(p_targets)
+       OR EXISTS (SELECT FROM lake_replication.journal_target_ownership WHERE target_oid=ANY(p_targets))
+       OR EXISTS (SELECT FROM lake_replication.native_target_identity WHERE subscription_id=p_subscription_id) THEN
+        RAISE EXCEPTION 'invalid or already bound native targets' USING ERRCODE='55000';
+    END IF;
+    UPDATE lake_replication.native_registration SET target_namespace=namespace_oid
+    WHERE subscription_id=p_subscription_id;
+    INSERT INTO lake_replication.native_target_identity
+    SELECT target, p_subscription_id FROM unnest(p_targets) target ORDER BY target;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.bind_native_targets(bigint,oid[]) FROM PUBLIC;
+
+CREATE FUNCTION lake_replication.guard_native_target_identity()
+RETURNS event_trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT FROM lake_replication.native_target_identity identity
+        JOIN lake_replication.native_registration reservation USING(subscription_id)
+        LEFT JOIN pg_class target ON target.oid=identity.target_oid
+        WHERE target.relnamespace IS DISTINCT FROM reservation.target_namespace
+    ) THEN
+        RAISE EXCEPTION 'cannot drop or move a bound native target' USING ERRCODE='55000';
+    END IF;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.guard_native_target_identity() FROM PUBLIC;
+CREATE EVENT TRIGGER guard_native_target_identity ON ddl_command_end
+WHEN TAG IN ('ALTER TABLE', 'ALTER FOREIGN TABLE', 'DROP TABLE', 'DROP FOREIGN TABLE', 'DROP SCHEMA')
+EXECUTE FUNCTION lake_replication.guard_native_target_identity();
 
 COMMIT;
