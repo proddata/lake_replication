@@ -177,6 +177,9 @@ fn run() -> Result<()> {
     let interval = Duration::from_millis(interval_ms);
     let mut sink =
         Client::connect_secure(&address, &user, &database, false, password.as_deref(), None)?;
+    // Every publication and replay-floor commit can authorize WAL feedback.
+    // Preserve stronger synchronous standby requirements on this session.
+    sink.simple_query("SELECT set_config('synchronous_commit','on',false) WHERE current_setting('synchronous_commit')='off'")?;
     // Session ownership survives commits, and is released on process/connection loss.
     let locked = sink.simple_query("SELECT pg_try_advisory_lock(1818321765, 1)::text")?;
     if single_value(&locked, "direct stream lock")? != "true" {

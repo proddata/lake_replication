@@ -73,6 +73,8 @@ fn run() -> Result<()> {
         None,
     )?;
     sink.simple_query("SET client_connection_check_interval='100ms'")?;
+    // The initial checkpoint must survive a crash before streaming starts.
+    sink.simple_query("SELECT set_config('synchronous_commit','on',false) WHERE current_setting('synchronous_commit')='off'")?;
     let locked = sink.simple_query("SELECT pg_try_advisory_lock(1818321765,1)::text")?;
     if single_value(&locked, "snapshot ownership")? != "true" {
         return Err("another direct worker owns this database".into());
