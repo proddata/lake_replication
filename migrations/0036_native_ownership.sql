@@ -4,6 +4,11 @@ BEGIN;
 ALTER TABLE lake_replication.worker_launch_config ADD COLUMN publication_mode text
     NOT NULL DEFAULT 'journaled' CHECK (publication_mode IN ('journaled', 'native'));
 
+-- A terminal admission failure follows the reservation until explicit rebuild.
+ALTER TABLE lake_replication.worker_launch_config ADD COLUMN native_failure text
+    CHECK (native_failure IS NULL OR (publication_mode='native' AND
+        native_failure IN ('resync_required','invalid_control','incomplete_activation')));
+
 CREATE TABLE lake_replication.native_registration (
     subscription_id bigint PRIMARY KEY REFERENCES lake_replication.subscriptions ON DELETE CASCADE,
     target_schema name NOT NULL UNIQUE,
@@ -39,7 +44,7 @@ BEGIN
     END IF;
     PERFORM FROM lake_replication.worker_launch_config
         WHERE subscription_id=p_subscription_id AND desired_state='running'
-          AND config_generation=p_generation
+          AND config_generation=p_generation AND native_failure IS NULL
         FOR SHARE NOWAIT;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'native worker is stopped or obsolete' USING ERRCODE='42501';
@@ -359,7 +364,7 @@ BEGIN
         WHERE n.subscription_id=p_subscription_id AND n.worker_oid=session_user::regrole::oid
           AND launch.publication_mode='native' AND launch.config_generation=p_generation
           AND n.generation=p_generation AND launch.desired_state='running' AND n.running
-          AND n.slot_state='ready'
+          AND n.slot_state='ready' AND launch.native_failure IS NULL
           AND s.slot_name=n.slot_name AND s.publication_names=ARRAY[n.publication::text]
           AND launch.slot_name=n.slot_name::text AND launch.publication_name=n.publication::text
           AND launch.destination_schema=n.target_schema::text
@@ -434,7 +439,7 @@ BEGIN
     IF FOUND AND lake_replication.native_control_admitted(p_subscription_id,p_generation) THEN
         PERFORM lake_replication.report_service_failure(p_subscription_id,left(p_error,2000),coalesce(p_retry_ms,0));
         IF p_retry_ms IS NULL THEN
-            UPDATE lake_replication.service_status SET state='error', next_retry_at=NULL
+            UPDATE lake_replication.service_status SET state='error', next_retry_at=NULL, supervisor_pid=NULL
             WHERE subscription_id=p_subscription_id;
         END IF;
     END IF;
@@ -577,6 +582,10 @@ CREATE FUNCTION lake_replication.sync_native_launch_generation()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
     IF NEW.publication_mode='native' THEN
+        IF NEW.native_failure IS NOT NULL AND NEW.desired_state='running' THEN
+            RAISE EXCEPTION 'native subscription requires explicit rebuild: %', NEW.native_failure
+                USING ERRCODE='55000';
+        END IF;
         UPDATE lake_replication.native_registration
         SET generation=NEW.config_generation, running=NEW.desired_state='running'
         WHERE subscription_id=NEW.subscription_id;
