@@ -2,6 +2,7 @@
 
 These are evidence for specific candidates and bounded configurations, not a blanket support guarantee. [Release gates](../roadmap/release.md) own the current release decision. Journal and direct reports qualify different paths; direct tests do not promote the prototype into packaged support.
 
+- [Polaris alternating writers lose an external append](polaris-alternating-writers.md).
 - [Exact candidate native qualification: 8154ccf](beta5-8154ccf-native-qualification.md).
 - [v0.1.0-beta.5 release notes — draft](beta5-release-notes.md).
 - [Direct snapshot bootstrap for existing tables](wal-direct-snapshot.md).

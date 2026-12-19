@@ -3,6 +3,7 @@
 | Plan | Purpose |
 | --- | --- |
 | [Replication roadmap](replication.md) | Product direction, next direct/journal work and implementation record |
+| [Native direct delivery](native-direct.md) | Assignable work, dependencies, acceptance tests and future writer boundary |
 | [Release gates](release.md) | Current beta candidate, pass/fail evidence and remaining release checks |
 | [Security roadmap](security.md) | Privilege, credential, data-access and retention follow-up |
 | [Direct write-path plan](direct-write-path.md) | Proposed conversion/typed-write investigations; no new interface selected |

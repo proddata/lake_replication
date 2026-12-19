@@ -15,6 +15,12 @@ The goal is to mirror ordinary PostgreSQL tables into pg_lake Iceberg tables. A 
 
 Direct publication still has a worker, small PostgreSQL control/checkpoint state, native metadata writes and temporary/spill files. Removing the durable bulk journal does not remove native Iceberg write, conversion, catalog or maintenance costs.
 
+## Native delivery and future writers
+
+The [native direct delivery plan](../roadmap/native-direct.md) targets managed direct publication into pg_lake tables using the local PostgreSQL catalog. Capture determines what can be replayed and acknowledged. The writer determines how a batch becomes visible and how to verify the outcome. Keep these decisions separate. Both current paths use pg_lake. No external writer or runtime switch is implemented.
+
+Keep one writer per mirror. In the [Polaris alternating-writer experiment](../qualification/polaris-alternating-writers.md), the next pg_lake INSERT omitted a previously committed external append from the current snapshot. A future external writer would own separate tables with read-only pg_lake attachments. Its recovery and multi-table visibility contract needs independent qualification.
+
 ## Intended direct support
 
 The intended product path includes consistent initial copy followed by continuous INSERT/UPDATE/DELETE, key changes and TRUNCATE; bounded atomic handling of large/streamed transactions; safe restart/replay and unknown-COMMIT reconciliation; explicit ownership and credentials; subscription lifecycle and health/lag/pressure reporting; guarded schema changes; and documented retention, rebuild and resource limits. These are requirements to qualify, not a claim of parity with the packaged pipeline today.

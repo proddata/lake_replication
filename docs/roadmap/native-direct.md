@@ -1,0 +1,86 @@
+# Deliver managed native direct publication
+
+**Plan as of 19 December 2026.** Finish the direct WAL path for one PostgreSQL instance and database, with pg_lake as the sole writer to each mirror and the local PostgreSQL catalog as commit authority. The first milestone is an opt-in managed pilot. Production promotion requires separate evidence. The packaged journaled path stays the default throughout this plan.
+
+This is the owning checklist for direct delivery in the [replication roadmap](replication.md). Read the [publication contracts](../design/direct-publication.md) and [prototype instructions](../../experiments/wal_direct/README.md) first. Work starts from the prototype at `2051e5d`. Existing bounded snapshot, spill, replay, retry and crash fixtures are regression baselines.
+
+## Start four agents
+
+Give each agent the brief below and its task ID. Start all four from the same reviewed commit containing this plan. Use one worktree and branch per task. The integrator owns this checklist, cross-task wiring, migration numbering, shared manifests, CI, packaging and index updates. Agents return their evidence for integration. Coordinate any file outside the assigned scope before editing it.
+
+| Agent | First assignment | Next assignment after dependencies land |
+|---|---|---|
+| A · publication | N1, extract and test the direct writer boundary | N5, then N8 |
+| B · performance | N2, measure early and late catalog work | N6, then N11 |
+| C · correctness | N3, build an independent recovery test matrix | N7, then N10 |
+| D · lifecycle | N4, design subscription ownership and migration | N9, then N12 |
+
+Copy this brief with the selected ID into each agent session.
+
+> Implement only the assigned task in docs/roadmap/native-direct.md. Read AGENTS.md, the task dependencies and linked contracts first. Keep the journaled default and existing prototype controls working. Use the assigned files and a private fixture. Return the commit, changed paths, commands, pass and failure evidence, remaining risks and the contract needed by the next task. Report a missing prerequisite explicitly. Leave checklist and release decisions to the integrator.
+
+Use separate Compose projects, slots, buckets, ports and output directories. Check harness defaults before starting. Give B exclusive use of the benchmark host during timed runs. Queue other native integration runs on that host or use a different host. Do not change the frozen comparison harness or its dependencies during N2. A and D can work against copies while B measures the baseline.
+
+## Boundary to preserve
+
+| Responsibility | First implementation | Constraint for a later writer |
+|---|---|---|
+| Source and batching | Decode ordered source transactions, keep schema identity, old keys, unchanged TOAST markers, commit/end LSNs and stream identity. Preserve transaction boundaries through coalescing and bounded spill. | No target SQL, catalog handles or object-store credentials in the shared batch contract. Allow bounded chunk iteration for large transactions. |
+| Writer | Validate mappings, apply ordered changes, and commit all affected native tables and publication progress in one transaction. | A writer owns encoding, target validation, commit and durable outcome lookup. A remote commit cannot inherit PostgreSQL atomicity by implementing the same interface. |
+| Progress and recovery | Distinguish committed, definitely aborted and unknown outcomes. Check stream identity and expected prior progress. Resolve unknown outcomes from durable state before replay or feedback. | The receiver alone sends feedback. Never derive it from a successful upload, a timeout, a spill file or the highest observed commit alone. |
+| Ownership | Bind source, slot, subscription, generation and target ownership. Reject overlapping targets and changes of writer on an active stream. | One writer per table. Reserve a separate writer identity in the design. No plugin system, public external mode, Arrow dependency or REST implementation in this phase. |
+
+For direct streaming, acknowledged progress must never exceed the durable replay floor, which can trail published progress while an earlier transaction remains open. For ordinary direct publication the final durable commit bounds feedback. Journal feedback continues to depend on durable staging. Do not route journal admission through the direct writer.
+
+## Wave 1 · independent work
+
+- [ ] **N1 · Extract the smallest useful writer boundary.** No dependencies. A owns `worker/src/direct.rs`, `direct_stream.rs`, `direct_retry.rs` and new private direct modules. Trace ordinary flush and streamed apply first. Move native SQL, commit and reconciliation behind a private Rust interface used by both paths. Preserve wire messages, SQL contracts, retry classification, spill limits and existing feature flags. Keep the current representation behind an adapter where necessary. Demonstrate a test double that consumes ordered changes without PostgreSQL, returns an unknown result and later resolves it. Test commit, abort, stale progress, lost reply, interleaved spill and zero feedback on ambiguity. No second production writer or extra full-batch copy. Deliver the interface and call sequence to C and D.
+
+- [ ] **N2 · Diagnose sustained slowdown.** No dependencies. B owns the [stage profiler](../../experiments/wal_direct/stage_profile/README.md), `tests/local_iceberg/wal_direct_late_job.py`, `tools/analyze_late_publication.py` and a performance report. Follow the [existing investigation](direct-write-path.md#efficient-investigation-of-late-run-slowdown). Locate and verify the recorded 3 GiB baseline and v17 parent image first. If unavailable, record that gap and regenerate a matched control with fresh provenance. Run smoke then full offered load with `--profile-image`, `--engine-memory-mib 3072` and readers off. Compare minutes 10 and 50 for catalog CPU and entries per published transaction, vacuum time, waits, backlog and throughput. Distinguish loader output from entries examined. Return a ranked explanation and one controlled intervention or a discriminating probe if inconclusive. A failed drain can complete diagnosis only.
+
+- [ ] **N3 · Characterize recovery independently.** No dependencies. C owns new `tests/local_iceberg/direct_contract_*.py` fixtures only. Run against the unchanged prototype, then replay against N1. Exercise pre-commit crash, commit with lost reply, restart before feedback, nested savepoint rollback, interleaved streamed commits, multi-table key changes, TRUNCATE and interrupted spill. Record actual slot feedback, replay and publication progress and independent source/mirror comparisons after recovery. Include a role with asynchronous commit defaults. Deliver deterministic regression cases and explicitly identify any failing invariants for N5. Avoid changing B's measurement inputs.
+
+- [ ] **N4 · Specify managed ownership.** No dependencies. D owns a proposed design section in [publication contracts](../design/direct-publication.md) and isolated SQL fixtures under `tests/direct_management/`. Map the singleton stream and relation keys in [install.sql](../../experiments/wal_direct/install.sql) to durable subscription-scoped state. Define configuration defaults, allowed transitions, ownership checks, worker privileges, table exclusivity, cleanup and upgrade from current journal-only installs. Show two independent subscriptions, conflicting target rejection, stale generation rejection and unchanged existing subscriptions in the fixture. Specify how ordinary and streamed replay positions survive restart. Get interface review from A before N9. No shipped migration or public syntax in N4.
+
+## Wave 2 · safety, performance and integration
+
+- [ ] **N5 · Enforce durable outcomes** (A, N1 + N3). Own direct writer and stream progress. Validate effective durability settings for direct copy, apply and replay-floor updates, including unsafe role defaults. Use durable state to handle unknown commits and fence stale publishers. Prove N3 passes without duplicate effects or feedback beyond the safe floor. Escalate any journal-specific failures to the [release owner](release.md) with a reproducer and require a separate fix before promotion.
+
+- [ ] **N6 · Test one performance change** (B, N2). Own an isolated experiment under `experiments/wal_direct/` and matched benchmark fixtures. Compare unchanged and candidate builds in reversed order on identical aged workloads. Keep maintenance, hardware, reader workload and deadlines fixed. Report application p99, CPU, published rows/s, lag, retained and generated WAL, memory, file counts, request counts and recovery. Preserve negative findings. Adopt only a measured improvement that passes correctness controls. If it fails, record the decision and next experiment. No automatic promotion of diagnostic patches.
+
+- [ ] **N7 · Qualify native reader visibility** (C, N3). Own `wal_direct_reader_snapshot.py` and `experiments/wal_direct/read_snapshot/`. Preserve the known split-read reproducer and a heap control. Test joins, subqueries, prepared statements, concurrent maintenance and schema changes on the candidate. Require consistent committed epochs within each statement, exact final rows and journal crash regressions. Report any required native patch separately. Exact packaged verification remains with [G3](release.md).
+
+- [ ] **N8 · Guard bootstrap and schema changes** (A, N4 + N5). Own direct initialization and descriptor checks. Use N4's subscription keys. Enforce the bounded snapshot and frozen-schema limits for the pilot. Test concurrent writes, incompatible source and target DDL, changed type or identity, interrupted bootstrap and lost commit response. Reject unsupported cases before acknowledgement and prove a fresh snapshot restores exact rows while preserving the previous mirror.
+
+- [ ] **N9 · Implement managed subscription lifecycle** (D, N4 + N8). Integrator allocates migrations and extension edits. D owns the supervisor, launcher integration and direct management fixtures. Replace singleton assumptions, wire explicit opt-in, generation fencing inside each publishing transaction, credential rotation, stop, restart, drop, status and upgrade. Coordinate direct call sites with A before merge. Test two subscriptions, stale worker takeover, blocked publication during stop, denied access, slot loss and restart with a non-superuser login. Reject unsupported catalog and mode changes. Follow the [security roadmap](security.md) for trust boundaries.
+
+## Wave 3 · qualify the integrated candidate
+
+- [ ] **N10 · Protect the application database** (C, N7 + N9). Own pressure and outage fixtures, direct admission and pressure telemetry. Budget memory, spill disk, retained WAL and copy work per subscription and in aggregate. Expose lag, replay floor, slot health, limits and recovery actions. Test overlapping large transactions, contention, storage outage, spill exhaustion and slot invalidation. Pausing a worker alone cannot bound WAL. Verify alerts, application headroom, safe stop, catch-up and explicit rebuild after history loss. Never skip unpublished changes to relieve pressure.
+
+- [ ] **N11 · Decide pilot capacity** (B, N6 + N10). Freeze the integrated runtime. Compare application-only, journaled and direct modes with matched inputs and batching policies. Report realized batches and all N6 metrics. Repeat the [one-hour reader fixture](../performance/wal-direct-selective-repeat.md#corrected-reader-soak-consistent-reads-failed-drain) at the original caps with maintenance enabled. Require all 28,800 transactions at 8/s within the unchanged 90-second drain, exact final rows, consistent readers, no OOM and bounded recovery. This is a proposed pilot gate for that fixture only. Keep failures visible and rerun after fixes. Record separate limits for wider rows, large transactions and aged mirrors.
+
+- [ ] **N12 · Run the managed pilot** (D and integrator, N11 and all prior tasks). Publish an operator runbook and a pinned opt-in pilot build with explicit constraints. Demonstrate clean installation, upgrades with existing journal subscriptions, monitored replication, credential rotation, controlled rebuild and rollback. Rehearse the recovery procedure from the runbook. Record the candidate decision, remaining restrictions and rollback trigger. Leave the default package unchanged.
+
+## Beyond the pilot
+
+- [ ] **N13 · Expand native coverage** (A and C, N12). Deliver resumable large snapshots with safe concurrent WAL reconciliation, then guarded schema evolution in separate changes. Force restarts at each durable boundary. Verify no omissions, duplicate effects or partial visibility. Test nullable additions and concurrent incompatible changes, and keep unsupported mutations fail-closed. Requalify affected workloads.
+- [ ] **N14 · Decide native production promotion** (integrator, N13). Freeze the exact proposed distribution. Qualify contention, sustained maintenance, storage growth, outages, disk and power loss, failover and coordinated restore on the proposed deployment. Document recovery objectives, unsupported topologies and measured capacity. Require independent direct evidence for the proposed scope and route candidate packaging, both architectures, the 24-hour soak, security and signing through the [release gates](release.md). A passing journal suite cannot qualify direct publication. Changing the default requires a separate release decision.
+
+### External writer decision after native delivery
+
+Defer implementation and dependency selection until N14. Start with an isolated interoperability study using external-owned tables and read-only pg_lake attachments. Test updates, delete files, schema changes, snapshot refresh and maintenance. Compare OLake and a dedicated writer against N11 before choosing a stack. An independent CDC engine may own capture too. Document that distinction before assuming reuse of the Rust receiver. Require durable commit lookup, ambiguous-reply recovery, retention-safe replay, fencing and an explicit multi-table visibility guarantee before enabling WAL feedback. Reject unsupported guarantees. Never alternate writers on the same target.
+
+## Integration and evidence rules
+
+Merge N3 baseline fixtures before N1 and rerun them on N1. Review N4 before touching persistent state. Preserve N2's original control while integrating N6 and N7 separately. Rebase each task on its merged prerequisites. Only the integrator checks off tasks, with a commit and linked test or report. If an experiment fails, record its outcome and keep dependent promotion blocked.
+
+Run `make check` and `cargo test --workspace --all-features --locked` for implementation changes. For native candidates also run the following Make targets on their documented pinned runtimes. Run them individually so a failed case remains visible.
+
+| Coverage | Targets |
+|---|---|
+| Default journal | `local-iceberg-logical-regression-test`, `local-iceberg-recovery-test` |
+| Direct publication | `local-iceberg-wal-direct-test`, `local-iceberg-wal-direct-coalescing-test`, `local-iceberg-wal-direct-snapshot-test` |
+| Replay and failure | `local-iceberg-wal-direct-streaming-test`, `local-iceberg-wal-direct-outages-test`, `local-iceberg-wal-direct-retry-test` |
+
+Record source commits, worker features, patch hashes, image digests, library hashes, hardware limits, workload, exact commands and final row/checkpoint checks. Index compact [performance](../performance/README.md) or [qualification](../qualification/README.md) reports and follow [evidence retention](../evidence/README.md). Do not commit raw logs or overwrite previous failures.
