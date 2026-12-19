@@ -158,3 +158,18 @@ The run used the same direct-scoped-snapshot image and pinned storage. Local run
 With LAKE_DIRECT_SLOT_PROVISIONING=preprovisioned, the experimental initializer rejects a missing persistent slot and uses a separate temporary snapshot exporter for an eligible controller-provisioned slot. The create-if-missing standalone default still applies when the policy is unset. The scoped test also runs the database-local claim assertions for exclusive target and slot reservations, login-bound generation, and denied direct claim writes. These assertions execute separately from the trusted native cutover guard.
 
 The arm64 direct-preprovisioned image manifest is sha256:9f5911b464403eaa29108f1b09fc8f8da951812176e70c9b07e2af34a767970e. The worker build used a3b9c65 with the provisioning policy over direct-scoped-snapshot and the same pinned storage. Scoped snapshot and claim assertions passed in lake-push-probe-20261219-160713-8acd3e09 (results SHA-256 77ec63dcb3b3bc039eb71a8109963f2525bca4f0b3bf129b464ebf0ac6b40fcc). The slot identity test passed in lake-push-probe-20261219-160756-2830ad51 (70b4567978da2b0c38296202e4ea2255d231734a0b99bec228065724f6a2d172). It rejects a physical slot and an incompatible publication while preserving progress and feedback. The first trial, lake-push-probe-20261219-160735-bd1d7806, failed on safe_wal_size, a computed value that changes as WAL advances. The corrected assertion still compares slot positions and identity. The packaged journal regression passed in lake-push-probe-20261219-160811-8c570d97.
+
+### Authenticated cutover and timeline refusal
+
+The scoped fixture connects as a generation-specific non-superuser and uses a security-definer bootstrap wrapper. The wrapper binds the claim to the session login and locks it through cutover. The worker cannot call the internal bootstrap directly. Revocation after export aborts cutover, and taking another snapshot leaves the revoked login denied. The next generation commits and hands off to CDC. The fixture initializer still uses one login for both database and replication connections, so that login retains REPLICATION.
+
+Recovery and initializer reconciliation now check logical slot positions against the durable replay floor. The timeline fixture changes the recorded timeline, verifies refusal without changes to feedback, the floor or mirrors, then restores the fixture binding and verifies exactly-once publication. This qualifies refusal with a synthetic mismatch. Promotion and continuity rebinding remain open.
+
+The arm64 direct-auth-cutover image manifest is sha256:c56d30641888f673d82fa91088a18c61b5332327e2a47b07eb805b1eabbf244c, built from bf18803 with the replay-floor checks over direct-preprovisioned.
+
+| Passing fixture | Local qualification run | Results SHA-256 |
+| --- | --- | --- |
+| Timeline identity | lake-push-probe-20261219-161112-a8821de5 | f130d1158795cd3642ec07bc20e309c6ca10c0229152b497e610cce9cc7720fe |
+| Authenticated cutover | lake-push-probe-20261219-161126-66745e9d | 2b7a5fd2c94919026631fd9bad0af21075ed02c1ba8939d6779cd5de24b6c002 |
+| Streamed replay | lake-push-probe-20261219-161142-78febffc | bbb2927c0cd01ca104c19ccd11b6fd677fab3d334ad50eb516c51ec846d1b20e |
+| Single-instance journal | lake-push-probe-20261219-161212-cbb6b422 | 3dd01302ef062cbb0d9543500a997f8c43c563f07fd6349e67bf3d83ab593b5f |

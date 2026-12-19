@@ -117,8 +117,8 @@ fn run() -> Result<()> {
             AND s.database_oid=(SELECT oid FROM pg_database WHERE datname=current_database())
             AND EXISTS (SELECT FROM pg_replication_slots r WHERE r.slot_name=s.slot_name
                 AND r.plugin='pgoutput' AND r.database=current_database() AND NOT r.temporary
-                AND r.invalidation_reason IS NULL AND r.restart_lsn<=s.published_lsn
-                AND r.confirmed_flush_lsn<=s.published_lsn)
+                AND r.invalidation_reason IS NULL AND coalesce(s.replay_lsn,s.published_lsn)<=s.published_lsn AND r.restart_lsn<=coalesce(s.replay_lsn,s.published_lsn)
+                AND r.confirmed_flush_lsn<=coalesce(s.replay_lsn,s.published_lsn))
             AND EXISTS (
                 SELECT FROM {control}.snapshot_state a JOIN pg_publication p ON p.pubname=s.publication
                 WHERE a.id=s.id AND a.consistent_lsn<=s.published_lsn AND a.table_count BETWEEN 1 AND 64
