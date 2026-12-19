@@ -126,6 +126,8 @@ Use managed_native.py as the installed product entry point for a differential pa
 
 The fresh-subscription M2 candidate passed the paired installed lifecycle, ordered fallback, commit-before-feedback recovery, slot-loss and default archive checks on signed revision a614c49. See the [signed M2 qualification](../qualification/native-direct-followup.md#signed-m2-qualification) for evidence and scope. Keep grouped publication explicitly selected per native subscription. Matched performance qualification remains in Wave 3.
 
+A [15-minute managed baseline on e265957](../performance/managed-grouped-baseline.md) passed both arms with exact rows and feedback at 8 transactions per second. Grouped used 71.6% less combined CPU while application p99 rose from 5.44 to 6.36 ms. Repeat in reverse order to check application impact. N10 and N11 remain open.
+
 ## Wave 3 · qualify the integrated candidate
 
 For native dispatch, reuse the supervisor subscription lock, service-state polling and child cleanup. Select the bootstrap or CDC phase from the durable native activation receipt. Validate slot history against the native replay floor and retain strict timeline equality. Package both native binaries for the opt-in path. Keep controller-owned slot provisioning and cleanup separate from authenticated worker admission and future external leadership fencing.
