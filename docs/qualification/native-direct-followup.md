@@ -173,3 +173,9 @@ The arm64 direct-auth-cutover image manifest is sha256:c56d30641888f673d82fa9108
 | Authenticated cutover | lake-push-probe-20261219-161126-66745e9d | 2b7a5fd2c94919026631fd9bad0af21075ed02c1ba8939d6779cd5de24b6c002 |
 | Streamed replay | lake-push-probe-20261219-161142-78febffc | bbb2927c0cd01ca104c19ccd11b6fd677fab3d334ad50eb516c51ec846d1b20e |
 | Single-instance journal | lake-push-probe-20261219-161212-cbb6b422 | 3dd01302ef062cbb0d9543500a997f8c43c563f07fd6349e67bf3d83ab593b5f |
+
+### Split bootstrap credentials and activation receipt
+
+The initializer uses separate source credentials for snapshot export when LAKE_DIRECT_SOURCE_USER is supplied. The generation-bound SQL login keeps the control and schema-guard connections and lacks both superuser and REPLICATION attributes in the scoped fixture. Standalone invocations can continue using a single login. Reconciliation now classifies durable activation using the snapshot, published and replay positions plus the slot positions and strict timeline equality. The supervisor still needs managed dispatch and ownership admission before using this classification.
+
+The split-init arm64 manifest sha256:62fb3bd9ffb3fc0c2235d098b2dd6484bc897d111f3d400b59316f36d3e88ccc was built from deb6b62 with the credential split over direct-auth-cutover. Scoped bootstrap, default snapshot and the single-instance journal passed in local runs ending 162000-c49d5e6b, 162017-970dff9c and 162037-54f0067b. The activation-receipt image manifest sha256:106c01f32d3ab2f8afc2be60da674f26d3544b5d68aed9e5c27c19d07f24af32 adds the receipt classifier. Its scoped bootstrap and committed retry passed in lake-push-probe-20261219-162131-71dfe38b with results SHA-256 b52cd2805422a20ce3ef942e9aa4813869a57f1e56aab4259b70d971564e32bb. Both builds used the previously pinned storage images.

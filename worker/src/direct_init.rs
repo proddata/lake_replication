@@ -1,6 +1,7 @@
 //! Bounded same-instance snapshot bootstrap for the optional direct experiment.
+mod native_activation;
 use lake_replication_worker::sql::sql_literal;
-use lake_replication_worker::staging::single_value;
+use lake_replication_worker::staging::{parse_lsn, single_value};
 use lake_replication_worker::wire::{Client, address_is_loopback};
 use std::{env, thread, time::Duration};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -31,6 +32,16 @@ fn run() -> Result<()> {
     let database = required("LAKE_DIRECT_DATABASE")?;
     let user = required("LAKE_DIRECT_USER")?;
     let password = env::var("LAKE_DIRECT_PASSWORD").ok();
+    let source_user = env::var("LAKE_DIRECT_SOURCE_USER").ok();
+    let source_password = env::var("LAKE_DIRECT_SOURCE_PASSWORD").ok();
+    let (replication_user, replication_password) = match source_user.as_deref() {
+        Some("") => return Err("source login must be nonempty".into()),
+        Some(login) => (login, source_password.as_deref()),
+        None if source_password.is_some() => {
+            return Err("source password requires a source login".into());
+        }
+        None => (user.as_str(), password.as_deref()),
+    };
     let slot = required("LAKE_DIRECT_SLOT")?;
     let require_provisioned_slot = match env::var("LAKE_DIRECT_SLOT_PROVISIONING").as_deref() {
         Ok("create-if-missing") | Err(env::VarError::NotPresent) => false,
@@ -144,7 +155,10 @@ fn run() -> Result<()> {
                     AND {control}.shape(dst.oid)=m.destination_shape
                 )
             )
-        )::text FROM {control}.stream s WHERE s.id=1",
+        )::text, s.timeline::text, (pg_control_checkpoint()).timeline_id::text,
+        (SELECT consistent_lsn::text FROM {control}.snapshot_state WHERE id=s.id),
+        coalesce(s.replay_lsn,s.published_lsn)::text, r.restart_lsn::text, r.confirmed_flush_lsn::text
+        FROM {control}.stream s LEFT JOIN pg_replication_slots r USING(slot_name) WHERE s.id=1",
         slot = sql_literal(&slot),
         publication = sql_literal(&publication),
         schema = sql_literal(&schema),
@@ -156,6 +170,24 @@ fn run() -> Result<()> {
                     .into(),
             );
         }
+        let field = |index: usize| -> Result<&str> {
+            row.get(index)
+                .and_then(Option::as_deref)
+                .ok_or("missing activation receipt field".into())
+        };
+        native_activation::classify(
+            Some(native_activation::Receipt {
+                timeline: field(2)?.parse()?,
+                snapshot_lsn: parse_lsn(field(4)?)?,
+                published_lsn: parse_lsn(field(0)?)?,
+                replay_floor: parse_lsn(field(5)?)?,
+            }),
+            field(3)?.parse()?,
+            Some(native_activation::Slot {
+                restart_lsn: parse_lsn(field(6)?)?,
+                confirmed_flush_lsn: parse_lsn(field(7)?)?,
+            }),
+        )?;
         eprintln!(
             "direct_snapshot_already_ready lsn={}",
             row[0].as_deref().ok_or("missing checkpoint")?
@@ -201,11 +233,11 @@ fn run() -> Result<()> {
     }
     let mut owner = Client::connect_named_secure(
         &address,
-        &user,
+        replication_user,
         &database,
         true,
         "lake_direct_snapshot_owner",
-        password.as_deref(),
+        replication_password,
         None,
     )?;
     let identity = owner.simple_query("IDENTIFY_SYSTEM")?;

@@ -17,8 +17,9 @@ class ScopedSnapshot(SnapshotProbe):
         self.sql(re.sub(r"(?<![a-z_])lake_direct(?![a-z_])", control, install))
         self.sql((ROOT / 'tests/direct_management/bootstrap_claims.sql').read_text())
         self.sql(f"""
-            CREATE ROLE snapshot_worker_1 LOGIN REPLICATION;
-            CREATE ROLE snapshot_worker_2 LOGIN REPLICATION;
+            CREATE ROLE snapshot_worker_1 LOGIN NOREPLICATION;
+            CREATE ROLE snapshot_worker_2 LOGIN NOREPLICATION;
+            CREATE ROLE snapshot_source LOGIN REPLICATION;
             INSERT INTO direct_bootstrap_fixture.claim VALUES
                 (1,'iceberg_mirror','wal_direct_slot','wal_direct_pub',1,
                  'snapshot_worker_1'::regrole::oid,true);
@@ -45,7 +46,11 @@ class ScopedSnapshot(SnapshotProbe):
             GRANT EXECUTE ON FUNCTION {control}.bootstrap(name,name,name,pg_lsn,text,text,bigint,bigint,bigint,bigint)
                 TO snapshot_worker_1,snapshot_worker_2;
         """)
-        config = {'LAKE_DIRECT_CONTROL_SCHEMA': control, 'LAKE_DIRECT_USER': 'snapshot_worker_1'}
+        config = {'LAKE_DIRECT_CONTROL_SCHEMA': control, 'LAKE_DIRECT_USER': 'snapshot_worker_1',
+                  'LAKE_DIRECT_SOURCE_USER': 'snapshot_source'}
+        self.check('bootstrap sink logins lack replication and superuser attributes', self.value("""
+            SELECT count(*) FROM pg_roles WHERE rolname IN ('snapshot_worker_1','snapshot_worker_2')
+                AND NOT rolreplication AND NOT rolsuper"""), '2')
         bypass = self.sql(f"""SET SESSION AUTHORIZATION snapshot_worker_1;
             SELECT {control}.bootstrap_unmanaged(NULL::name,NULL::name,NULL::name,NULL::pg_lsn,
                 NULL::text,NULL::text,NULL::bigint,NULL::bigint,NULL::bigint,NULL::bigint)""", required=False)
