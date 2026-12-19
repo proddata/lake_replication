@@ -148,3 +148,7 @@ The arm64 direct-scoped-snapshot image manifest is sha256:05b4eaf75f505ba39abe75
 | Scoped snapshot and committed retry | lake-push-probe-20261219-155934-c34269d4 | cfef25904b7512a0012fac2bb3cb22df3ef2fe22aec8919e56a869468cd06ec6 |
 | Default snapshot regression | lake-push-probe-20261219-155953-a4439aca | 8414fbe0bd60aa1613a332c4f3312127fc2dedc4a61635b3a828f56cb28b530c |
 | Single-instance journal | lake-push-probe-20261219-160013-a284c2cd | 9c569b36e4ee4e3c931fb2ecd088642cefb0728181cf343749260d6c8afb21ca |
+
+A disposable claim guard now tests generation change after snapshot export. Its row lock conflicts with the generation update under the imported repeatable-read snapshot. The stale initializer aborted with no checkpoint or mirror schema. The next generation committed, reconciled an exit after COMMIT, and handed off to ordinary CDC. This fixture uses a trusted initializer and a test-only generation setting. Managed admission still needs authenticated worker identity and durable claims across subscriptions.
+
+The run used the same direct-scoped-snapshot image and pinned storage. Local run lake-push-probe-20261219-160258-bd38d68c has results SHA-256 d6766cdd71e77f4ac67e37a590b3776dfaa74809726cfcccafa89535109bdcd6.
