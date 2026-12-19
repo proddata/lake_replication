@@ -106,3 +106,31 @@ BEFORE INSERT OR UPDATE OF subscription_id, destination_database, destination_sc
 ON lake_replication.worker_launch_config
 FOR EACH ROW EXECUTE FUNCTION lake_replication.guard_journal_launch_target();
 COMMIT;
+
+BEGIN;
+-- A mapped relation can enter a reserved schema without a mapping UPDATE.
+-- Check the resulting catalog identity while PostgreSQL still holds the DDL locks.
+CREATE FUNCTION lake_replication.guard_mapped_target_ddl()
+RETURNS event_trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    mapped_schema name;
+BEGIN
+    FOR mapped_schema IN
+        SELECT DISTINCT ns.nspname
+        FROM pg_event_trigger_ddl_commands() command
+        JOIN pg_class target ON command.classid = 'pg_class'::regclass AND command.objid = target.oid
+        JOIN pg_namespace ns ON ns.oid = target.relnamespace
+        JOIN lake_replication.relations mapping ON mapping.destination_relation = target.oid
+        ORDER BY ns.nspname
+    LOOP
+        PERFORM lake_replication.lock_target_claim(mapped_schema);
+        IF EXISTS (SELECT FROM lake_replication.native_registration n WHERE n.target_schema = mapped_schema) THEN
+            RAISE EXCEPTION 'mapped journal DDL conflicts with a native target claim' USING ERRCODE = '55000';
+        END IF;
+    END LOOP;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.guard_mapped_target_ddl() FROM PUBLIC;
+CREATE EVENT TRIGGER guard_mapped_target_ddl ON ddl_command_end
+WHEN TAG IN ('ALTER TABLE', 'ALTER FOREIGN TABLE')
+EXECUTE FUNCTION lake_replication.guard_mapped_target_ddl();
+COMMIT;

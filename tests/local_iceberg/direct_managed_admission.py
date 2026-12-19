@@ -64,6 +64,21 @@ class ManagedAdmission(LocalIcebergProbe):
             JOIN lake_replication.sources src USING(source_id)
             JOIN lake_replication.worker_launch_config launch USING(subscription_id)
             WHERE s.subscription_id={subscription};
+            CREATE SCHEMA reserved_native;
+            UPDATE lake_replication.native_registration SET target_schema='reserved_native'
+                WHERE subscription_id={subscription};
+            DO $$ BEGIN
+                BEGIN
+                    ALTER FOREIGN TABLE iceberg_mirror.a SET SCHEMA reserved_native;
+                    RAISE EXCEPTION 'mapped target moved into a native reservation';
+                EXCEPTION WHEN object_not_in_prerequisite_state THEN
+                    IF SQLERRM <> 'mapped journal DDL conflicts with a native target claim' THEN
+                        RAISE;
+                    END IF;
+                END;
+            END $$;
+            UPDATE lake_replication.native_registration SET target_schema='iceberg_mirror'
+                WHERE subscription_id={subscription};
             DO $$ BEGIN
                 BEGIN
                     UPDATE lake_replication.worker_launch_config
