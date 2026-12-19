@@ -2,6 +2,18 @@ BEGIN;
 
 ALTER TABLE lake_replication.native_registration ADD COLUMN control_namespace oid;
 
+ALTER TABLE lake_replication.native_registration ADD COLUMN publication_strategy text
+    NOT NULL DEFAULT 'ordered' CHECK (publication_strategy IN ('ordered','grouped'));
+
+CREATE FUNCTION lake_replication.set_native_publication_strategy(p_subscription bigint,p_strategy text)
+RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    UPDATE lake_replication.native_registration SET publication_strategy=p_strategy
+    WHERE subscription_id=p_subscription AND NOT running;
+    IF NOT FOUND THEN RAISE EXCEPTION 'strategy changes require a stopped native subscription'; END IF;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.set_native_publication_strategy(bigint,text) FROM PUBLIC;
+
 CREATE FUNCTION lake_replication.drop_native_control()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE

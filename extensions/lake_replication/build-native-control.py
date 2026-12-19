@@ -9,7 +9,10 @@ source = source.split('BEGIN;\n', 1)[1].rsplit('COMMIT;', 1)[0]
 source = re.sub(r'\blake_direct\b', '__control__', source)
 source = source.replace('pg_catalog,__control__ AS', 'pg_catalog,__control__,pg_temp AS')
 source = source.replace('CREATE FUNCTION __control__.bootstrap(', 'CREATE FUNCTION __control__.bootstrap_internal(')
-source = source.replace('CREATE FUNCTION __control__.publish(', 'CREATE FUNCTION __control__.publish_internal(')
+start = source.index('CREATE FUNCTION __control__.publish(')
+end = source.index('CREATE FUNCTION __control__.finish_large(', start)
+source = source[:start] + source[end:]
+writer = Path(sys.argv[2]).with_name('native-publication.sql').read_text()
 control = Path(sys.argv[2]).read_text()
 assert control.startswith('BEGIN;\n') and control.rstrip().endswith('COMMIT;')
 print(control.removesuffix('COMMIT;\n'))
@@ -23,7 +26,7 @@ BEGIN
     SELECT r.rolname INTO STRICT worker FROM lake_replication.native_registration n
     JOIN pg_roles r ON r.oid=n.worker_oid WHERE n.subscription_id=p_subscription;
     EXECUTE replace(replace($template$
-""" + source + r"""
+""" + source + writer + r"""
 CREATE FUNCTION __control__.bootstrap(name,name,name,pg_lsn,text,text,bigint,bigint,bigint,bigint)
 RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $bootstrap$
 DECLARE
@@ -45,7 +48,8 @@ RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_
 BEGIN
     PERFORM lake_replication.assert_native_worker(__subscription__,
         current_setting('lake_replication.native_generation',true)::bigint);
-    RETURN __control__.publish_internal($1,$2,$3,$4,$5);
+    RETURN __control__.publish_internal($1,$2,$3,$4,$5, (SELECT publication_strategy
+        FROM lake_replication.native_registration WHERE subscription_id=__subscription__));
 END $publish$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA __control__ FROM PUBLIC;
 $template$, '__control__', scope), '__subscription__', p_subscription::text);
