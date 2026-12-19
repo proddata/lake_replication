@@ -40,6 +40,12 @@ Both arms passed 27 checks each, with identical final row hashes across all four
 
 At 22:12:29.682 UTC the ordered publisher (PID 298) deadlocked with PID 40, which logged compaction of 745 files into one on iceberg_mirror.a 109 ms later. The worker logged SQLSTATE 40P01, retained safe feedback at 0/1B772140 and retried after a 100 ms backoff. The next publication completed that same 32-transaction batch at 0/1B8D6B40. [Bounded retries](../qualification/wal-direct-deadlock-recovery.md) recovered this batch. Maintenance contention remains a performance risk. The host also read a short slice of container logs during the last minute of ordered writes to identify the blocking process.
 
+### Why the publisher waited
+
+In pg_lake 8180647d, pg_lake_table/src/fdw/writable_table.c defines class 101 as the transaction-scoped update lock and takes it before compaction. The scan in pg_lake_table/src/fdw/pg_lake_table.c requests it for UPDATE and DELETE. Inserts can proceed without that lock. The publisher waited for class 101 on relation 19330 while compaction waited for transaction 54635. Earlier inserts changing file metadata could explain the reverse dependency. The server trace does not identify the exact metadata object.
+
+Keep bounded retries. The [earlier prelock experiment](wal-direct-prelock.md) saw no deadlocks but failed the sustained 8/s drain. A managed trial should validate generation and target ownership, acquire native update locks in sorted OID order before any writes, and compare wait time, backlog, drain and retry counts under identical maintenance. Verify abort releases locks without advancing feedback. Do not grant the experimental superuser bridge to workers.
+
 ## Method and reproduction
 
 The [fixture](../../tests/local_iceberg/managed_grouped_benchmark.py) installs the opt-in package from signed merge e265957bdff20283066d27dee4e6a618ec9fb688 on fresh volumes per arm. One source transaction warms both tables before measurement. A persistent psql client offers eight transactions per second with catch-up. Each inserts four rows of 256-byte text per table and, after the first transaction, updates one prior key and deletes another per table. Native autovacuum uses a 20-second interval. Identical test wrappers configure one-second coalescing and a 32-commit cap for the installed worker. These settings are specific to the benchmark.
@@ -55,3 +61,21 @@ python3 tests/local_iceberg/managed_grouped_benchmark.py --transactions 7200 --i
 ~~~
 
 The first smoke pair stopped because the earlier runtime image was unavailable. The second stopped because the cached image lacked a patchset marker. The fixture recorded actual shared-library hashes instead. Both 48-transaction smoke arms then passed. The sustained fixture counts grouped planning calls including retries, so it allows more calls than successful publications. Raw evidence is local only. No production capacity claim follows from these pairs.
+
+## Four-mode timing smoke tests on b5da589
+
+The [diagnostic fixture](../../tests/local_iceberg/managed_latency.py) ran twice against the signed b5da589 archive with the fixture added to its checkout. Each mode used fresh volumes, the same mixed transactions, a warm connection and no concurrent polling during writes. All eight arms passed with matching final source hashes, exact mirrors where enabled and successful cleanup. The [local evidence summary](../evidence/2026-12-19-managed-diagnostics.json) records the runtime and raw result digests.
+
+| Mode | Ordinary client / backend median (ms) | Single request client / backend median (ms) |
+| --- | ---: | ---: |
+| Application only | 3.82 / 2.33 | 3.46 / 1.70 |
+| Journaled | 1.68 / 0.95 | 1.57 / 0.72 |
+| Ordered | 2.29 / 1.37 | 1.54 / 0.72 |
+| Grouped | 2.84 / 1.71 | 2.16 / 0.97 |
+
+The backend window spans BEGIN through the first statement after COMMIT. Ordinary mode includes local psql exchanges. The single request removes those exchanges. The client also measures transport and scheduling. These six-second samples changed both order and protocol. Even the application-only control had higher median latency than the replication arms. Use these results to verify instrumentation only. Repeat both orders within each protocol at sustained load before attributing differences to replication.
+
+~~~sh
+python3 tests/local_iceberg/managed_latency.py --transactions 48 --naptime 5
+python3 tests/local_iceberg/managed_latency.py --transactions 48 --naptime 5 --single-request --order grouped ordered journaled application
+~~~
