@@ -134,3 +134,21 @@ CREATE EVENT TRIGGER guard_mapped_target_ddl ON ddl_command_end
 WHEN TAG IN ('ALTER TABLE', 'ALTER FOREIGN TABLE')
 EXECUTE FUNCTION lake_replication.guard_mapped_target_ddl();
 COMMIT;
+
+BEGIN;
+CREATE FUNCTION lake_replication.guard_mapped_target_drop()
+RETURNS event_trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (
+        SELECT FROM pg_event_trigger_dropped_objects() dropped
+        JOIN lake_replication.relations mapping ON mapping.destination_relation = dropped.objid
+        WHERE dropped.classid = 'pg_class'::regclass AND dropped.objsubid = 0
+    ) THEN
+        RAISE EXCEPTION 'cannot drop a mapped journal target' USING ERRCODE = '55000';
+    END IF;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.guard_mapped_target_drop() FROM PUBLIC;
+CREATE EVENT TRIGGER guard_mapped_target_drop ON sql_drop
+WHEN TAG IN ('DROP TABLE', 'DROP FOREIGN TABLE', 'DROP SCHEMA')
+EXECUTE FUNCTION lake_replication.guard_mapped_target_drop();
+COMMIT;

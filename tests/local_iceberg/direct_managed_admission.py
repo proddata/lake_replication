@@ -130,7 +130,12 @@ class ManagedAdmission(LocalIcebergProbe):
             SELECT desired_state FROM lake_replication.service_status
             WHERE subscription_id={subscription}'''), 'stopped')
         self.equal()
+        dropped = self.sql('DROP FOREIGN TABLE iceberg_mirror.a', required=False)
+        self.check('stopped subscription still protects its mapped target',
+                   dropped.returncode != 0 and 'cannot drop a mapped journal target' in dropped.stderr, True)
         self.sql('DROP SUBSCRIPTION local_iceberg')
+        self.equal()
+        self.sql('DROP FOREIGN TABLE iceberg_mirror.a')
 
     @staticmethod
     def denied(subscription, generation):
