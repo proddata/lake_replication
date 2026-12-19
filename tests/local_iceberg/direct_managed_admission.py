@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Exercise private native admission against packaged subscription records."""
 import sys
+from contextlib import closing
 
 from probe import LocalIcebergProbe, ROOT
+from session import Session
 
 
 class ManagedAdmission(LocalIcebergProbe):
@@ -13,6 +15,14 @@ class ManagedAdmission(LocalIcebergProbe):
                   "WHERE subscription_name='local_iceberg'", 'stopped')
         self.sql((ROOT / 'tests/direct_management/managed_admission.sql').read_text())
         self.sql((ROOT / 'tests/direct_management/target_claims.sql').read_text())
+        with closing(Session(self.sql_args())) as holder:
+            holder.query("BEGIN; SELECT lake_replication.lock_target_claim('iceberg_mirror')")
+            competing = self.sql("SET lock_timeout='250ms'; "
+                                 "SELECT lake_replication.lock_target_claim('iceberg_mirror')", required=False)
+            self.check('same schema waits for ownership transaction',
+                       competing.returncode != 0 and '55P03' in competing.stderr, True)
+            self.sql("SET lock_timeout='250ms'; SELECT lake_replication.lock_target_claim('independent_mirror')")
+            holder.query('ROLLBACK')
         subscription, generation = self.value("""
             SELECT subscription_id || ':' || config_generation
             FROM lake_replication.subscriptions

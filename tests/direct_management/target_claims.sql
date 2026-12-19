@@ -1,9 +1,18 @@
 -- Disposable cross-mode preflight. Install after managed_admission.sql.
 -- Native bootstrap reserves an entire schema. Journal workers may already
 -- have mapped tables there or may create them later from launch configuration.
--- Call while admission and mapping changes are quiesced. Runtime registration
--- must serialize both modes' claim writes before using this preflight.
+-- All writers must acquire the schema fence before checking or changing claims.
 BEGIN;
+CREATE TABLE lake_replication.target_claim_fence (target_schema name PRIMARY KEY);
+REVOKE ALL ON lake_replication.target_claim_fence FROM PUBLIC;
+
+CREATE FUNCTION lake_replication.lock_target_claim(p_target_schema name)
+RETURNS void LANGUAGE sql SET search_path = pg_catalog, pg_temp AS $$
+    INSERT INTO lake_replication.target_claim_fence VALUES (p_target_schema)
+    ON CONFLICT (target_schema) DO UPDATE SET target_schema = EXCLUDED.target_schema;
+$$;
+REVOKE ALL ON FUNCTION lake_replication.lock_target_claim(name) FROM PUBLIC;
+
 CREATE FUNCTION lake_replication.assert_native_target_available(
     p_subscription_id bigint, p_target_schema name
 ) RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
@@ -11,6 +20,7 @@ BEGIN
     IF p_subscription_id IS NULL OR p_target_schema IS NULL OR p_target_schema = '' THEN
         RAISE EXCEPTION 'native target preflight requires a subscription and target schema';
     END IF;
+    PERFORM lake_replication.lock_target_claim(p_target_schema);
     IF EXISTS (
         SELECT FROM lake_replication.native_registration n
         WHERE n.subscription_id <> p_subscription_id AND n.target_schema = p_target_schema
