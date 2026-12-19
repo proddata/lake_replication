@@ -20,6 +20,34 @@ class ManagedGrouped(ManagedNative):
             super().step('select publication strategy through controller', self.select_strategy)
         return result
 
+    def crash_before_feedback(self, subscription, slot):
+        sender = int(self.value(slot))
+        stream = f'lake_direct_{subscription}.stream'
+        self.command(self.compose + ['exec', '-T', '-u', 'root', 'postgres', 'sh', '-ec', r"""
+            worker=/usr/local/bin/lake-replication-direct
+            mv "$worker" "$worker.real"
+            cat > "$worker" <<'WRAPPER'
+#!/bin/sh
+worker=/usr/local/bin/lake-replication-direct
+if mkdir /tmp/m2-feedback-injected 2>/dev/null; then
+    export LAKE_DIRECT_EXIT_BEFORE_FEEDBACK=1
+fi
+exec "$worker.real" "$@"
+WRAPPER
+            chmod 755 "$worker"
+        """])
+        self.sql('ALTER SUBSCRIPTION managed_native DISABLE')
+        self.wait(f'SELECT ({slot}) IS NULL', 't')
+        self.sql('ALTER SUBSCRIPTION managed_native ENABLE')
+        self.wait(f'SELECT coalesce(({slot}) <> {sender},false)', 't')
+        injected_sender = int(self.value(slot))
+        prior = int(self.value(f'SELECT commits FROM {stream}'))
+        self.sql("INSERT INTO native_source VALUES (102,'recover committed batch')")
+        self.wait(f'SELECT coalesce(({slot}) <> {injected_sender},false)', 't')
+        self.native_equal()
+        self.wait(f'SELECT commits FROM {stream}', str(prior + 1))
+        self.wait_feedback(subscription)
+
     def select_strategy(self):
         subscription = int(self.value('''
             SELECT subscription_id FROM lake_replication.subscriptions
@@ -47,12 +75,15 @@ class ManagedGrouped(ManagedNative):
         self.change_and_wait(
             'BEGIN; TRUNCATE native_source; INSERT INTO native_source VALUES (101,NULL); COMMIT')
         self.wait_feedback(subscription)
+        if os.environ.get('LAKE_NATIVE_TEST_FEEDBACK_CRASH') == '1':
+            self.crash_before_feedback(subscription,
+                "SELECT active_pid FROM pg_replication_slots WHERE slot_name='managed_native'")
         self.evidence['final_native_rows'] = self.value('''
             SELECT jsonb_agg(to_jsonb(m) ORDER BY id,note)::text
             FROM native_mirror.native_source m
         ''')
         self.check('original source commit count',
-                   self.value(f'SELECT commits FROM lake_direct_{subscription}.stream'), '6')
+                   self.value(f'SELECT commits FROM lake_direct_{subscription}.stream'), '7' if os.environ.get('LAKE_NATIVE_TEST_FEEDBACK_CRASH') == '1' else '6')
         super().drop_and_verify(subscription)
 
 
