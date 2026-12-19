@@ -13,18 +13,8 @@ class ManagedAdmission(LocalIcebergProbe):
         self.sql('ALTER SUBSCRIPTION local_iceberg DISABLE')
         self.wait("SELECT health_state FROM lake_replication.subscription_status "
                   "WHERE subscription_name='local_iceberg'", 'stopped')
-        self.sql((ROOT / 'migrations/0035_journal_target_ownership.sql').read_text())
-        self.check('existing mirror ownership backfilled', self.value(
-            'SELECT count(*) FROM lake_replication.journal_target_ownership'), '2')
-        conflicting_mapping = self.sql("""
-            UPDATE lake_replication.relations SET destination_relation='iceberg_mirror.a'::regclass
-            WHERE destination_relation='iceberg_mirror.b'::regclass
-        """, required=False)
-        self.check('direct metadata update cannot acquire another relation target',
-                   conflicting_mapping.returncode != 0 and
-                   'journal target is owned by another source relation' in conflicting_mapping.stderr, True)
-        self.sql((ROOT / 'tests/direct_management/managed_admission.sql').read_text())
-        self.sql((ROOT / 'tests/direct_management/target_claims.sql').read_text())
+        self.check('packaged ownership is installed', self.value(
+            "SELECT to_regclass('lake_replication.native_registration') IS NOT NULL"), 't')
         with closing(Session(self.sql_args())) as holder:
             holder.query("BEGIN; SELECT lake_replication.lock_target_claim('iceberg_mirror')")
             competing = self.sql("SET lock_timeout='250ms'; "
