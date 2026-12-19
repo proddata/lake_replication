@@ -87,3 +87,17 @@ The rebuilt arm64 image lake-local-iceberg:direct-sink-reconnect has manifest sh
 | Single-instance journal | lake-push-probe-20261219-152709-e0c11e37 | 954a70ad5bee6b5f42ce003ebe0c62e28701553c65d3f53921e60478af37d667 |
 
 All three fixtures passed. The lost-reply worker reconciled the committed batch in the same process, caught feedback up to durable publication and preserved exact mirror contents. A later invocation published the next transaction once.
+
+## Streamed publication reconnect
+
+The experimental streamed worker now uses the same bounded reconnect loop for transport loss during publication, replay-floor writes and replication reads or feedback. Each fresh session reacquires ownership and validates retained WAL against the durable replay floor. Spill is disposable and reconstructed from retained WAL. When durable publications have exhausted the invocation's commit budget, the worker sends feedback only through the durable replay floor and exits. A pinned floor can therefore remain behind published progress.
+
+The arm64 direct-stream-reconnect image manifest is sha256:29acde54e4d1f51badd4cee011f5c11eb787f821bc17fb33b977d4d39ea4aaf4. The build used base commit 165bcd0 with the streamed reconnect change and the direct-sink-reconnect runtime above. The storage images are unchanged. The SHA-256 values for direct.rs and direct_stream.rs are da88a5cd05b098c0abe647a60b3694cee5e5c479e48afec44488ebc103c451a0 and fa9abfe32bb8bb539832f95f048cf0b6c02515bed503e60c0deb88ca641d39de.
+
+| Passing fixture | Local qualification run | Results SHA-256 |
+| --- | --- | --- |
+| Lost reply with WAL_DIRECT_LOST_REPLY_STREAMING=1 | lake-push-probe-20261219-153028-35f92457 | 4587681fb7b46584767d85374e74ec0c75ade3f69e0be980b7d2759679783a04 |
+| Streaming and spill regression | lake-push-probe-20261219-153045-15251ff2 | af627b7b51df6132a86d0641a1dd61ce7df49338d6664099456a163e2cc450ff |
+| Single-instance journal | lake-push-probe-20261219-153108-01d4dcc9 | 95012b0d639279c09719bb4f47dba1419db5d48ab4012d66025a72584305996e |
+
+The streamed lost-reply test covered a successful COMMIT followed by a disconnect before replay-floor advancement. The streaming regression separately verified the pinned replay floor with interleaved transactions, spill quota and ENOSPC, corrupt spill, and atomic rollback after a chunk failure. Managed fencing and extended server and storage outages remain open.

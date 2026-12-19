@@ -1,5 +1,5 @@
 //! Streamed transactions use disposable files; a durable WAL floor owns replay.
-use super::{Result, ident};
+use super::{Result, feedback, ident, sink_error, source_error};
 use crate::direct_spill::Spill;
 use lake_replication_worker::{
     journal::TransactionAssembler,
@@ -34,10 +34,11 @@ fn advance(
         sink.simple_query(&format!(
             "UPDATE lake_direct.stream SET replay_lsn={}::pg_lsn WHERE id=1",
             sql_literal(&format_lsn(published))
-        ))?;
+        ))
+        .map_err(|error| sink_error(error.into()))?;
         *floor = published;
     }
-    source.standby_status(*floor)?;
+    feedback(source, *floor)?;
     Ok(())
 }
 fn apply(
@@ -77,10 +78,11 @@ fn apply(
         },
         published,
         &mut || {
-            source.standby_status(floor)?;
+            feedback(source, floor)?;
             Ok(floor)
         },
-    )?;
+    )
+    .map_err(sink_error)?;
 
     if env::var("LAKE_DIRECT_EXIT_BEFORE_FEEDBACK").as_deref() == Ok("1") {
         return Err("injected exit after publication before feedback".into());
@@ -132,17 +134,21 @@ pub fn run(
         std::process::id(),
         format_lsn(floor)
     );
+    if max_commits == 0 {
+        // An earlier open transaction can still pin the durable floor.
+        return feedback(&mut source, floor);
+    }
     let mut assembler = TransactionAssembler::default();
     assembler.begin(0, 1)?;
     let mut versions = HashMap::new();
     let mut streamed = None;
     let mut ordinary = None;
     let mut committed = 0;
-    let mut feedback = Instant::now();
+    let mut last_feedback = Instant::now();
     loop {
-        if feedback.elapsed() >= Duration::from_secs(1) {
-            source.standby_status(floor)?;
-            feedback = Instant::now();
+        if last_feedback.elapsed() >= Duration::from_secs(1) {
+            feedback(&mut source, floor)?;
+            last_feedback = Instant::now();
         }
         let frame = match source.read_copy_data() {
             Ok(v) => v,
@@ -151,11 +157,11 @@ pub fn run(
             {
                 continue;
             }
-            Err(e) => return Err(e.into()),
+            Err(e) => return Err(source_error(&source, e)),
         };
         if frame.first() == Some(&b'k') && frame.len() == 18 {
             if frame[17] != 0 {
-                source.standby_status(floor)?
+                feedback(&mut source, floor)?
             }
             continue;
         }

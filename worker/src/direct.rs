@@ -125,12 +125,7 @@ fn flush(
             Ok(safe)
         },
     )
-    .map_err(|error| {
-        if matches!(error.downcast_ref::<WireError>(), Some(wire) if connection_lost(wire)) {
-            return Box::new(SinkDisconnected(error)) as Box<dyn std::error::Error>;
-        }
-        error
-    })?
+    .map_err(sink_error)?
     .bytes;
 
     if env::var("LAKE_DIRECT_EXIT_BEFORE_FEEDBACK").as_deref() == Ok("1") {
@@ -167,6 +162,13 @@ impl std::fmt::Display for SinkDisconnected {
     }
 }
 impl std::error::Error for SinkDisconnected {}
+
+fn sink_error(error: Box<dyn std::error::Error>) -> Box<dyn std::error::Error> {
+    if matches!(error.downcast_ref::<WireError>(), Some(wire) if connection_lost(wire)) {
+        return Box::new(SinkDisconnected(error));
+    }
+    error
+}
 
 fn connection_lost(error: &WireError) -> bool {
     matches!(error, WireError::Io(e) if matches!(e.kind(), ErrorKind::UnexpectedEof |

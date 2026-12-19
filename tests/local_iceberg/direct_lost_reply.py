@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Drop a real successful PostgreSQL COMMIT reply before it reaches the worker."""
+import os
 import select
 import subprocess
 import sys
@@ -7,8 +8,8 @@ import sys
 from wal_direct_coalescing import CoalescingProbe
 
 
-# Runs only inside the disposable fixture, on loopback. The diagnostic worker
-# sends COMMIT separately, so only its matching command completion is dropped.
+# Runs only inside the disposable fixture, on loopback. Match COMMIT sent
+# alone or after the streamed progress update.
 PROXY = r'''
 import socket
 import threading
@@ -34,7 +35,7 @@ def relay(client):
             while True:
                 header = read_exact(client, 5)
                 body = read_exact(client, int.from_bytes(header[1:], 'big') - 4)
-                if header[:1] == b'Q' and body == b'COMMIT\0':
+                if header[:1] == b'Q' and (body == b'COMMIT\0' or body.endswith(b'; COMMIT\0')):
                     commit.set()
                 server.sendall(header + body)
         except (OSError, EOFError):
@@ -72,6 +73,8 @@ class LostReply(CoalescingProbe):
         self.check(message, proxy.stdout.readline().strip() if ready else '<timeout>', message)
 
     def exercise(self):
+        streaming = os.environ.get('WAL_DIRECT_LOST_REPLY_STREAMING') == '1'
+        settings = {'LAKE_DIRECT_STREAMING': '1', 'LAKE_DIRECT_DEBUG_STREAMING': '1'} if streaming else {}
         self.bootstrap()
         before = self.state()
         self.sql("BEGIN; INSERT INTO a VALUES(1,'durable',NULL); "
@@ -86,7 +89,7 @@ class LostReply(CoalescingProbe):
             try:
                 self.expect_proxy(proxy, 'ready')
                 result = self.command(self.worker(LAKE_DIRECT_ADDRESS='127.0.0.1:15432',
-                                                  LAKE_DIRECT_TRACE_PHASES='1'), required=False)
+                                                  LAKE_DIRECT_TRACE_PHASES='1', **settings), required=False)
                 self.expect_proxy(proxy, 'dropped successful COMMIT completion')
                 self.check('worker reconnects after lost sink reply', result.returncode == 0 and
                            'direct_reconnect attempt=1 cause=publication connection lost' in result.stderr
@@ -100,11 +103,14 @@ class LostReply(CoalescingProbe):
                     proxy.wait()
         self.check('committed batch durable', self.counts(), (1, 1))
         self.equal()
-        self.wait(f"""SELECT confirmed_flush_lsn=published_lsn AND published_lsn>'{before}'::pg_lsn
+        self.wait(f"""SELECT confirmed_flush_lsn=coalesce(replay_lsn,published_lsn) AND published_lsn>'{before}'::pg_lsn
             FROM pg_replication_slots JOIN lake_direct.stream USING(slot_name)""", 't')
         self.wait("SELECT active FROM pg_replication_slots WHERE slot_name='wal_direct_slot'", 'f')
         self.sql("INSERT INTO a VALUES(2,'after restart',NULL)")
-        self.run_group(1)
+        if streaming:
+            self.command(self.worker(**settings))
+        else:
+            self.run_group(1)
         self.check('restart skips durable batch', self.counts(), (2, 2))
         self.wait('SELECT confirmed_flush_lsn=published_lsn FROM pg_replication_slots '
                   'JOIN lake_direct.stream USING(slot_name)', 't')
