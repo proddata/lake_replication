@@ -77,3 +77,40 @@ The uninstrumented run at 8 source transactions/s with readers off and a 3 GiB e
 The worker log includes one warm-up publication. Across all 931 publications, 786 flushed at the transaction limit, 144 on the interval and one on exit. The measured phase used 930 publications. The 32-transaction ceiling frequently bound even with a one-second window. The [asynchronous investigation](../roadmap/async-publication.md) should vary capacity separately from the interval. Check latency as well as throughput.
 
 Local evidence under .qualification/lake-push-probe-20261219-100427-78310a74 uses harness 8b60b10e81910d90d4dc0583e313e69de33461ed. The results.json SHA-256 is 98d94bc75645090ec5fd82ad2ac8a656a91500628fd77370c390c62a2d073bb4. The run used the rebuilt smoke control images.
+
+## Instrumented one-hour result and N2 decision
+
+The paired diagnostic missed the unchanged 90-second deadline. The last sampled publication frontier was 28,711 of 28,800 (89 outstanding). Final equality was not verified. Cleanup succeeded. Both runs had readers off, maintenance enabled, a 3 GiB engine limit and zero engine memory-limit events. This pair does not isolate instrumentation overhead or establish sustainable capacity.
+
+| Metric | Near minute 10 | Near minute 50 |
+|---|---:|---:|
+| Profiled transactions | 981 | 940 |
+| Catalog CPU ms per transaction | 13.22 | 25.20 |
+| Publishing backend CPU ms per transaction | 29.08 | 42.39 |
+| Catalog entries returned per transaction | 842.64 | 1,365.43 |
+| Median vacuum seconds A / B | 0.30 / 2.29 | 7.75 / 5.07 |
+| Completed vacuums per table | 5 | 3 |
+| Client extension / advisory lock wait observations | 12 / 0 | 18 / 4 |
+| Instrumented transactions/s and peak queue | 8.14 / 61 | 7.92 / 66 |
+| Matched control transactions/s and peak queue | 7.99 / 119 | 8.41 / 138 |
+
+Repeated catalog work ranks first for explaining the increased backend CPU. Catalog CPU rose by about 12 ms of the 13.3 ms increase per transaction. Returned entries rose 62% and CPU per returned entry also rose. Separate load frequency, output per load and CPU per entry before changing the loader. Entries returned cannot measure filtered rows or scan work. Maintenance contention ranks second. The few completed vacuums and sampled waits warrant a targeted test but cannot establish blocking time. The final ten minutes averaged 7.20 transactions/s with peak backlog 519, outside most of the short profiling window. Neither window alone explains the timeout.
+
+Local results.json under .qualification/lake-push-probe-20261219-110534-c53ec0ff has SHA-256 90728d6907a74c74f742eb643f1b8da172fb239b569bd0be79d69da4aff705dd. Harness e5bbadbca24abc5d3f31b17eec45df20418d5687 used the same images as the diagnostic smoke run. Reproduce using the full fresh control and profiled commands in the [stage profiler guide](../../experiments/wal_direct/stage_profile/README.md#offered-load-profile). Only the diagnosis is complete.
+
+## N6 controlled file-count experiment
+
+The [catalog cost breakdown](../../experiments/wal_direct/stage_profile/catalog_cost.md) found four loads per source transaction plus two per publication in all 68 sampled mixed batches. Load frequency barely moved. Output increased from 207 to 336 entries per load and CPU per returned entry increased from 15.69 to 18.45 microseconds. A 128-transaction limit can reduce publications while leaving most per-transaction catalog work intact. Native lock self time also rose from 0.33 to 9.17 ms per transaction.
+
+The [replay procedure](../../experiments/wal_direct/stage_profile/catalog_cost.md#run-the-fixed-compaction-comparison) tests file count on fresh mirrors with identical growth and two batches of 32 transactions after the intervention. It uses a 2 GiB engine cap with no readers and no automatic table maintenance. Compare only within these four arms. Each started replay preparation at 510 files. Explicit VACUUM on both tables reduced this to two files. See the [local evidence](../evidence/2026-12-19-native-wave2.json) for identities and hashes.
+
+| Run order | Catalog CPU ms/tx | Replay CPU s (PG + engine) | Worker s | Vacuum s | Worker + vacuum s | Replay / whole-fixture requests |
+|---|---:|---:|---:|---:|---:|---:|
+| Control 1 | 7.38 | 5.18 | 6.129 | 0 | 6.129 | 1,046 / 3,132 |
+| Compact 1 | 2.07 | 4.71 | 5.626 | 0.580 | 6.206 | 1,044 / 3,162 |
+| Compact 2 | 2.04 | 4.75 | 5.650 | 0.739 | 6.389 | 1,044 / 3,162 |
+| Control 2 | 7.68 | 5.08 | 6.038 | 0 | 6.038 | 1,046 / 3,132 |
+
+All four arms passed source and mirror comparisons, checkpoint and feedback checks. Compaction lowered the average catalog CPU per transaction by about 73% and reduced entries per load from 320 to 66. Replay alone finished sooner in both pairs. Adding the vacuum time made the compacted cases 0.08 and 0.35 seconds slower than their controls. These sums exclude setup, source queueing and verification. CPU excludes the vacuum interval. Each replay created a net 256 files across the mirrors. Native lock self time stayed near 0.005 ms per transaction in all arms. This test did not reproduce the lock costs of concurrent maintenance.
+
+**Decision.** Keep automatic maintenance settings unchanged. A vacuum before every such replay failed to pay for itself over 64 transactions. File growth is a measurable contributor. Next test the break-even interval with a longer replay and a fixed maintenance budget. Keep the mixed changes ordered and measure application p99, publication lag, WAL and maintenance overlap under offered load before recommending a policy. Two short repetitions cannot qualify capacity or attribute the full-run timeout.

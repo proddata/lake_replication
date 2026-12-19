@@ -79,10 +79,50 @@ fn run() -> Result<()> {
     if single_value(&locked, "snapshot ownership")? != "true" {
         return Err("another direct worker owns this database".into());
     }
-    let ready=sink.simple_query("SELECT published_lsn::text,slot_name::text,publication::text,system_identifier,timeline::text,database_oid::text FROM lake_direct.stream WHERE id=1")?;
+    // Reconcile an ambiguous activation using one catalog snapshot. A regclass
+    // survives a DROP as an OID, so every captured mapping needs a live match.
+    let ready = sink.simple_query(&format!(
+        "SELECT s.published_lsn::text, (
+            s.slot_name={slot}::name AND s.publication={publication}::name
+            AND s.system_identifier=(pg_control_system()).system_identifier::text
+            AND s.timeline=(pg_control_checkpoint()).timeline_id
+            AND s.database_oid=(SELECT oid FROM pg_database WHERE datname=current_database())
+            AND EXISTS (SELECT FROM pg_replication_slots r WHERE r.slot_name=s.slot_name
+                AND r.plugin='pgoutput' AND r.database=current_database() AND NOT r.temporary
+                AND r.invalidation_reason IS NULL AND r.restart_lsn<=s.published_lsn
+                AND r.confirmed_flush_lsn<=s.published_lsn)
+            AND EXISTS (
+                SELECT FROM lake_direct.snapshot_state a JOIN pg_publication p ON p.pubname=s.publication
+                WHERE a.id=s.id AND a.consistent_lsn<=s.published_lsn AND a.table_count BETWEEN 1 AND 64
+                AND NOT p.puballtables AND NOT p.pubviaroot
+                AND p.pubinsert AND p.pubupdate AND p.pubdelete AND p.pubtruncate
+                AND NOT EXISTS (SELECT FROM pg_publication_namespace WHERE pnpubid=p.oid)
+                AND a.table_count=(SELECT count(*) FROM pg_publication_rel WHERE prpubid=p.oid)
+                AND a.table_count=(SELECT count(*) FROM lake_direct.snapshot_tables)
+                AND a.table_count=(SELECT count(*) FROM lake_direct.mapping)
+                AND a.table_count=(
+                    SELECT count(*) FROM lake_direct.mapping m
+                    JOIN lake_direct.snapshot_tables t ON t.source_relation=m.source_relation
+                    JOIN pg_publication_rel pr ON pr.prrelid=m.source_relation AND pr.prpubid=p.oid
+                    JOIN pg_class src ON src.oid=m.source_relation
+                    JOIN pg_class dst ON dst.oid=m.destination_relation
+                    JOIN pg_namespace n ON n.oid=dst.relnamespace
+                    WHERE pr.prqual IS NULL AND pr.prattrs IS NULL
+                    AND NOT src.relrowsecurity AND NOT src.relforcerowsecurity
+                    AND NOT EXISTS (SELECT FROM pg_inherits WHERE inhrelid=src.oid OR inhparent=src.oid)
+                    AND n.nspname={schema} AND dst.relname=src.relname
+                    AND lake_direct.descriptor(src.oid)=m.descriptor
+                    AND lake_direct.shape(src.oid)=m.source_shape
+                    AND lake_direct.shape(dst.oid)=m.destination_shape
+                )
+            )
+        )::text FROM lake_direct.stream s WHERE s.id=1",
+        slot = sql_literal(&slot),
+        publication = sql_literal(&publication),
+        schema = sql_literal(&schema),
+    ))?;
     if let Some(row) = ready.first() {
-        let state=sink.simple_query(&format!("SELECT (s.slot_name={}::name AND s.publication={}::name AND s.system_identifier=(pg_control_system()).system_identifier::text AND s.timeline=(pg_control_checkpoint()).timeline_id AND s.database_oid=(SELECT oid FROM pg_database WHERE datname=current_database()) AND EXISTS(SELECT FROM pg_replication_slots r WHERE r.slot_name=s.slot_name AND r.plugin='pgoutput' AND r.database=current_database() AND r.invalidation_reason IS NULL AND r.restart_lsn<=s.published_lsn AND r.confirmed_flush_lsn<=s.published_lsn) AND NOT EXISTS(SELECT FROM lake_direct.mapping m JOIN pg_class c ON c.oid=m.destination_relation JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname<>{}))::text FROM lake_direct.stream s WHERE id=1",sql_literal(&slot),sql_literal(&publication),sql_literal(&schema)))?;
-        if single_value(&state, "existing bootstrap identity")? != "true" {
+        if row.get(1).and_then(Option::as_deref) != Some("true") {
             return Err(
                 "existing direct stream differs or lacks required history; refusing replacement"
                     .into(),

@@ -14,6 +14,8 @@ exit after COMMIT; parsing the incoming request before that point is excluded.
 Other PostgreSQL processes, engine CPU and storage CPU are outside these
 backend counters. Existing cgroup observations remain separate.
 
+See the [catalog CPU breakdown and matched compaction replay](catalog_cost.md) for the follow-up on the two offered-load profiling windows.
+
 ## Fixed-batch profiling
 
 Build the optional image:

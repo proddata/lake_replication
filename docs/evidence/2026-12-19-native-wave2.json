@@ -1,0 +1,245 @@
+{
+  "runs": {
+    "lake-push-probe-20261219-122005-ef327ea2": {
+      "sha256": "4567cf8add226c7adc71a3141ef8c550b1795b708be4b3c7b9115c3088e9d4a4",
+      "checks": 17,
+      "status": "passed",
+      "cleanup": 0,
+      "runtime": "lake-local-iceberg:wave1-durable",
+      "role_default": "off",
+      "expected_commit": "on"
+    },
+    "lake-push-probe-20261219-122026-fadffa03": {
+      "sha256": "2522fa952dcbb5654a92ba4c8afafbbbfe2bd2ca2e8d136a9cf1bac211b5d0d9",
+      "checks": 17,
+      "status": "passed",
+      "cleanup": 0,
+      "runtime": "lake-local-iceberg:wave1-durable",
+      "role_default": "remote_apply",
+      "expected_commit": "remote_apply"
+    },
+    "lake-push-probe-20261219-122040-b5140e5c": {
+      "sha256": "24d6378d4f1e15acf3fb35c57c940c17fb1c56bbe09b729379b23712fefbe71b",
+      "checks": 15,
+      "status": "passed",
+      "cleanup": 0,
+      "runtime": "lake-local-iceberg:wave1-read_snapshot",
+      "writer_commits": 110,
+      "reader_invariant_passed": true,
+      "isolation": "read committed"
+    },
+    "lake-push-probe-20261219-122111-1fd3aeb0": {
+      "sha256": "3054888ac91338080a762afa71d4ae7347a4343982b1c98ef20a460f52fb29cf",
+      "checks": 15,
+      "status": "passed",
+      "cleanup": 0,
+      "runtime": "lake-local-iceberg:wave1-read_snapshot",
+      "writer_commits": 113,
+      "reader_invariant_passed": true,
+      "isolation": "repeatable read"
+    },
+    "lake-push-probe-20261219-122135-4672167b": {
+      "sha256": "cf53ee9037536001a2100af4bb64400e05cf3170f3399cb42be6a3552c0ef5b7",
+      "checks": 20,
+      "status": "passed",
+      "cleanup": 0,
+      "runtime": "lake-local-iceberg:wave2-guard"
+    },
+    "lake-push-probe-20261219-122158-da579f24": {
+      "sha256": "f5b2e4077d7caf58a45530ef32909649ef5c83a993456bf3c0317fa72d8e1e28",
+      "checks": 30,
+      "status": "passed",
+      "cleanup": 0,
+      "runtime": "lake-local-iceberg:wave2-guard"
+    },
+    "lake-push-probe-20261219-122221-dd8ae9f2": {
+      "sha256": "531ff37e2312928f89ef696f281eebee8ee5feca594cbd7d426e31e814db70ae",
+      "checks": 17,
+      "status": "passed",
+      "cleanup": 0,
+      "runtime": "lake-local-iceberg:wave2-guard",
+      "role_default": "off",
+      "expected_commit": "on"
+    },
+    "lake-push-probe-20261219-122235-a079a84c": {
+      "sha256": "e7284993edbfeebce12c337acc69ee372361500fb173e2b7bfd06f3e75b32a10",
+      "checks": 17,
+      "status": "passed",
+      "cleanup": 0,
+      "runtime": "lake-local-iceberg:wave2-guard",
+      "role_default": "remote_apply",
+      "expected_commit": "remote_apply"
+    },
+    "lake-push-probe-20261219-122249-04bfa411": {
+      "sha256": "8f24335b35a3ea999507002164c1987c60acfd95bed169c82b6e57e41cb1ee20",
+      "checks": 25,
+      "status": "passed",
+      "cleanup": 0,
+      "runtime": "lake-local-iceberg:wave2-batch",
+      "direct_binary_sha256": "f037c1bb6015a86c0d4540ce84708175a49e579d99cb378da46b36f1a12cb098",
+      "publication_sql_sha256": "3b23d76d8eef127d700a3c222f895ad62b5657c3f1acfdb63e8a2150f5d241e4"
+    },
+    "lake-push-probe-20261219-122305-b4733364": {
+      "sha256": "a207f7a8835e8a8387b16d4425f6ebfbd172fa1b2770aa1b906fda4b66b9372c",
+      "checks": 15,
+      "status": "passed",
+      "cleanup": 0,
+      "runtime": "lake-local-iceberg:wave2-guard"
+    },
+    "lake-push-probe-20261219-122337-95b08a8b": {
+      "sha256": "4cbd422831e1d79c9200f004c1f29dde7f76d8848e13d0ce137d0ef8e2dde5a3",
+      "checks": 12,
+      "status": "passed",
+      "cleanup": 0,
+      "runtime": "lake-local-iceberg:wave1-stage_profile",
+      "compact": false,
+      "files": [
+        510,
+        510
+      ],
+      "vacuum_seconds": 0.0,
+      "replay": {
+        "catalog_cpu_ms": 472.2,
+        "entries_per_load": 319.98,
+        "worker_seconds": 6.129,
+        "backend_cpu_seconds": 1.5566,
+        "files_final": 766,
+        "replay_cpu_s": 5.17874,
+        "replay_requests": 1046,
+        "all_requests": 3132,
+        "catalog_cpu_ms_per_tx": 7.37815
+      }
+    },
+    "lake-push-probe-20261219-122434-892cc24a": {
+      "sha256": "dd0398e462cdacd835f09d5579a2276ab1e3aba816c8b40aa6e9077249ae4643",
+      "checks": 13,
+      "status": "passed",
+      "cleanup": 0,
+      "runtime": "lake-local-iceberg:wave1-stage_profile",
+      "compact": true,
+      "files": [
+        510,
+        2
+      ],
+      "vacuum_seconds": 0.5799,
+      "replay": {
+        "catalog_cpu_ms": 132.57,
+        "entries_per_load": 66.02,
+        "worker_seconds": 5.626,
+        "backend_cpu_seconds": 1.1626,
+        "files_final": 262,
+        "replay_cpu_s": 4.7065,
+        "replay_requests": 1044,
+        "all_requests": 3162,
+        "catalog_cpu_ms_per_tx": 2.07146
+      }
+    },
+    "lake-push-probe-20261219-122523-f2c8c287": {
+      "sha256": "e831a991dcafda30a4dd8110c32183ccb1287f83a6d27846f1cf7783c0470ef3",
+      "checks": 13,
+      "status": "passed",
+      "cleanup": 0,
+      "runtime": "lake-local-iceberg:wave1-stage_profile",
+      "compact": true,
+      "files": [
+        510,
+        2
+      ],
+      "vacuum_seconds": 0.7388,
+      "replay": {
+        "catalog_cpu_ms": 130.68,
+        "entries_per_load": 66.02,
+        "worker_seconds": 5.65,
+        "backend_cpu_seconds": 1.1662,
+        "files_final": 262,
+        "replay_cpu_s": 4.75304,
+        "replay_requests": 1044,
+        "all_requests": 3162,
+        "catalog_cpu_ms_per_tx": 2.04189
+      }
+    },
+    "lake-push-probe-20261219-122619-38e724ab": {
+      "sha256": "4bea256326da9cfaa6d150b3c2eb61268900de93200dfcc06e2ae289bb5ea6e1",
+      "checks": 12,
+      "status": "passed",
+      "cleanup": 0,
+      "runtime": "lake-local-iceberg:wave1-stage_profile",
+      "compact": false,
+      "files": [
+        510,
+        510
+      ],
+      "vacuum_seconds": 0.0,
+      "replay": {
+        "catalog_cpu_ms": 491.69,
+        "entries_per_load": 319.98,
+        "worker_seconds": 6.038,
+        "backend_cpu_seconds": 1.5624,
+        "files_final": 766,
+        "replay_cpu_s": 5.08003,
+        "replay_requests": 1046,
+        "all_requests": 3132,
+        "catalog_cpu_ms_per_tx": 7.68264
+      }
+    },
+    "lake-push-probe-20261219-122710-1a07720d": {
+      "sha256": "efc06d1a343f91f0086b548d102bb1aa94bb83edd7a94a38f91691513e0a2d44",
+      "checks": 52,
+      "status": "passed",
+      "cleanup": 0,
+      "runtime": "lake-local-iceberg:wave2-batch"
+    },
+    "lake-push-probe-20261219-122741-05c6c4a9": {
+      "sha256": "35c76dd44368fe4892253c15568d8ef54a483ad4c056c9fddb3be1f0e590311f",
+      "checks": 15,
+      "status": "passed",
+      "cleanup": 0,
+      "runtime": "lake-local-iceberg:wave2-batch"
+    },
+    "lake-push-probe-20261219-122819-b7f7efce": {
+      "sha256": "5b7e718651c70ba0e22b04e17bc7a5014f3ec59a58e88c1a9eaa828d4ec6395d",
+      "checks": 18,
+      "status": "passed",
+      "cleanup": 0,
+      "runtime": "lake-local-iceberg:wave1-read_snapshot"
+    },
+    "lake-push-probe-20261219-122844-863cb59c": {
+      "sha256": "72a8b98f3dd7e597fc791202a679c38100cada88b8aca8df1c6e3798b597346a",
+      "checks": 18,
+      "status": "passed",
+      "cleanup": 0,
+      "runtime": "lake-local-iceberg:wave1-read_snapshot"
+    },
+    "lake-push-probe-20261219-122910-accfce54": {
+      "sha256": "ddb1b154e2999dcb09262c7ddc16434a944f9593014d3df5583bfe46153a39ee",
+      "checks": 21,
+      "status": "passed",
+      "cleanup": 0,
+      "runtime": "lake-local-iceberg:wave1-read_snapshot"
+    }
+  },
+  "images": {
+    "lake-local-iceberg:wave1-durable": "sha256:9423fb5f862a4095237f465ec69cac9c0821487a6861eb3af7a7a835bae58c89",
+    "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+    "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+    "lake-local-iceberg:wave1-read_snapshot": "sha256:0c6bf754fb46a7a374088ab675ccda018c0797f790a759c43d2dacf0b72165cd",
+    "lake-local-iceberg:wave2-guard": "sha256:c7d390b285fb10fe8c2de725c67487eac64c9e160829ead9bafdba7221841954",
+    "lake-local-iceberg:wave2-batch": "sha256:7498944952c1247949981c12e697f252769e93f91a7ee4701412ea9110f2b844",
+    "lake-local-iceberg:wave1-stage_profile": "sha256:21ee5770ed2a1b787a4b800eff65d32f09af0ae48b6809014cf6cafd84127fa9"
+  },
+  "source_checkout": "b64a6cbf350c7c20d306e8121fd11c28f8ee5ad5",
+  "pg_lake": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+  "inputs": {
+    "worker/src/direct_init.rs": "e957d6b7891a62b0d4eaf891ec92cfa3a82750065546a3d4b242d4a527727499",
+    "worker/src/direct.rs": "0aeb2c825ccb368565ed28d64a9e52332565ff877077afdadb4b3aebd09c6ee9",
+    "tests/local_iceberg/wal_direct_snapshot.py": "1731e85a853033345da22e3d41bf71eb02672b32af14de38ec67f7f829818a76",
+    "tests/local_iceberg/wal_direct_compaction_pair.py": "a641d31219629f5ea504f4a6589dfa67dac61502fd6d20ead6a6fdab8db3c7a2",
+    "experiments/wal_direct/batch_capacity/Dockerfile": "28468f214a759c02be29ba2d14c87d05a64891b4fc4ac90e26b126473301eab7",
+    "experiments/wal_direct/batch_capacity/check.py": "0e431dd0002e17033433f67a901069816600775b9073246caa91627eb7df5c59",
+    "experiments/wal_direct/batch_capacity/publication.py": "c6dfd8559bf86e863c3b414587444beea22ead17fec0ac54f3a79682f83497d0"
+  },
+  "libraries": {
+    "pg_lake_engine": "314f002f0666d6f1769f50333889286c1305fe98c214e45ffa268cf113ff51d5",
+    "pg_lake_table": "37daa1d7c40fffe02c7c92e001ca17f4c38c1b8ea509d120d3b2d8cc68294773"
+  }
+}
