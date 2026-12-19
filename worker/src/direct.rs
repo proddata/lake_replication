@@ -32,6 +32,17 @@ fn ident(value: &str) -> String {
     format!("\"{}\"", value.replace('"', "\"\""))
 }
 
+#[derive(Debug)]
+struct BufferLimit(&'static str);
+
+impl std::fmt::Display for BufferLimit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+impl std::error::Error for BufferLimit {}
+
 fn main() {
     let outcome = run();
     // Lifetime diagnostics also capture short apply bursts between samples.
@@ -52,6 +63,10 @@ fn main() {
     }
     if let Err(error) = outcome {
         eprintln!("direct publication failed (unpublished WAL remains unacknowledged): {error}");
+        if error.is::<BufferLimit>() && env::var("LAKE_PUBLICATION_MODE").as_deref() == Ok("native")
+        {
+            std::process::exit(lake_replication_worker::managed::NATIVE_BUFFER_LIMIT_EXIT);
+        }
         std::process::exit(1);
     }
 }
@@ -475,7 +490,7 @@ fn run_session(
             Some(b'w') if frame.len() >= 25 => {
                 let logical = &frame[25..];
                 if logical.len() > max_bytes {
-                    return Err("logical message exceeds prototype byte limit".into());
+                    return Err(BufferLimit("logical message exceeds prototype byte limit").into());
                 }
                 let message = pgoutput::decode(logical)?;
                 match message {
@@ -514,9 +529,10 @@ fn run_session(
                         }
                         let payload = changes_json(&transaction, &versions)?;
                         if payload.len() > max_bytes {
-                            return Err(
-                                "serialized transaction exceeds prototype byte limit".into()
-                            );
+                            return Err(BufferLimit(
+                                "serialized transaction exceeds prototype byte limit",
+                            )
+                            .into());
                         }
                         let charged = bytes.max(payload.len());
                         if !batch.fits(&payload, rows, charged, max_rows, max_bytes) {
@@ -530,7 +546,9 @@ fn run_session(
                             )?;
                         }
                         if !batch.fits(&payload, rows, charged, max_rows, max_bytes) {
-                            return Err("transaction exceeds prototype buffer limits".into());
+                            return Err(
+                                BufferLimit("transaction exceeds prototype buffer limits").into()
+                            );
                         }
                         if batch.started.is_none() {
                             batch.started = Some(Instant::now());
@@ -605,10 +623,10 @@ fn run_session(
                             )?;
                         }
                         if rows > max_rows || bytes > max_bytes {
-                            return Err(
-                                "transaction exceeds prototype buffer limits; WAL not acknowledged"
-                                    .into(),
-                            );
+                            return Err(BufferLimit(
+                                "transaction exceeds prototype buffer limits; WAL not acknowledged",
+                            )
+                            .into());
                         }
                         match other {
                             Message::Insert(v) => assembler.insert(v)?,

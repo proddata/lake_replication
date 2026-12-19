@@ -57,6 +57,9 @@ class SlotLoss(ManagedNative):
         self.wait(status, 't', timeout=20)
         self.wait("SELECT health_state FROM lake_replication.subscription_status "
                   "WHERE subscription_name='managed_native'", 'critical')
+        self.wait(f"SELECT pressure_state='critical' AND slot_health='{self.mode}' "
+                  f"AND recovery_action LIKE '%rebuild%' FROM lake_replication.native_subscription_status "
+                  f"WHERE subscription_id={subscription}", 't')
         self.denied('stale preparation is fenced', f'''SET SESSION AUTHORIZATION native_worker;
             SELECT * FROM lake_replication.prepare_native_worker({subscription},{self.old_generation})''',
                     'stopped or obsolete')

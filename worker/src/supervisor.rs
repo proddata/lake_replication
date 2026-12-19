@@ -897,7 +897,7 @@ fn run_native(
             return Ok(());
         }
         let rows = destination.simple_query(&format!(
-            "SELECT control_schema, activated::text FROM lake_replication.prepare_native_worker({subscription},{generation})"
+            "SELECT control_schema, activated::text, cdc_buffer_bytes::text FROM lake_replication.prepare_native_worker({subscription},{generation})"
         ))?;
         // An empty result commits a terminal admission failure and launch fence.
         let Some(row) = rows.first() else {
@@ -909,6 +909,7 @@ fn run_native(
             "false" => false,
             _ => return Err("invalid native activation status".into()),
         };
+        let cdc_buffer_bytes = field(row, 2, "native CDC buffer bytes")?;
         let mut command = Command::new(if activated { &capture } else { &initialize });
         if activated {
             destination.simple_query(&format!(
@@ -927,6 +928,7 @@ fn run_native(
             .env("LAKE_DIRECT_CONTROL_SCHEMA", schema)
             .env("LAKE_DIRECT_SLOT_PROVISIONING", "preprovisioned")
             .env("LAKE_DIRECT_MAX_COMMITS", "continuous")
+            .env("LAKE_DIRECT_MAX_BYTES", cdc_buffer_bytes)
             .env("LAKE_SUBSCRIPTION_ID", subscription.to_string())
             .env("LAKE_CONFIG_GENERATION", generation.to_string())
             .env_remove("LAKE_DIRECT_STREAMING")
@@ -957,6 +959,7 @@ fn run_native(
             }
         }
         let mut child = command.spawn()?;
+        let mut next_sample = Instant::now() + Duration::from_secs(1);
         let outcome =
             (|| -> Result<Option<std::process::ExitStatus>, Box<dyn std::error::Error>> {
                 loop {
@@ -967,6 +970,18 @@ fn run_native(
                     // active. Losing the supervisor lock requires reaping first.
                     if native_desired_state(destination, config)? != "running" {
                         return Ok(None);
+                    }
+                    if activated && Instant::now() >= next_sample {
+                        let pid = child.id();
+                        let rss = std::fs::read_to_string(format!("/proc/{pid}/status"))
+                            .ok()
+                            .and_then(|status| native_rss_bytes(&status))
+                            .map_or_else(|| "NULL".to_owned(), |bytes| bytes.to_string());
+                        destination.simple_query(&format!(
+                            "SELECT lake_replication.sample_native_worker({subscription},{generation},{},{pid},{rss})",
+                            std::process::id()
+                        ))?;
+                        next_sample = Instant::now() + Duration::from_secs(10);
                     }
                     thread::sleep(config.poll_interval);
                 }
@@ -982,6 +997,14 @@ fn run_native(
         if !activated && status.success() {
             consecutive_failures = 0;
             continue;
+        }
+        if activated
+            && status.code() == Some(lake_replication_worker::managed::NATIVE_BUFFER_LIMIT_EXIT)
+        {
+            destination.simple_query(&format!(
+                "SELECT lake_replication.report_native_buffer_limit({subscription},{generation})"
+            ))?;
+            return Ok(());
         }
         if consecutive_failures == 8 {
             return Err(format!("managed native worker retry limit reached: {status}").into());
@@ -1006,6 +1029,18 @@ fn run_native(
             }
         }
     }
+}
+
+fn native_rss_bytes(status: &str) -> Option<i64> {
+    let mut fields = status
+        .lines()
+        .find_map(|line| line.strip_prefix("VmRSS:"))?
+        .split_whitespace();
+    let kib = fields.next()?.parse::<i64>().ok()?;
+    if kib < 0 || fields.next()? != "kB" {
+        return None;
+    }
+    kib.checked_mul(1024)
 }
 
 fn native_desired_state(
@@ -1600,6 +1635,19 @@ fn truncate(value: &str, maximum: usize) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_rss_sample_reports_bytes_or_unknown() {
+        assert_eq!(native_rss_bytes("VmHWM: 88 kB\nVmRSS: 42 kB"), Some(43008));
+        for status in [
+            "",
+            "VmRSS: 2 MB",
+            "VmRSS: -1 kB",
+            "VmRSS: 9223372036854775807 kB",
+        ] {
+            assert_eq!(native_rss_bytes(status), None);
+        }
+    }
 
     #[test]
     fn experimental_or_unknown_mode_cannot_start_journal_workers() {

@@ -132,9 +132,15 @@ A [15-minute managed baseline on e265957](../performance/managed-grouped-baselin
 
 For native dispatch, reuse the supervisor subscription lock, service-state polling and child cleanup. Select the bootstrap or CDC phase from the durable native activation receipt. Validate slot history against the native replay floor and retain strict timeline equality. Package both native binaries for the opt-in path. Keep controller-owned slot provisioning and cleanup separate from authenticated worker admission and future external leadership fencing.
 
+### M3 · Managed resource admission and visibility
+
+The first increment targets fresh managed native subscriptions on one primary and database. Keep the admission decision in the controller transaction, track reservations for enabled registrations and pass the authenticated generation’s CDC limit to the worker. Report WAL pressure even while stopped. Reject oversized transactions without acknowledging them. [Operator controls and recovery](../guides/native-pressure.md) describe scope and limits.
+
 - [ ] **N10 · Protect the application database** (C, N7 + N9). Own pressure and outage fixtures, direct admission and pressure telemetry. Budget memory, spill disk, retained WAL and copy work per subscription and in aggregate. Expose lag, replay floor, slot health, limits and recovery actions. Test overlapping large transactions, contention, storage outage, spill exhaustion and slot invalidation. Pausing a worker alone cannot bound WAL. Verify alerts, application headroom, safe stop, catch-up and explicit rebuild after history loss. Never skip unpublished changes to relieve pressure.
 
   The [ordinary and streamed outage regressions](../qualification/native-direct-followup.md#storage-outage-and-invalidated-wal-on-13d2c3a) passed with an explicit worker restart after storage recovery and a fresh snapshot after slot invalidation. Managed recovery and resource admission remain open.
+
+### Pilot capacity and operations
 
 - [ ] **N11 · Decide pilot capacity** (B, N6 + N10). Freeze the integrated runtime. Compare application-only, journaled and direct modes with matched inputs and batching policies. Report realized batches and all N6 metrics. Repeat the [one-hour reader fixture](../performance/wal-direct-selective-repeat.md#corrected-reader-soak-consistent-reads-failed-drain) at the original caps with maintenance enabled. Require all 28,800 transactions at 8/s within the unchanged 90-second drain, exact final rows, consistent readers, no OOM and bounded recovery. This is a proposed pilot gate for that fixture only. Keep failures visible and rerun after fixes. Record separate limits for wider rows, large transactions and aged mirrors.
 

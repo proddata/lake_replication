@@ -54,6 +54,8 @@ END $publish$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA __control__ FROM PUBLIC;
 $template$, '__control__', scope), '__subscription__', p_subscription::text);
     EXECUTE format('GRANT USAGE ON SCHEMA %I TO %I', scope, worker);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION lake_replication.sample_native_worker(bigint,bigint,bigint,bigint,bigint) TO %I', worker);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION lake_replication.report_native_buffer_limit(bigint,bigint) TO %I', worker);
     EXECUTE format('GRANT SELECT ON ALL TABLES IN SCHEMA %I TO %I', scope, worker);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %1$I.bootstrap(name,name,name,pg_lsn,text,text,bigint,bigint,bigint,bigint), %1$I.publish(pg_lsn,pg_lsn,pg_lsn,jsonb,bigint), %1$I.shape(regclass), %1$I.descriptor(regclass) TO %2$I', scope, worker);
     EXECUTE format('GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system(), pg_catalog.pg_control_checkpoint() TO %I', worker);
@@ -61,3 +63,4 @@ $template$, '__control__', scope), '__subscription__', p_subscription::text);
 END $installer$;
 REVOKE ALL ON FUNCTION lake_replication.install_native_control(bigint) FROM PUBLIC;
 """)
+print(Path(sys.argv[2]).with_name('native-status.sql').read_text())

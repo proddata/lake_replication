@@ -1,6 +1,9 @@
 //! Destination transactions owned by a managed worker generation.
 use crate::wire::{Client, Error, TlsConfig};
 
+/// Managed direct CDC cannot advance past a transaction outside its bounds.
+pub const NATIVE_BUFFER_LIMIT_EXIT: i32 = 75;
+
 pub type Rows = Vec<Vec<Option<String>>>;
 
 pub struct ManagedClient {

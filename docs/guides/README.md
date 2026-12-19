@@ -10,4 +10,6 @@ Use these documents for the current packaged journaled beta. Direct publication 
 - [Explicit launcher-managed worker login](worker-login-requirement.md).
 - [Non-superuser destination worker grants](worker-runtime-grants.md).
 
+- [Experimental managed native admission and WAL pressure](native-pressure.md).
+
 [Documentation home](../README.md).
