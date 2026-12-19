@@ -13,7 +13,7 @@ class ManagedLatencyTests(unittest.TestCase):
 from argparse import Namespace
 from unittest.mock import patch
 import os
-from managed_latency import Latency, MODES, timed_sql, timing, summarize
+from managed_latency import Latency, MODES, timed_sql, timing, summarize, publication_metrics
 
 with patch.dict(os.environ, LAKE_MANAGED_NATIVE_ARCHIVE='managed_latency.py'):
     args = Namespace(transactions=48, interval=.125, naptime=5, single_request=False)
@@ -41,6 +41,19 @@ a = timing(['10|1700000000000000', '1700000000002000'], 3000000, 80000)
 b = timing(['11|1700000001000000', '1700000001000600'], 4000000, 0)
 assert a == dict(xid=10, client_ms=3, backend_window_ms=2, outside_window_ms=1, start_lag_ms=.08)
 assert summarize([a, b])['outside_window_ms']['median'] == 2.2
+publication = publication_metrics([
+    dict(offered=1, published=0, received_monotonic_seconds=2),
+    dict(offered=2, published=3, received_monotonic_seconds=4),
+    dict(offered=3, published=3, received_monotonic_seconds=8),
+], [1, 3, 5])
+assert publication['sampled_peak_backlog'] == 1
+assert publication['observed_publication_upper_bound_seconds']['median'] == 3
+try:
+    publication_metrics([], [1])
+except RuntimeError:
+    pass
+else:
+    raise AssertionError('missing observations were accepted')
 for rows in (['10|123', '122'], ['10|123'], ['10|123', '124', '125']):
     try:
         timing(rows, 100, 0)
