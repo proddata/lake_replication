@@ -149,6 +149,9 @@ class SnapshotProbe(DirectProbe):
 
         reject('publication filter', 'ALTER PUBLICATION wal_direct_pub SET TABLE a WHERE(id>1),b')
         self.sql('ALTER PUBLICATION wal_direct_pub SET TABLE a,b')
+        reject('publication schema membership', 'CREATE SCHEMA added_members; '
+               'ALTER PUBLICATION wal_direct_pub ADD TABLES IN SCHEMA added_members')
+        self.sql('ALTER PUBLICATION wal_direct_pub DROP TABLES IN SCHEMA added_members')
         reject('source identity', 'ALTER TABLE a REPLICA IDENTITY FULL')
         self.sql('ALTER TABLE a REPLICA IDENTITY DEFAULT')
         reject('source type', 'ALTER TABLE a ALTER COLUMN note TYPE varchar(400)')

@@ -30,6 +30,12 @@ class SlotIdentity(CoalescingProbe):
         self.reject('wrong publication mapping rejected', 'exact, unfiltered')
         self.assert_unchanged(checkpoint, feedback, counts)
         self.sql("UPDATE lake_direct.stream SET publication='wal_direct_pub'")
+        self.sql('CREATE SCHEMA added_members; '
+                 'ALTER PUBLICATION wal_direct_pub ADD TABLES IN SCHEMA added_members')
+        self.reject('schema membership rejected with unchanged explicit mapping', 'exact, unfiltered')
+        self.assert_unchanged(checkpoint, feedback, counts)
+        self.sql('ALTER PUBLICATION wal_direct_pub DROP TABLES IN SCHEMA added_members')
+
         self.run_group(1)
         self.check('pending transaction publishes once', self.counts(), (2, 2))
         self.wait('SELECT confirmed_flush_lsn=published_lsn FROM pg_replication_slots '
