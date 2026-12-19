@@ -1,0 +1,532 @@
+{
+  "scope": "Disposable arm64 experiments. Local raw artifacts under .qualification/<project>/. No support promotion.",
+  "images": {
+    "lake-local-iceberg:wave1-read_snapshot": "sha256:0c6bf754fb46a7a374088ab675ccda018c0797f790a759c43d2dacf0b72165cd",
+    "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+    "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+    "lake-local-iceberg:wave2-guard": "sha256:c7d390b285fb10fe8c2de725c67487eac64c9e160829ead9bafdba7221841954"
+  },
+  "inputs": {
+    "tests/local_iceberg/wal_direct_read_snapshot_journal.py": "75ea2f56a50a9cb01819e5e892686f4551ad3e3b440f6919428ee19afb05525c",
+    "tests/local_iceberg/wal_direct_selective_repeat.py": "a0fec389a35ad132a76fd61caeebcab35c5f9daae9d3051ce644061f063cad1d",
+    "experiments/wal_direct/install.sql": "4688aaed37414ebfc51f5f4f1e61bfaef529a726eeab2e30fa066c71a8391860",
+    "experiments/wal_direct/prelock/install.sql": "ec953ea14f5e5b38ea8bc9b1e161b5bbdd9e316668da21f8579136b95666db07",
+    "experiments/wal_direct/consolidation/wal_check.py": "f8a8b5199f89dd68e108ca5062c8c007e7c171554bb12d47f1b7427186d1db18",
+    "experiments/wal_direct/consolidation/range_check.py": "cf1c77752aa3c51a76aa34d585f89cb1d480958b083fc496d8c3ad355f8d1569",
+    "experiments/wal_direct/consolidation/net_changes.py": "048bc42d492b0cef47a9848f29f4643ba7e4b3005db316749afc61b88870233f",
+    "experiments/wal_direct/consolidation/bounded.py": "0add3e95f35f012183df7dd99095015005355e24777f319a3b8d21ca916b3c93",
+    "experiments/wal_direct/consolidation/check.py": "03033998235c5c9ba140ef6f9d9b0cf60229778376ea6f153bfb67c19648e94e",
+    "experiments/wal_direct/consolidation/publish.sql": "49f2688c1bf32b1108aeb1a96e6b80e1cf9893992303ed60944a3d8b1e699dc5",
+    "experiments/wal_direct/consolidation/retry.sql": "e817d1722ff65c54a8a28d07e7035fca7ec31a46f9987084be0151bdf89e1304",
+    "experiments/wal_direct/consolidation/aged.py": "5ff23a2e744141c678cbeacc85a7a215a2ab9200e782997a95f20b7131916fe6",
+    "experiments/wal_direct/consolidation/guard_check.py": "8d228eacbabbf7845868c453693366ccc142612c9e2b5963bf1934a8c8a08d30",
+    "experiments/wal_direct/consolidation/fold.sql": "75d0b98e1e9d1b6c96746fd13564f996d95c1b70242daa20bb0c6595b7d0eb92",
+    "experiments/wal_direct/consolidation/fallback.py": "b53f3f2fbafc0eecdc040767da3f258ceeafdf6f843b316e62461ce936aca9cc",
+    "experiments/wal_direct/consolidation/cap_check.py": "a553c2eca2b34c0db0304dd27dcbe16e6770ead851e284b617520d88c9768e36",
+    "experiments/wal_direct/consolidation/fallback_check.py": "f2617aa8993e7ab58522290361079552fae4a71b6229467fcba7eeae1a6dd370",
+    "experiments/wal_direct/consolidation/sustained.py": "a4cb2992cdd8494f62c0c12ab85ee231dbf3ee58de80ce86b1f8bd52a648ad03",
+    "experiments/wal_direct/consolidation/scans.py": "8bc346fae3bc1fef40e933db3c681a34a22b86c604c56e21c08672d7f8e7b805",
+    "experiments/wal_direct/consolidation/lag.py": "3e3929c42bb8ecbf6a31e8284051110dab694e951221c45d8ad38ba63dce6198"
+  },
+  "runs": [
+    {
+      "project": "lake-push-probe-20261219-135955-5a628b9f",
+      "scope": "Paired validation costs with the same million extra keys in two file layouts.",
+      "mode": "grouped",
+      "layout": "disjoint",
+      "status": "passed",
+      "direct_binary_sha256": "139f9fdd8b71996fc1d438e7303c5ef8e1eaf56f8d82f154b2c61196c945abff",
+      "bounded_sha256": "5b35e2275a83329611a610f1f5ec4d393ece279cfa9b37083f1f243b963b4883",
+      "results_sha256": "71a3ea9f76286ffc9351e49f18c3ff333265139533f77bb69de1b80f268dcb6d",
+      "image": "lake-local-iceberg:wave1-read_snapshot",
+      "passed": 25,
+      "checks": 25,
+      "control_warm_ms": [
+        292.659,
+        292.961,
+        275.102,
+        271.473,
+        270.424,
+        271.652
+      ],
+      "bounded_warm_ms": [
+        8.883,
+        8.956,
+        6.396,
+        9.139,
+        6.95,
+        6.059
+      ],
+      "local_compose_sha256": "8ad1d5037d56be410175b84780951e356e7f9404e6fb2531993464103054c066",
+      "local_probe_sha256": "f2f687df3caab349431137f7bc8d7cb129ab545e5b7182a86e2ec2934f3753fb",
+      "unconfigured_exporter_warnings": 41
+    },
+    {
+      "project": "lake-push-probe-20261219-140049-edca9d57",
+      "scope": "Paired validation costs with the same million extra keys in two file layouts.",
+      "mode": "grouped",
+      "layout": "overlapping",
+      "status": "passed",
+      "direct_binary_sha256": "139f9fdd8b71996fc1d438e7303c5ef8e1eaf56f8d82f154b2c61196c945abff",
+      "bounded_sha256": "5b35e2275a83329611a610f1f5ec4d393ece279cfa9b37083f1f243b963b4883",
+      "results_sha256": "97e0f2d3abe38633f7009cf7a7ef5b85e098aebb18e3a48425051cbabd436221",
+      "image": "lake-local-iceberg:wave1-read_snapshot",
+      "passed": 25,
+      "checks": 25,
+      "control_warm_ms": [
+        280.775,
+        304.903,
+        277.052,
+        300.59,
+        280.949,
+        276.168
+      ],
+      "bounded_warm_ms": [
+        21.785,
+        21.379,
+        20.856,
+        21.89,
+        21.226,
+        20.834
+      ],
+      "local_compose_sha256": "8ad1d5037d56be410175b84780951e356e7f9404e6fb2531993464103054c066",
+      "local_probe_sha256": "f2f687df3caab349431137f7bc8d7cb129ab545e5b7182a86e2ec2934f3753fb",
+      "unconfigured_exporter_warnings": 41
+    },
+    {
+      "project": "lake-push-probe-20261219-140147-39e49ef6",
+      "scope": "Automatic ordered replay of narrowly eligible ordinary WAL windows.",
+      "mode": "grouped",
+      "status": "passed",
+      "direct_binary_sha256": "139f9fdd8b71996fc1d438e7303c5ef8e1eaf56f8d82f154b2c61196c945abff",
+      "publication_sql_sha256": "92f1e14de33da3a61daf8e8811543c35c1192881802cd7476b74c516972406d4",
+      "results_sha256": "28e300cc772af40850eb176992ce4a674aa6b0af07d6faff498db75e0de717e2",
+      "image": "lake-local-iceberg:wave2-guard",
+      "passed": 33,
+      "checks": 33,
+      "local_compose_sha256": "8ad1d5037d56be410175b84780951e356e7f9404e6fb2531993464103054c066",
+      "local_probe_sha256": "f2f687df3caab349431137f7bc8d7cb129ab545e5b7182a86e2ec2934f3753fb",
+      "unconfigured_exporter_warnings": 11
+    },
+    {
+      "project": "lake-push-probe-20261219-140210-f45a9eff",
+      "scope": "Explain the exact dynamic count guards separately from timed folding.",
+      "mode": "grouped",
+      "layout": "disjoint",
+      "status": "passed",
+      "bounded_sha256": "5b35e2275a83329611a610f1f5ec4d393ece279cfa9b37083f1f243b963b4883",
+      "results_sha256": "d8d76350624317bfc4647e5d276e2004bfc97a4a4fc1c268753362876f67edc5",
+      "image": "lake-local-iceberg:wave1-read_snapshot",
+      "passed": 10,
+      "checks": 10,
+      "control0.json_sha256": "5bee55e85f638cffedd817453cab06bd9757bc322003ab00de5e786d9b10321b",
+      "control0.json_files_rows": [
+        [
+          [
+            101,
+            1000004.0
+          ]
+        ],
+        [
+          [
+            101,
+            1000004.0
+          ]
+        ]
+      ],
+      "bounded1.json_sha256": "40ac2946450fe8db7a447d8789c43be88eef5fcfcce894bbdc8619a556f6c2f2",
+      "bounded1.json_files_rows": [
+        [
+          [
+            1,
+            4.0
+          ]
+        ],
+        [
+          [
+            1,
+            4.0
+          ]
+        ]
+      ],
+      "local_compose_sha256": "8ad1d5037d56be410175b84780951e356e7f9404e6fb2531993464103054c066",
+      "local_probe_sha256": "f2f687df3caab349431137f7bc8d7cb129ab545e5b7182a86e2ec2934f3753fb",
+      "unconfigured_exporter_warnings": 28
+    },
+    {
+      "project": "lake-push-probe-20261219-140253-d5122e63",
+      "scope": "Explain the exact dynamic count guards separately from timed folding.",
+      "mode": "grouped",
+      "layout": "overlapping",
+      "status": "passed",
+      "bounded_sha256": "5b35e2275a83329611a610f1f5ec4d393ece279cfa9b37083f1f243b963b4883",
+      "results_sha256": "cef92031f70712f9df5085c646a7f6cc94d3cc49cfc01baa5871cd481687e88b",
+      "image": "lake-local-iceberg:wave1-read_snapshot",
+      "passed": 10,
+      "checks": 10,
+      "control0.json_sha256": "20e5f532014de93ed2590f13b75fac9418ba5e62fe0878011592cb91d43c419d",
+      "control0.json_files_rows": [
+        [
+          [
+            101,
+            1000004.0
+          ]
+        ],
+        [
+          [
+            101,
+            1000004.0
+          ]
+        ]
+      ],
+      "bounded1.json_sha256": "63087a17f24402cc0cd9a41cb78a95c8d31d5b6c6e487f89f919a04f76377fe9",
+      "bounded1.json_files_rows": [
+        [
+          [
+            101,
+            4.0
+          ]
+        ],
+        [
+          [
+            101,
+            4.0
+          ]
+        ]
+      ],
+      "local_compose_sha256": "8ad1d5037d56be410175b84780951e356e7f9404e6fb2531993464103054c066",
+      "local_probe_sha256": "f2f687df3caab349431137f7bc8d7cb129ab545e5b7182a86e2ec2934f3753fb",
+      "unconfigured_exporter_warnings": 29
+    },
+    {
+      "project": "lake-push-probe-20261219-140330-f0c5f724",
+      "scope": "Paced 8/s direct WAL trial on seeded mirrors with a reader and scheduled VACUUM.",
+      "mode": "grouped",
+      "status": "passed",
+      "direct_binary_sha256": "139f9fdd8b71996fc1d438e7303c5ef8e1eaf56f8d82f154b2c61196c945abff",
+      "bounded_sql_sha256": "5b35e2275a83329611a610f1f5ec4d393ece279cfa9b37083f1f243b963b4883",
+      "seconds": 24,
+      "bounded": true,
+      "files_before": 258,
+      "files_after": 42,
+      "client_p99_ms": 7.715375046245754,
+      "source_seconds": 23.883505875011906,
+      "drain_seconds": 0.1974977920181118,
+      "read_count": 137,
+      "split_reads": 0,
+      "generated_wal_bytes": 3172064,
+      "peak_retained_bytes": 2477352,
+      "peak_queue": 33,
+      "peak_files": 262,
+      "final": {
+        "commits": 192,
+        "publications": 6,
+        "published_lsn": "0/50A7080",
+        "feedback_lsn": "0/50A7080",
+        "wal_bytes": 84654376,
+        "retained_bytes": 303280,
+        "files": 42,
+        "seconds": 24.103718833997846,
+        "sent": 192,
+        "queue": 0
+      },
+      "last_sample": {
+        "commits": 160,
+        "publications": 5,
+        "published_lsn": "0/5073918",
+        "feedback_lsn": "0/5073918",
+        "wal_bytes": 84545736,
+        "retained_bytes": 194640,
+        "files": 34,
+        "seconds": 23.255673917010427,
+        "sent": 186,
+        "queue": 26
+      },
+      "results_sha256": "ea4b9c07b83bcf045c1c5978761da33984b762637b461c710671f78fa731c50c",
+      "image": "lake-local-iceberg:wave1-read_snapshot",
+      "passed": 14,
+      "checks": 14,
+      "source.jsonl_sha256": "b6a3719dd2c26e453e66c23b8a951da9ee2437fec7c100c3da1f25f947a2eb8c",
+      "progress.jsonl_sha256": "cca90233d69c3891dd9672dc6674f83116905d95c3f5ad1655584951997550d4",
+      "progress_samples": 24,
+      "feedback_ahead_samples": 0,
+      "reads.json_sha256": "463acac69dd11e58c60526446bc86e9fdfa0b5c66c46819fe2bcdfcee6faf95e",
+      "sustained.log_sha256": "dc19206258cec2eb9882d92107975fe5f5ebb02127477fc4af77f0a8bd22ef72",
+      "observed_commit_lag_seconds": {
+        "p50": 2.379308375006076,
+        "p95": 4.192548084014561,
+        "p99": 5.005926084006205,
+        "maximum": 5.01942287501879
+      },
+      "vacuum_calls": 2,
+      "local_compose_sha256": "8ad1d5037d56be410175b84780951e356e7f9404e6fb2531993464103054c066",
+      "local_probe_sha256": "f2f687df3caab349431137f7bc8d7cb129ab545e5b7182a86e2ec2934f3753fb",
+      "unconfigured_exporter_warnings": 51
+    },
+    {
+      "project": "lake-push-probe-20261219-140430-b95210d3",
+      "scope": "Paced 8/s direct WAL trial on seeded mirrors with a reader and scheduled VACUUM.",
+      "mode": "ordered",
+      "status": "passed",
+      "direct_binary_sha256": "139f9fdd8b71996fc1d438e7303c5ef8e1eaf56f8d82f154b2c61196c945abff",
+      "seconds": 24,
+      "bounded": false,
+      "files_before": 258,
+      "files_after": 2,
+      "client_p99_ms": 8.428542001638561,
+      "source_seconds": 23.885034166974947,
+      "drain_seconds": 3.642331250011921,
+      "read_count": 147,
+      "split_reads": 0,
+      "generated_wal_bytes": 18475304,
+      "peak_retained_bytes": 17637152,
+      "peak_queue": 51,
+      "peak_files": 518,
+      "final": {
+        "commits": 192,
+        "publications": 6,
+        "published_lsn": "0/5C5F2E0",
+        "feedback_lsn": "0/5C5F2E0",
+        "wal_bytes": 99909872,
+        "retained_bytes": 17286528,
+        "files": 2,
+        "seconds": 28.1847504999605,
+        "sent": 192,
+        "queue": 0
+      },
+      "last_sample": {
+        "commits": 160,
+        "publications": 5,
+        "published_lsn": "0/59F36C0",
+        "feedback_lsn": "0/59F36C0",
+        "wal_bytes": 99071200,
+        "retained_bytes": 17637152,
+        "files": 518,
+        "seconds": 27.30296499998076,
+        "sent": 192,
+        "queue": 32
+      },
+      "results_sha256": "d13a055ff86fb1c95c0af257f526c8ff629af68a44bc94223cf9c4525e0ff564",
+      "image": "lake-local-iceberg:wave1-read_snapshot",
+      "passed": 13,
+      "checks": 13,
+      "source.jsonl_sha256": "2f06238757bcabf43ea1cd6883653b40a72cfb3e8eb84af93b68c5a97bb65178",
+      "progress.jsonl_sha256": "79f2ca7f7d66b6dd51e879fe1596636a12913b7cf27ee520179160f5c0dcb7a5",
+      "progress_samples": 28,
+      "feedback_ahead_samples": 0,
+      "reads.json_sha256": "472ba961e594715673d8ba2196a2ca3797c9ebbf27d7567f905d603e1481bb9e",
+      "sustained.log_sha256": "f42a76efeb655ae4e8fd70ab6511cbc6f1998a9983ef92844891c915620a696f",
+      "observed_commit_lag_seconds": {
+        "p50": 5.425480166974012,
+        "p95": 7.244802375033032,
+        "p99": 8.049941041972488,
+        "maximum": 8.175484832958318
+      },
+      "vacuum_calls": 4,
+      "local_compose_sha256": "8ad1d5037d56be410175b84780951e356e7f9404e6fb2531993464103054c066",
+      "local_probe_sha256": "f2f687df3caab349431137f7bc8d7cb129ab545e5b7182a86e2ec2934f3753fb",
+      "unconfigured_exporter_warnings": 52
+    },
+    {
+      "project": "lake-push-probe-20261219-140548-e01e8e83",
+      "scope": "Paced 8/s direct WAL trial on seeded mirrors with a reader and scheduled VACUUM.",
+      "mode": "grouped",
+      "status": "error",
+      "error": "worker exited before source finished",
+      "direct_binary_sha256": "139f9fdd8b71996fc1d438e7303c5ef8e1eaf56f8d82f154b2c61196c945abff",
+      "bounded_sql_sha256": "5b35e2275a83329611a610f1f5ec4d393ece279cfa9b37083f1f243b963b4883",
+      "seconds": 900,
+      "bounded": true,
+      "files_before": 258,
+      "read_count": 4905,
+      "split_reads": 0,
+      "peak_retained_bytes": 2647144,
+      "peak_queue": 38,
+      "peak_files": 262,
+      "last_sample": {
+        "commits": 6752,
+        "publications": 211,
+        "published_lsn": "0/81DD918",
+        "feedback_lsn": "0/81DD918",
+        "wal_bytes": 136414144,
+        "retained_bytes": 490520,
+        "files": 2,
+        "seconds": 846.754778167,
+        "sent": 6774,
+        "queue": 22
+      },
+      "results_sha256": "476764410d1203abd713db7a431b7b5262cff5be91b5dc1306414b8ab53fadb2",
+      "image": "lake-local-iceberg:wave1-read_snapshot",
+      "passed": 5,
+      "checks": 5,
+      "source.jsonl_sha256": "becbbe781f2777f87227cb0c8360bf2f0065f05e6cdbf9dbb1a7dc4153af3f1c",
+      "progress.jsonl_sha256": "2f24e27e9d2d2586562f6b6c4c9bcc3e31e27fd522fe025bfb2c6c7b8fc9551d",
+      "progress_samples": 842,
+      "feedback_ahead_samples": 0,
+      "reads.json_sha256": "5c2aba7ee77de3bddd163ab8af2b14d1415c7ffd998ae510bbe590510052017f",
+      "sustained.log_sha256": "cda2e55f138cadbe08a53afba831683ca6b738bc8785dfc2626ed9767b957839",
+      "completed_source_commits": 6778,
+      "containers_log_sha256": "31c9c3bffe4edc28eea18dacf949f6719dbeeddbb9bca76204623aa02ee1f7bb",
+      "diagnostic": "Replication timeout after host sleep. No final equality check.",
+      "vacuum_calls": 86,
+      "local_compose_sha256": "8ad1d5037d56be410175b84780951e356e7f9404e6fb2531993464103054c066",
+      "local_probe_sha256": "f2f687df3caab349431137f7bc8d7cb129ab545e5b7182a86e2ec2934f3753fb",
+      "unconfigured_exporter_warnings": 871
+    },
+    {
+      "project": "lake-push-probe-20261219-142500-ed6d6cff",
+      "scope": "Paced 8/s direct WAL trial on seeded mirrors with a reader and scheduled VACUUM.",
+      "mode": "ordered",
+      "status": "passed",
+      "direct_binary_sha256": "139f9fdd8b71996fc1d438e7303c5ef8e1eaf56f8d82f154b2c61196c945abff",
+      "seconds": 900,
+      "bounded": false,
+      "files_before": 258,
+      "files_after": 518,
+      "client_p99_ms": 9.763834008481354,
+      "source_seconds": 899.8828944579582,
+      "drain_seconds": 3.3285987080307677,
+      "read_count": 4815,
+      "split_reads": 0,
+      "generated_wal_bytes": 628307208,
+      "peak_retained_bytes": 27248160,
+      "peak_queue": 74,
+      "peak_files": 646,
+      "final": {
+        "commits": 7200,
+        "publications": 225,
+        "published_lsn": "0/2A26EE40",
+        "feedback_lsn": "0/2A26EE40",
+        "wal_bytes": 709785136,
+        "retained_bytes": 23435776,
+        "files": 518,
+        "seconds": 903.285599915951,
+        "sent": 7200,
+        "queue": 0
+      },
+      "last_sample": {
+        "commits": 7168,
+        "publications": 224,
+        "published_lsn": "0/29FF81B0",
+        "feedback_lsn": "0/29FF81B0",
+        "wal_bytes": 708964584,
+        "retained_bytes": 22615224,
+        "files": 390,
+        "seconds": 902.4355898749782,
+        "sent": 7200,
+        "queue": 32
+      },
+      "results_sha256": "3484e8828e05e38ef7608d0f3a3890869dc7e167de56bec33808fa0584f75798",
+      "image": "lake-local-iceberg:wave1-read_snapshot",
+      "passed": 13,
+      "checks": 13,
+      "source.jsonl_sha256": "4fddaf259a14a83fb24f535d87db72aab30a25d0691faee6e24a595eeec0655d",
+      "progress.jsonl_sha256": "0ddd59af6ee98654cda3aa89362a62f2f85e7bb2ce5ca7108a1e4af36c430db5",
+      "progress_samples": 899,
+      "feedback_ahead_samples": 0,
+      "reads.json_sha256": "ca52afc14c3be7ec0da786115fe313d57cd1a0ca89aa8056f7727b20fcd8839b",
+      "sustained.log_sha256": "0f270229afce9bc4b283d2a08152569e600ba82fcac4e4032b751c7810300ecc",
+      "observed_commit_lag_seconds": {
+        "p50": 5.377373958006501,
+        "p95": 7.404789541964419,
+        "p99": 8.045205791015178,
+        "maximum": 10.197863875015173
+      },
+      "vacuum_calls": 90,
+      "local_compose_sha256": "8ad1d5037d56be410175b84780951e356e7f9404e6fb2531993464103054c066",
+      "local_probe_sha256": "f2f687df3caab349431137f7bc8d7cb129ab545e5b7182a86e2ec2934f3753fb",
+      "unconfigured_exporter_warnings": 832
+    },
+    {
+      "project": "lake-push-probe-20261219-144051-a7a50a33",
+      "scope": "one PostgreSQL instance and database: local WAL -> local journal -> final Iceberg tables",
+      "status": "passed",
+      "results_sha256": "e73f68c467c22db36ef3d4dc9cfcb39e77e6fd0731aac9e8a96d6f5ef5c9aa7e",
+      "image": "lake-local-iceberg:wave1-read_snapshot",
+      "passed": 21,
+      "checks": 21,
+      "local_compose_sha256": "8ad1d5037d56be410175b84780951e356e7f9404e6fb2531993464103054c066",
+      "local_probe_sha256": "f2f687df3caab349431137f7bc8d7cb129ab545e5b7182a86e2ec2934f3753fb",
+      "unconfigured_exporter_warnings": 12
+    },
+    {
+      "project": "lake-push-probe-20261219-144141-1ecce29f",
+      "scope": "Paced 8/s direct WAL trial on seeded mirrors with a reader and scheduled VACUUM.",
+      "mode": "grouped",
+      "status": "passed",
+      "direct_binary_sha256": "139f9fdd8b71996fc1d438e7303c5ef8e1eaf56f8d82f154b2c61196c945abff",
+      "bounded_sql_sha256": "5b35e2275a83329611a610f1f5ec4d393ece279cfa9b37083f1f243b963b4883",
+      "seconds": 900,
+      "bounded": true,
+      "files_before": 258,
+      "files_after": 34,
+      "client_p99_ms": 6.951708986889571,
+      "source_seconds": 899.8830857919529,
+      "drain_seconds": 0.1842168330331333,
+      "read_count": 5285,
+      "split_reads": 0,
+      "generated_wal_bytes": 58758032,
+      "peak_retained_bytes": 2679840,
+      "peak_queue": 34,
+      "peak_files": 262,
+      "final": {
+        "commits": 7200,
+        "publications": 225,
+        "published_lsn": "0/858A580",
+        "feedback_lsn": "0/858A580",
+        "wal_bytes": 140233240,
+        "retained_bytes": 333216,
+        "files": 34,
+        "seconds": 900.0881524589495,
+        "sent": 7200,
+        "queue": 0
+      },
+      "last_sample": {
+        "commits": 7168,
+        "publications": 224,
+        "published_lsn": "0/8554EB0",
+        "feedback_lsn": "0/8554EB0",
+        "wal_bytes": 140010832,
+        "retained_bytes": 1118952,
+        "files": 26,
+        "seconds": 899.4602612919989,
+        "sent": 7196,
+        "queue": 28
+      },
+      "results_sha256": "5ddb7273f7002ab3cd98f2f4c9308f5ce5f09002267ebcb53f106054cb8cd607",
+      "image": "lake-local-iceberg:wave1-read_snapshot",
+      "passed": 14,
+      "checks": 14,
+      "source.jsonl_sha256": "19fa06b7881bd01aae528e8ab15039fd3cc2f845d759a70543a89391de8db26f",
+      "progress.jsonl_sha256": "984db0e7b15290ce02efc673b09e1d47b5d090b2c1bbe77cfa14b9da916db8bf",
+      "progress_samples": 896,
+      "feedback_ahead_samples": 0,
+      "reads.json_sha256": "9c2682d8808031cd6ff2a2c594b76fab852ad0c0065467f065a0781f8b0d6075",
+      "sustained.log_sha256": "6e7388ce10cdd19dc64e8d35b20db2e7466c766c0f09d9d49ac7d05c0ee09eba",
+      "observed_commit_lag_seconds": {
+        "p50": 2.5748257500235923,
+        "p95": 4.43377712497022,
+        "p99": 4.800873000000138,
+        "maximum": 5.041047999984585
+      },
+      "vacuum_calls": 90,
+      "local_compose_sha256": "8ad1d5037d56be410175b84780951e356e7f9404e6fb2531993464103054c066",
+      "local_probe_sha256": "f2f687df3caab349431137f7bc8d7cb129ab545e5b7182a86e2ec2934f3753fb",
+      "unconfigured_exporter_warnings": 925
+    },
+    {
+      "project": "lake-push-probe-20261219-145723-655a2cc0",
+      "scope": "one PostgreSQL instance and database: local WAL -> local journal -> final Iceberg tables",
+      "status": "passed",
+      "results_sha256": "409383130b78ffa9afd57c12453f546a5c5c09acaeabb8082659c2f92e2cd45e",
+      "image": "lake-local-iceberg:wave1-read_snapshot",
+      "passed": 23,
+      "checks": 23,
+      "local_compose_sha256": "041c81a99f484db206170e819de0415234b1cec42942ab248febce2bf6f3a4b7",
+      "local_probe_sha256": "ac6b324b6eb6d4e2ed80a7e31081db0c34c9994ba839878be03b93899ab81905",
+      "unconfigured_exporter_warnings": 0
+    }
+  ],
+  "source_commit": "b6ee34fde9baa9237b942fd74f55ebe4b16fc589",
+  "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e"
+}

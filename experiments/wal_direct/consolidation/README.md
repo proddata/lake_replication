@@ -58,3 +58,25 @@ PUSH_PG_LAKE_IMAGE=lake-local-iceberg:wave2-batch python3 experiments/wal_direct
 The [aged comparison](aged.py) uses 128 committed seed files of 1,000 negative keys per mirror alongside the four positive starting keys. It checks a 32-commit synthetic fold on each side of seeding before creating the slot. It then offers the same 128 real transactions to each fresh stack. A reader compares row counts, key sums and updated counts across mirrors within each statement. A separate client runs VACUUM on both mirrors in sequence starting five seconds into the trial. Automatic target vacuum is disabled to make the intervention repeatable. The [report](../../../docs/performance/wal-direct-grouped.md) explains the limits of the timing and reader checks.
 
 The [rejection fixture](guard_check.py) is a destructive test inside the disposable stack. It changes a target default, alters a source descriptor and swaps private SQL functions with the worker stopped. The [capacity fixture](cap_check.py) patches only the reviewed grouped SQL transaction ceiling and uses the private [worker overlay](../batch_capacity/README.md). Neither technique is a supported operational recovery procedure.
+
+## Validation range, ordered fallback and sustained load
+
+Run from the repository root with the storage references above. The [validation manifest](../../../docs/evidence/2026-12-19-native-range.json) identifies the private images and overlay hashes. Keep these fixtures isolated. They install different SQL overlays in disposable databases.
+
+~~~sh
+PUSH_PG_LAKE_IMAGE=lake-local-iceberg:wave2-guard python3 experiments/wal_direct/consolidation/fallback_check.py
+export PUSH_PG_LAKE_IMAGE=lake-local-iceberg:wave1-read_snapshot
+export WAL_DIRECT_PRELOCK=1 WAL_DIRECT_SELECTIVE_STATS=1 WAL_DIRECT_STATEMENT_SNAPSHOT=1
+python3 experiments/wal_direct/consolidation/range_check.py disjoint overlapping
+python3 experiments/wal_direct/consolidation/scans.py disjoint overlapping
+python3 experiments/wal_direct/consolidation/sustained.py --mode grouped --bounded --seconds 24
+python3 experiments/wal_direct/consolidation/sustained.py --mode ordered --seconds 24
+~~~
+
+Omit --seconds for the 900-second trial. Use --mode grouped alone for unfiltered grouped validation. The sustained harness runs a fixed 8 commits/s schedule with catch-up, samples slot and publication progress approximately once per second and schedules VACUUM of both tables at 5 seconds and every 20 seconds thereafter. A slow pair can skip ticks. Automatic target vacuum is off. Client latency includes psql transport. The trial logs source completions, read results and progress locally for independent analysis.
+
+[Range filtering](bounded.py) derives inclusive bigint bounds separately for each destination from all required starting counts, including canceled keys. Each matching row still contributes to the exact multiplicity test. Widely separated keys can span the full table. The [scan diagnostic](scans.py) repeats the actual dynamic SQL with EXPLAIN ANALYZE inside the function, separate from the timed runs.
+
+[Automatic fallback](fallback.py) classifies before DML. It accepts a single key move with no other mutation of that table, or a single TRUNCATE with at most one following complete insert on that table. The other mirror must pass ordinary fold validation. The entire original window then runs in order under the existing receipt. Other unsupported windows fail closed. The fallback fixture uses the original validation SQL. Combining the overlays and managing writer ownership remain separate work.
+
+After a successful run, pass the local result directory to [lag.py](lag.py) to obtain observed publication delays. For each source response, the script finds the first sample covering its sequence number. It uses the final observation after drain for any remaining commits. Estimates include observation delay, and a publication that beats the client response has zero measured delay. The script rejects incomplete runs, progress regressions and sampled feedback ahead of the publication checkpoint.
