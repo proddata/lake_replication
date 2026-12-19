@@ -111,23 +111,23 @@ pub fn run(
     let base = PathBuf::from(
         env::var("LAKE_DIRECT_SPILL_DIRECTORY").unwrap_or("/tmp/lake-direct-spill".into()),
     );
-    let identity=single_value(&sink.simple_query("SELECT system_identifier||':'||database_oid::text||':'||slot_name FROM lake_direct.stream WHERE id=1")?,"spill identity")?.to_owned();
+    let identity=single_value(&sink.simple_query("SELECT system_identifier||':'||database_oid::text||':'||slot_name FROM lake_direct.stream WHERE id=1").map_err(|error| sink_error(error.into()))?,"spill identity")?.to_owned();
     let mut store = Spill::open(&base, &identity, limit, active_limit, chunk_limit)?;
-    let state=sink.simple_query("UPDATE lake_direct.stream SET replay_lsn=coalesce(replay_lsn,published_lsn) WHERE id=1 RETURNING replay_lsn::text")?;
+    let state=sink.simple_query("UPDATE lake_direct.stream SET replay_lsn=coalesce(replay_lsn,published_lsn) WHERE id=1 RETURNING replay_lsn::text").map_err(|error| sink_error(error.into()))?;
     let mut floor = parse_lsn(single_value(&state, "replay floor")?)?;
-    let valid=sink.simple_query("SELECT (r.confirmed_flush_lsn<=s.replay_lsn AND r.restart_lsn<=s.replay_lsn AND s.replay_lsn<=s.published_lsn)::text FROM lake_direct.stream s JOIN pg_replication_slots r ON r.slot_name=s.slot_name")?;
+    let valid=sink.simple_query("SELECT (r.confirmed_flush_lsn<=s.replay_lsn AND r.restart_lsn<=s.replay_lsn AND s.replay_lsn<=s.published_lsn)::text FROM lake_direct.stream s JOIN pg_replication_slots r ON r.slot_name=s.slot_name").map_err(|error| sink_error(error.into()))?;
     if single_value(&valid, "replay history")? != "true" {
         return Err("slot cannot reconstruct unfinished streamed transactions".into());
     }
     if env::var("LAKE_DIRECT_DEBUG_STREAMING").as_deref() == Ok("1") {
         source
             .simple_query("SET debug_logical_replication_streaming=immediate")
-            .map_err(|e| format!("debug streaming setting: {e}"))?;
+            .map_err(|error| source_error(&source, error))?;
         source
             .simple_query("SET logical_decoding_work_mem='64kB'")
-            .map_err(|e| format!("decoding memory setting: {e}"))?;
+            .map_err(|error| source_error(&source, error))?;
     }
-    source.start_replication(&format!("START_REPLICATION SLOT {} LOGICAL {} (proto_version '4', publication_names {}, streaming 'true')",ident(slot),format_lsn(floor),format!("'{}'",ident(publication).replace('\'', "''")))).map_err(|e|format!("start streamed replication: {e}"))?;
+    source.start_replication(&format!("START_REPLICATION SLOT {} LOGICAL {} (proto_version '4', publication_names {}, streaming 'true')",ident(slot),format_lsn(floor),format!("'{}'",ident(publication).replace('\'', "''")))).map_err(|error| source_error(&source, error))?;
     source.set_read_timeout(Some(Duration::from_millis(100)))?;
     eprintln!(
         "direct_started pid={} streaming=1 replay_lsn={}",
@@ -265,7 +265,7 @@ pub fn run(
                     sql_literal(&(r.replica_identity as char).to_string()),
                     sql_literal(&relation_columns_json(&r))
                 );
-                let valid=sink.simple_query(&format!("SELECT (descriptor={descriptor})::text FROM lake_direct.mapping WHERE source_relation={}::oid",r.id))?;
+                let valid=sink.simple_query(&format!("SELECT (descriptor={descriptor})::text FROM lake_direct.mapping WHERE source_relation={}::oid",r.id)).map_err(|error| sink_error(error.into()))?;
                 if single_value(&valid, "frozen descriptor")? != "true" {
                     return Err("frozen relation descriptor changed".into());
                 }

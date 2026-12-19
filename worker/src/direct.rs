@@ -214,25 +214,38 @@ fn feedback(source: &mut Client, position: u64) -> Result<()> {
 
 fn run() -> Result<()> {
     let mut initial = None;
-    for attempt in 0..=3 {
-        match run_session(&mut initial) {
+    let mut observed_commits = None;
+    let mut failures = 0u32;
+    loop {
+        let before = observed_commits;
+        match run_session(&mut initial, &mut observed_commits) {
             Err(error)
-                if attempt < 3
-                    && (error.is::<SourceDisconnected>()
-                        || error.is::<SinkDisconnected>()
-                        || error.is::<StartupDisconnected>()) =>
+                if error.is::<SourceDisconnected>()
+                    || error.is::<SinkDisconnected>()
+                    || error.is::<StartupDisconnected>() =>
             {
-                // Reacquire ownership and read durable progress before replay or feedback.
-                eprintln!("direct_reconnect attempt={} cause={error}", attempt + 1);
-                std::thread::sleep(Duration::from_millis(500 << attempt));
+                if before
+                    .zip(observed_commits)
+                    .is_some_and(|(old, new)| new > old)
+                {
+                    failures = 0;
+                }
+                if failures == 8 {
+                    return Err(error);
+                }
+                eprintln!("direct_reconnect attempt={} cause={error}", failures + 1);
+                std::thread::sleep(Duration::from_millis((500u64 << failures).min(5000)));
+                failures += 1;
             }
             result => return result,
         }
     }
-    unreachable!()
 }
 
-fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
+fn run_session(
+    initial: &mut Option<direct_writer::Checkpoint>,
+    observed_commits: &mut Option<u64>,
+) -> Result<()> {
     if required("LAKE_DIRECT_EXPERIMENT")? != "1" {
         return Err("explicit experiment opt-in required".into());
     }
@@ -292,24 +305,28 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
             .map_err(startup_error)?;
     // Every publication and replay-floor commit can authorize WAL feedback.
     // Preserve stronger synchronous standby requirements on this session.
-    sink.simple_query("SELECT set_config('synchronous_commit','on',false) WHERE current_setting('synchronous_commit')='off'")?;
+    sink.simple_query("SELECT set_config('synchronous_commit','on',false) WHERE current_setting('synchronous_commit')='off'").map_err(|error| sink_error(error.into()))?;
     // Session ownership survives commits, and is released on process/connection loss.
-    let locked = sink.simple_query(&format!(
-        "SELECT pg_try_advisory_lock(1818321765, {} )::text",
-        if schema == "lake_direct" {
-            "1".into()
-        } else {
-            format!(
-                "({}::regnamespace::oid::bigint - 2147483648)::integer",
-                sql_literal(&schema)
-            )
-        }
-    ))?;
+    let locked = sink
+        .simple_query(&format!(
+            "SELECT pg_try_advisory_lock(1818321765, {} )::text",
+            if schema == "lake_direct" {
+                "1".into()
+            } else {
+                format!(
+                    "({}::regnamespace::oid::bigint - 2147483648)::integer",
+                    sql_literal(&schema)
+                )
+            }
+        ))
+        .map_err(|error| sink_error(error.into()))?;
     if single_value(&locked, "direct stream lock")? != "true" {
         return Err("another direct worker owns this database".into());
     }
     use direct_writer::{Checkpoint, Writer};
-    let checkpoint = direct_writer::Native(&mut sink, &schema).recover()?;
+    let checkpoint = direct_writer::Native(&mut sink, &schema)
+        .recover()
+        .map_err(sink_error)?;
     if let Some(previous) = initial.as_ref() {
         if checkpoint.slot != previous.slot
             || checkpoint.publication != previous.publication
@@ -327,6 +344,7 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
     } else {
         *initial = Some(checkpoint.clone());
     }
+    *observed_commits = Some(checkpoint.commits);
     let Checkpoint {
         slot,
         publication,
@@ -344,14 +362,16 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
         None,
     )
     .map_err(startup_error)?;
-    let identity = source.simple_query("IDENTIFY_SYSTEM")?;
+    let identity = source
+        .simple_query("IDENTIFY_SYSTEM")
+        .map_err(|error| source_error(&source, error))?;
     let identity = identity.first().ok_or("missing source identity")?;
     if identity.first().and_then(Option::as_deref) != Some(system.as_str())
         || identity.get(1).and_then(Option::as_deref) != Some(timeline.as_str())
     {
         return Err("replication connection identity differs from sink".into());
     }
-    let publication_valid = sink.simple_query(&format!("SELECT (NOT p.puballtables AND p.pubinsert AND p.pubupdate AND p.pubdelete AND p.pubtruncate AND NOT p.pubviaroot AND NOT EXISTS(SELECT FROM pg_publication_rel r WHERE r.prpubid=p.oid AND (r.prqual IS NOT NULL OR r.prattrs IS NOT NULL)) AND NOT EXISTS((SELECT prrelid FROM pg_publication_rel WHERE prpubid=p.oid EXCEPT SELECT source_relation::oid FROM {schema}.mapping) UNION ALL (SELECT source_relation::oid FROM {schema}.mapping EXCEPT SELECT prrelid FROM pg_publication_rel WHERE prpubid=p.oid)) AND EXISTS(SELECT FROM {schema}.mapping))::text FROM pg_publication p JOIN {schema}.stream s ON s.publication=p.pubname"))?;
+    let publication_valid = sink.simple_query(&format!("SELECT (NOT p.puballtables AND p.pubinsert AND p.pubupdate AND p.pubdelete AND p.pubtruncate AND NOT p.pubviaroot AND NOT EXISTS(SELECT FROM pg_publication_rel r WHERE r.prpubid=p.oid AND (r.prqual IS NOT NULL OR r.prattrs IS NOT NULL)) AND NOT EXISTS((SELECT prrelid FROM pg_publication_rel WHERE prpubid=p.oid EXCEPT SELECT source_relation::oid FROM {schema}.mapping) UNION ALL (SELECT source_relation::oid FROM {schema}.mapping EXCEPT SELECT prrelid FROM pg_publication_rel WHERE prpubid=p.oid)) AND EXISTS(SELECT FROM {schema}.mapping))::text FROM pg_publication p JOIN {schema}.stream s ON s.publication=p.pubname")).map_err(|error| sink_error(error.into()))?;
     if single_value(&publication_valid, "explicit unfiltered publication")? != "true" {
         return Err("prototype requires an exact, unfiltered application-table publication".into());
     }
@@ -359,7 +379,8 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
         sink.simple_query(&format!(
             "SET pg_lake_table.lab_crash_point={}",
             sql_literal(&point)
-        ))?;
+        ))
+        .map_err(|error| sink_error(error.into()))?;
     }
     if env::var("LAKE_DIRECT_STREAMING").as_deref() == Ok("1") {
         return direct_stream::run(
@@ -373,7 +394,7 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
             max_bytes,
         );
     }
-    let replay = sink.simple_query(&format!("SELECT (replay_lsn IS NULL OR replay_lsn=published_lsn)::text FROM {schema}.stream WHERE id=1"))?;
+    let replay = sink.simple_query(&format!("SELECT (replay_lsn IS NULL OR replay_lsn=published_lsn)::text FROM {schema}.stream WHERE id=1")).map_err(|error| sink_error(error.into()))?;
     if single_value(&replay, "stream replay boundary")? != "true" {
         return Err("unfinished streamed transaction requires streaming recovery".into());
     }
@@ -381,7 +402,7 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
     let mut relation_sizes = HashMap::new();
     // No streaming into durable staging: oversized committed transactions fail
     // the buffer limits below. pgoutput retains WAL; no spill is acknowledged.
-    source.start_replication(&format!("START_REPLICATION SLOT {} LOGICAL {} (proto_version '1', publication_names {}, streaming 'false')",ident(&slot),format_lsn(published),format!("'{}'", ident(&publication).replace('\'', "''"))))?;
+    source.start_replication(&format!("START_REPLICATION SLOT {} LOGICAL {} (proto_version '1', publication_names {}, streaming 'false')",ident(&slot),format_lsn(published),format!("'{}'", ident(&publication).replace('\'', "''")))).map_err(|error| source_error(&source, error))?;
     if max_commits == 0 {
         feedback(&mut source, published)?;
         return Ok(());
@@ -446,7 +467,7 @@ fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
                             sql_literal(&(relation.replica_identity as char).to_string()),
                             sql_literal(&relation_columns_json(&relation))
                         );
-                        let valid=sink.simple_query(&format!("SELECT (descriptor={descriptor})::text FROM {schema}.mapping WHERE source_relation={}::oid",relation.id))?;
+                        let valid=sink.simple_query(&format!("SELECT (descriptor={descriptor})::text FROM {schema}.mapping WHERE source_relation={}::oid",relation.id)).map_err(|error| sink_error(error.into()))?;
                         if single_value(&valid, "frozen relation descriptor")? != "true" {
                             return Err("frozen relation descriptor changed".into());
                         }

@@ -72,6 +72,8 @@ The [N9 concurrency model](../qualification/native-direct-followup.md#stop-takeo
 
 - [ ] **N9 · Implement managed subscription lifecycle** (D, N4 + N8). Integrator allocates migrations and extension edits. D owns the supervisor, launcher integration and direct management fixtures. Replace singleton assumptions, wire explicit opt-in, generation fencing inside each publishing transaction, credential rotation, stop, restart, drop, status and upgrade. Coordinate direct call sites with A before merge. Test two subscriptions, stale worker takeover, blocked publication during stop, denied access, slot loss and restart with a non-superuser login. Reject unsupported catalog and mode changes. Follow the [security roadmap](security.md) for trust boundaries.
 
+The [repeated-disconnect and fenced grouped fixtures](../qualification/native-direct-followup.md#repeated-disconnects-and-fenced-grouped-publication) passed with the experimental worker and controller. N5 and N9 remain open for packaged generation fencing and automatic storage recovery.
+
 ## Wave 3 · qualify the integrated candidate
 
 - [ ] **N10 · Protect the application database** (C, N7 + N9). Own pressure and outage fixtures, direct admission and pressure telemetry. Budget memory, spill disk, retained WAL and copy work per subscription and in aggregate. Expose lag, replay floor, slot health, limits and recovery actions. Test overlapping large transactions, contention, storage outage, spill exhaustion and slot invalidation. Pausing a worker alone cannot bound WAL. Verify alerts, application headroom, safe stop, catch-up and explicit rebuild after history loss. Never skip unpublished changes to relieve pressure.

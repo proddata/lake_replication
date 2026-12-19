@@ -121,3 +121,18 @@ Both variants preserved their publication checkpoint and feedback during storage
 | Streamed storage outage and WAL loss | lake-push-probe-20261219-154433-08f9adf9 | 8b5f9ec9c39369db7cd0c586443f3ce845118f21b7cbf72ebf264c9a8c69cf76 |
 | Ordinary storage outage and WAL loss | lake-push-probe-20261219-154537-577afc72 | 1b64b0bcef9e8707b22c49f27b1ca4fcc5f9c6ed130f31ca13920637bab22c0b |
 | Single-instance journal | lake-push-probe-20261219-154558-ad04775e | 9341b7c0b18f310c2f5df2d645d52c277d3b9a02c4009f3cb0c15916634d8805 |
+
+## Repeated disconnects and fenced grouped publication
+
+The direct worker allows eight consecutive reconnects with exponential backoff from 500 ms capped at five seconds. A verified advance in the durable commit counter resets the failure streak. Session initialization and descriptor lookups route transport failures through the same recovery loop. Every restart retains the original invocation's commit budget and revalidates ownership and WAL history.
+
+The arm64 recovery-policy image manifest is sha256:937f69ab2f261c7a7c9f4cfc729385e0bf6b26031bb47927f3bc1e1e11ae8114. It was built from 80137ef with the reconnect changes over direct-outage-current and used the same pinned storage. The source SHA-256 values for direct.rs and direct_stream.rs are 0480b354f2bb955ee97a4dbd9e749c7cb4645cf025dcde28372eec599ed60186 and 57e0ca59470116d7ecdb38f521d2fcb74efebc4f7a72711b88fee24b3cbe9626.
+
+| Passing fixture | Local qualification run | Results SHA-256 |
+| --- | --- | --- |
+| Sink loss before commit | lake-push-probe-20261219-154758-56094a33 | e5e411e029ed1f27eeba43f2bed6768a899cdc68c2f5b804574644a4d2493a3c |
+| Four sender losses and PostgreSQL crash recovery | lake-push-probe-20261219-154818-a7e1940d | 87b73b081e2c3a6230157fa27fe53eb4f1e07880bef41fe19ecf36783e4b4183 |
+| Single-instance journal | lake-push-probe-20261219-154845-0b2e5908 | 6a673d7f25b40e0e8e28044e7dbcc8dc2f1b26c324a88b2f3785c5cdd8ebfa56 |
+| Grouped publication with scoped generation grants | lake-push-probe-20261219-155109-a9d272a7 | 37a75c407139a87e831bd5a921c78adce2b64c9976ccf5bfc5153d8832ec01c5 |
+
+The original worker recovered buffered WAL after the PostgreSQL postmaster restarted its processes following a backend crash. The fenced fixture used non-superuser generation-bound sink logins, a separate source replication login and a privileged function owner. It rejected cross-stream progress reads, direct mirror and progress writes, unfenced publication and the stale generation. The new generation applied ordered fallback once and feedback caught up to the durable checkpoint. The fixture uses disposable controller provisioning. Packaged launcher integration remains open.

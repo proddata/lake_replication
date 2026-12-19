@@ -2,11 +2,11 @@
 """Terminate an ordinary direct publisher after apply and before commit."""
 import sys
 
-from wal_direct_coalescing import CoalescingProbe
+from direct_reconnect import Reconnect
 from session import Session
 
 
-class SinkLoss(CoalescingProbe):
+class SinkLoss(Reconnect):
     def exercise(self):
         self.bootstrap()
         self.sql("INSERT INTO a VALUES(1,'baseline',NULL)")
@@ -38,9 +38,16 @@ class SinkLoss(CoalescingProbe):
                 self.wait(f'SELECT count(*) FROM ({blocked}) AS publisher', '1', timeout=20)
                 self.check('terminated blocked publication session', self.value(
                     f'SELECT pg_terminate_backend(pid,5000) FROM ({blocked}) AS publisher'), 't')
-                self.check('worker exits on sink loss', process.wait(timeout=15) != 0, True)
-                self.check('worker reports failed publication',
-                           'direct publication failed' in path.read_text(), True)
+                self.wait_log(process, path, 'direct_reconnect attempt=1')
+                self.check('checkpoint survives rollback', self.state(), checkpoint)
+                self.check('counters survive rollback', self.counts(), counts)
+                self.check('update rolled back', self.value('SELECT note FROM iceberg_mirror.a'), 'baseline')
+                self.check('insert rolled back', self.value('SELECT count(*) FROM iceberg_mirror.b'), '0')
+                self.check('failed batch remains unacknowledged', self.value(f"""SELECT
+                    confirmed_flush_lsn <= '{checkpoint}'::pg_lsn FROM pg_replication_slots
+                    WHERE slot_name='wal_direct_slot'"""), 't')
+                barrier.query('SELECT pg_advisory_unlock(1818321765,2)')
+                self.finish(process, log)
             finally:
                 if process.poll() is None:
                     process.kill()
@@ -49,19 +56,8 @@ class SinkLoss(CoalescingProbe):
         finally:
             barrier.close()
 
-        self.check('checkpoint survives rollback', self.state(), checkpoint)
-        self.check('counters survive rollback', self.counts(), counts)
-        self.check('update rolled back', self.value('SELECT note FROM iceberg_mirror.a'), 'baseline')
-        self.check('insert rolled back', self.value('SELECT count(*) FROM iceberg_mirror.b'), '0')
-        self.check('failed batch remains unacknowledged', self.value(f'''SELECT
-            confirmed_flush_lsn <= '{checkpoint}'::pg_lsn FROM pg_replication_slots
-            WHERE slot_name='wal_direct_slot' '''), 't')
-        self.wait("SELECT active FROM pg_replication_slots WHERE slot_name='wal_direct_slot'", 'f')
-        self.sql('''DROP FUNCTION lake_direct.publish(pg_lsn,pg_lsn,pg_lsn,jsonb,bigint);
-            ALTER FUNCTION lake_direct.publish_before_sink_loss(pg_lsn,pg_lsn,pg_lsn,jsonb,bigint)
-            RENAME TO publish;''')
-        self.run_group(1)
-        self.check('restart publishes original transaction exactly once', self.counts(), (2, 2))
+        self.equal()
+        self.check('same worker publishes original transaction once', self.counts(), (2, 2))
         self.wait('SELECT confirmed_flush_lsn=published_lsn FROM pg_replication_slots '
                   'JOIN lake_direct.stream USING (slot_name)', 't', timeout=10)
         self.check('feedback catches up to durable publication', self.feedback(), self.state())
