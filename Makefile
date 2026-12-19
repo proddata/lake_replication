@@ -370,6 +370,10 @@ local-iceberg-wal-direct-snapshot-test:
 local-iceberg-wal-direct-streaming-test:
 	python3 tests/local_iceberg/wal_direct_streaming.py
 
+.PHONY: local-iceberg-wal-direct-contract-test
+local-iceberg-wal-direct-contract-test:
+	python3 tests/local_iceberg/direct_contract_recovery.py
+
 .PHONY: local-iceberg-wal-direct-outages-test
 local-iceberg-wal-direct-outages-test:
 	python3 tests/local_iceberg/wal_direct_outages.py

@@ -14,17 +14,11 @@ import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
-from wal_direct import DirectProbe, ROOT
+from wal_direct import DirectProbe
 from session import Session
 
 
 class RecoveryContract(DirectProbe):
-    def provenance(self):
-        super().provenance()
-        gitlink = self.command(['git', '-C', str(ROOT), 'ls-tree', 'HEAD',
-                                'vendor/pg_lake']).stdout.split()
-        self.evidence['pg_lake_revision'] = gitlink[2]
-
     def progress(self, phase):
         observed = json.loads(self.value("""
             SELECT json_build_object(
