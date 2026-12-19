@@ -120,7 +120,7 @@ fn flush(
         direct_writer::Input::Batch(batch),
         published,
         &mut || {
-            source.standby_status(safe)?;
+            feedback(source, safe)?;
             Ok(safe)
         },
     )?
@@ -129,7 +129,7 @@ fn flush(
     if env::var("LAKE_DIRECT_EXIT_BEFORE_FEEDBACK").as_deref() == Ok("1") {
         return Err("injected exit after publication before feedback".into());
     }
-    source.standby_status(*published)?;
+    feedback(source, *published)?;
     eprintln!(
         "direct_published end_lsn={} transactions={} rows={} bytes={} reason={reason}",
         format_lsn(*published),
@@ -141,7 +141,48 @@ fn flush(
     Ok(())
 }
 
+#[derive(Debug)]
+struct SourceDisconnected(WireError);
+
+impl std::fmt::Display for SourceDisconnected {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "replication connection lost: {}", self.0)
+    }
+}
+impl std::error::Error for SourceDisconnected {}
+
+fn source_error(source: &Client, error: WireError) -> Box<dyn std::error::Error> {
+    if matches!(&error, WireError::Io(e) if matches!(e.kind(), ErrorKind::UnexpectedEof |
+        ErrorKind::BrokenPipe | ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted))
+        || matches!(&error, WireError::Server(_) if source.last_query_sqlstate() == Some("57P01"))
+    {
+        SourceDisconnected(error).into()
+    } else {
+        error.into()
+    }
+}
+
+fn feedback(source: &mut Client, position: u64) -> Result<()> {
+    source
+        .standby_status(position)
+        .map_err(|error| source_error(source, error))
+}
+
 fn run() -> Result<()> {
+    let mut initial = None;
+    for attempt in 0..=3 {
+        match run_session(&mut initial) {
+            Err(error) if attempt < 3 && error.is::<SourceDisconnected>() => {
+                eprintln!("direct_reconnect attempt={} cause={error}", attempt + 1);
+                std::thread::sleep(Duration::from_millis(500 << attempt));
+            }
+            result => return result,
+        }
+    }
+    unreachable!()
+}
+
+fn run_session(initial: &mut Option<direct_writer::Checkpoint>) -> Result<()> {
     if required("LAKE_DIRECT_EXPERIMENT")? != "1" {
         return Err("explicit experiment opt-in required".into());
     }
@@ -153,7 +194,7 @@ fn run() -> Result<()> {
     let database = required("LAKE_DIRECT_DATABASE")?;
     let user = required("LAKE_DIRECT_USER")?;
     let password = env::var("LAKE_DIRECT_PASSWORD").ok();
-    let max_commits: u64 = env::var("LAKE_DIRECT_MAX_COMMITS")
+    let mut max_commits: u64 = env::var("LAKE_DIRECT_MAX_COMMITS")
         .unwrap_or("1".into())
         .parse()?;
     let max_rows: usize = env::var("LAKE_DIRECT_MAX_ROWS")
@@ -186,13 +227,32 @@ fn run() -> Result<()> {
         return Err("another direct worker owns this database".into());
     }
     use direct_writer::{Checkpoint, Writer};
+    let checkpoint = direct_writer::Native(&mut sink).recover()?;
+    if let Some(previous) = initial.as_ref() {
+        if checkpoint.slot != previous.slot
+            || checkpoint.publication != previous.publication
+            || checkpoint.system != previous.system
+            || checkpoint.timeline != previous.timeline
+            || checkpoint.published < previous.published
+        {
+            return Err("direct stream identity or progress changed during reconnect".into());
+        }
+        max_commits = checkpoint
+            .commits
+            .checked_sub(previous.commits)
+            .and_then(|n| max_commits.checked_sub(n))
+            .ok_or("direct commit counter changed during reconnect")?;
+    } else {
+        *initial = Some(checkpoint.clone());
+    }
     let Checkpoint {
         slot,
         publication,
         mut published,
         system,
         timeline,
-    } = direct_writer::Native(&mut sink).recover()?;
+        ..
+    } = checkpoint;
     let mut source =
         Client::connect_secure(&address, &user, &database, true, password.as_deref(), None)?;
     let identity = source.simple_query("IDENTIFY_SYSTEM")?;
@@ -233,6 +293,10 @@ fn run() -> Result<()> {
     // No streaming into durable staging: oversized committed transactions fail
     // the buffer limits below. pgoutput retains WAL; no spill is acknowledged.
     source.start_replication(&format!("START_REPLICATION SLOT {} LOGICAL {} (proto_version '1', publication_names {}, streaming 'false')",ident(&slot),format_lsn(published),format!("'{}'", ident(&publication).replace('\'', "''"))))?;
+    if max_commits == 0 {
+        feedback(&mut source, published)?;
+        return Ok(());
+    }
     if interval_ms > 0 {
         source.set_read_timeout(Some(Duration::from_millis(interval_ms.min(100))))?;
     }
@@ -259,17 +323,17 @@ fn run() -> Result<()> {
                 if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) =>
             {
                 if last_feedback.elapsed() >= Duration::from_secs(1) {
-                    source.standby_status(published)?;
+                    feedback(&mut source, published)?;
                     last_feedback = Instant::now();
                 }
                 continue;
             }
-            Err(error) => return Err(error.into()),
+            Err(error) => return Err(source_error(&source, error)),
         };
         match frame.first() {
             Some(b'k') if frame.len() == 18 => {
                 if frame[17] != 0 {
-                    source.standby_status(published)?;
+                    feedback(&mut source, published)?;
                 }
             }
             Some(b'w') if frame.len() >= 25 => {
@@ -306,7 +370,7 @@ fn run() -> Result<()> {
                     Message::Commit(commit) => {
                         let transaction = assembler.commit(commit)?;
                         if transaction.end_lsn <= published {
-                            source.standby_status(published)?;
+                            feedback(&mut source, published)?;
                             continue;
                         }
                         if batch.len() > 0 && transaction.end_lsn <= batch.end_lsn {

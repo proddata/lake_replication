@@ -26,12 +26,14 @@ pub(super) struct Stats {
     pub chunks: u64,
 }
 
+#[derive(Clone)]
 pub(super) struct Checkpoint {
     pub slot: String,
     pub publication: String,
     pub published: u64,
     pub system: String,
     pub timeline: String,
+    pub commits: u64,
 }
 
 pub(super) trait Writer {
@@ -70,7 +72,7 @@ pub(super) fn publish(
 pub(super) struct Native<'a>(pub &'a mut Client);
 impl Writer for Native<'_> {
     fn recover(&mut self) -> Result<Checkpoint> {
-        let state = self.0.simple_query("SELECT s.slot_name::text,s.publication::text,s.published_lsn::text,s.system_identifier,s.timeline::text FROM lake_direct.stream s JOIN pg_replication_slots r ON r.slot_name=s.slot_name WHERE s.id=1 AND r.plugin='pgoutput' AND r.database=current_database() AND NOT r.active AND r.invalidation_reason IS NULL AND r.restart_lsn<=s.published_lsn AND r.confirmed_flush_lsn<=s.published_lsn AND s.system_identifier=(pg_control_system()).system_identifier::text AND s.timeline=(pg_control_checkpoint()).timeline_id AND s.database_oid=(SELECT oid FROM pg_database WHERE datname=current_database())")?;
+        let state = self.0.simple_query("SELECT s.slot_name::text,s.publication::text,s.published_lsn::text,s.system_identifier,s.timeline::text,s.commits::text FROM lake_direct.stream s JOIN pg_replication_slots r ON r.slot_name=s.slot_name WHERE s.id=1 AND r.plugin='pgoutput' AND r.database=current_database() AND NOT r.active AND r.invalidation_reason IS NULL AND r.restart_lsn<=s.published_lsn AND r.confirmed_flush_lsn<=s.published_lsn AND s.system_identifier=(pg_control_system()).system_identifier::text AND s.timeline=(pg_control_checkpoint()).timeline_id AND s.database_oid=(SELECT oid FROM pg_database WHERE datname=current_database())")?;
         let row = state
             .first()
             .ok_or("slot/history/identity cannot resume from direct checkpoint")?;
@@ -88,6 +90,7 @@ impl Writer for Native<'_> {
             published,
             system: field(3)?.to_owned(),
             timeline: field(4)?.to_owned(),
+            commits: field(5)?.parse()?,
         })
     }
     fn commit(
@@ -236,6 +239,7 @@ mod tests {
                 published: self.durable,
                 system: "1".into(),
                 timeline: "1".into(),
+                commits: 0,
             })
         }
         fn commit(

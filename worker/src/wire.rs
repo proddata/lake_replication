@@ -469,12 +469,16 @@ impl Client {
     }
 
     pub fn read_copy_data(&mut self) -> Result<Vec<u8>, Error> {
+        self.last_query_sqlstate = None;
         loop {
             let (tag, body) = self.read_message()?;
             match tag {
                 b'd' => return Ok(body),
                 b'N' => {}
-                b'E' => return Err(Error::Server(error_message(&body))),
+                b'E' => {
+                    self.last_query_sqlstate = error_sqlstate(&body);
+                    return Err(Error::Server(error_message(&body)));
+                }
                 other => {
                     return Err(Error::Protocol(format!(
                         "unexpected replication message {other:#x}"

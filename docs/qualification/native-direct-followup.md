@@ -37,3 +37,11 @@ Both mirrors matched their source tables with EXCEPT ALL in both directions. Eac
 In grouped mode a rolled-back SQL test rejected invalid chains, missing keys, a canceled insert on an existing key, incomplete updates, changed keys and TRUNCATE. A fully canceled batch advanced counters. An exact retry returned without reapplication. Changes to the original payload with the same final effect, previous position, commit position or transaction count failed. A separate worker exit after publication left feedback behind. Restart applied the next transaction once and preserved exact rows.
 
 Exclusive mirror access is assumed. The stream row serializes cooperating publishers only. Managed ownership, power loss, large mirrors, streamed transactions, reader visibility during maintenance and five-minute publication remain unqualified.
+
+## WAL sender reconnect
+
+The ordinary direct worker now retries recognized replication read or feedback disconnects up to three times per invocation, with backoff. Each session reacquires the existing ownership lock and rechecks slot history, identity and publication before replay. The original commit budget is reduced by durable progress. Sink errors and streamed recovery retain their existing behavior.
+
+The [reconnect fixture](../../tests/local_iceberg/direct_reconnect.py) terminated the PostgreSQL WAL sender with buffered changes and again during a publication whose SQL transaction still committed. The same process resumed in both cases, preserved the commit budget, matched both mirrors and kept feedback within durable progress. The [combined fixture](../../experiments/wal_direct/consolidation/combined_check.py) exercised grouped publication, range validation and narrow ordered fallback on the same rebuilt image. The packaged journal regression passed. See the [run manifest](../evidence/2026-12-19-native-reconnect.json).
+
+The reconnect test uses a healthy sink and does not qualify whole-server downtime, a lost sink COMMIT reply, repeated failures past the retry budget or managed generation fencing.
