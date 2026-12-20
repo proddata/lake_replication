@@ -120,3 +120,112 @@ SELECT pressure.*,
 FROM pressure;
 REVOKE ALL ON lake_replication.native_subscription_status FROM PUBLIC;
 GRANT SELECT ON lake_replication.native_subscription_status TO lake_replication_admin;
+
+CREATE TABLE lake_replication.native_wal_pressure_limits (
+    id boolean PRIMARY KEY CHECK (id),
+    warning_bytes bigint CHECK (warning_bytes > 0),
+    critical_bytes bigint CHECK (critical_bytes > 0),
+    CHECK (warning_bytes < critical_bytes)
+);
+INSERT INTO lake_replication.native_wal_pressure_limits (id) VALUES (true);
+REVOKE ALL ON lake_replication.native_wal_pressure_limits FROM PUBLIC;
+
+CREATE FUNCTION lake_replication.set_native_wal_pressure_limits(p_warning_bytes bigint, p_critical_bytes bigint)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    IF p_warning_bytes <= 0 OR p_critical_bytes <= 0 OR p_warning_bytes >= p_critical_bytes THEN
+        RAISE EXCEPTION 'invalid aggregate WAL pressure limits' USING ERRCODE='22023';
+    END IF;
+    UPDATE lake_replication.native_wal_pressure_limits
+    SET warning_bytes=p_warning_bytes, critical_bytes=p_critical_bytes WHERE id;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.set_native_wal_pressure_limits(bigint,bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION lake_replication.set_native_wal_pressure_limits(bigint,bigint) TO lake_replication_admin;
+
+-- Each scope has one oldest restart position. Cluster scope also accounts for
+-- physical slots, unrelated logical slots and slots awaiting drop cleanup.
+CREATE VIEW lake_replication.native_wal_pressure AS
+WITH slots AS MATERIALIZED (
+    SELECT slot_name, slot_type, datoid, plugin, temporary, restart_lsn, wal_status,
+           invalidation_reason, confirmed_flush_lsn, safe_wal_size
+    FROM pg_catalog.pg_replication_slots
+), registered AS MATERIALIZED (
+    SELECT n.slot_name, n.running, s.restart_lsn, s.safe_wal_size,
+           CASE WHEN s.invalidation_reason IS NOT NULL OR s.wal_status='lost' THEN 'invalidated'
+                WHEN n.slot_state <> 'ready' THEN 'unknown'
+                WHEN s.slot_name IS NULL THEN 'missing'
+                WHEN s.plugin IS DISTINCT FROM 'pgoutput' OR s.datoid IS DISTINCT FROM n.database_oid
+                  OR s.temporary THEN 'invalid_binding'
+                WHEN s.wal_status='unreserved' THEN 'unreserved'
+                WHEN s.restart_lsn IS NULL OR s.confirmed_flush_lsn IS NULL
+                  OR s.wal_status IS NULL THEN 'unknown'
+                ELSE 'ready' END AS health
+    FROM lake_replication.native_registration n
+    LEFT JOIN slots s USING (slot_name)
+), counts AS (
+    SELECT count(*) AS native_registrations,
+           count(*) FILTER (WHERE NOT running AND health IN ('ready','unreserved')) AS stopped_native_slots,
+           count(*) FILTER (WHERE health='missing') AS missing_native_slots,
+           count(*) FILTER (WHERE health='invalid_binding') AS invalid_native_bindings,
+           count(*) FILTER (WHERE health='invalidated') AS invalidated_native_slots,
+           count(*) FILTER (WHERE health='unknown') AS unknown_native_slots,
+           min(safe_wal_size) FILTER (WHERE health IN ('ready','unreserved')) AS min_native_safe_wal_size
+    FROM registered
+), cluster_counts AS (
+    SELECT count(*) AS cluster_slots,
+           count(*) FILTER (WHERE slot_type='physical') AS physical_slots,
+           count(*) FILTER (WHERE invalidation_reason IS NOT NULL OR wal_status='lost') AS invalidated_cluster_slots,
+           count(*) FILTER (WHERE invalidation_reason IS NULL AND wal_status='unreserved') AS unreserved_cluster_slots,
+           count(*) FILTER (WHERE invalidation_reason IS NULL AND wal_status IS DISTINCT FROM 'lost'
+                            AND (restart_lsn IS NULL OR wal_status IS NULL)) AS unknown_cluster_slots,
+           min(safe_wal_size) FILTER (WHERE invalidation_reason IS NULL AND wal_status IN ('reserved','extended','unreserved'))
+               AS min_cluster_safe_wal_size
+    FROM slots
+), sample AS MATERIALIZED (
+    SELECT CASE WHEN NOT pg_is_in_recovery() THEN pg_current_wal_insert_lsn() END AS current_lsn
+), distances AS (
+    SELECT sample.current_lsn, n.slot_name AS oldest_native_slot, n.restart_lsn AS oldest_native_restart_lsn,
+           c.slot_name AS oldest_cluster_slot, c.slot_type AS oldest_cluster_slot_type,
+           c.wal_status AS oldest_cluster_wal_status, c.restart_lsn AS oldest_cluster_restart_lsn,
+           CASE WHEN sample.current_lsn >= n.restart_lsn
+                THEN pg_wal_lsn_diff(sample.current_lsn,n.restart_lsn)::bigint END AS native_retained_wal_bytes,
+           CASE WHEN sample.current_lsn >= c.restart_lsn
+                THEN pg_wal_lsn_diff(sample.current_lsn,c.restart_lsn)::bigint END AS cluster_retained_wal_bytes
+    FROM sample
+    LEFT JOIN LATERAL (
+        SELECT slot_name, restart_lsn FROM registered
+        WHERE restart_lsn IS NOT NULL AND health IN ('ready','unreserved')
+        ORDER BY restart_lsn, slot_name LIMIT 1
+    ) n ON true
+    LEFT JOIN LATERAL (
+        SELECT slot_name, slot_type, wal_status, restart_lsn FROM slots
+        WHERE restart_lsn IS NOT NULL AND invalidation_reason IS NULL
+          AND wal_status IN ('reserved','extended','unreserved')
+        ORDER BY restart_lsn, slot_name LIMIT 1
+    ) c ON true
+), pressure AS (
+    SELECT distances.*, counts.*, cluster_counts.*, limits.warning_bytes, limits.critical_bytes,
+           CASE WHEN current_lsn IS NULL THEN 'unknown'
+                WHEN missing_native_slots + invalidated_native_slots + invalid_native_bindings > 0
+                  OR invalidated_cluster_slots + unreserved_cluster_slots > 0
+                  OR cluster_retained_wal_bytes >= limits.critical_bytes THEN 'critical'
+                WHEN cluster_retained_wal_bytes >= limits.warning_bytes THEN 'warning'
+                WHEN unknown_native_slots + unknown_cluster_slots > 0
+                  OR (oldest_cluster_restart_lsn IS NOT NULL AND cluster_retained_wal_bytes IS NULL) THEN 'unknown'
+                WHEN oldest_cluster_restart_lsn IS NULL THEN 'no_retention_observed'
+                ELSE 'normal' END AS pressure_state
+    FROM distances CROSS JOIN counts CROSS JOIN cluster_counts
+    CROSS JOIN lake_replication.native_wal_pressure_limits limits
+)
+SELECT pressure.*,
+       CASE WHEN current_lsn IS NULL THEN 'inspect slot retention on the primary'
+            WHEN missing_native_slots + invalidated_native_slots + invalid_native_bindings > 0
+                THEN 'inspect native subscription status and verify history before rebuilding explicitly'
+            WHEN pressure_state='critical'
+                THEN 'inspect slot health and publication, and check WAL filesystem headroom immediately'
+            WHEN pressure_state='warning' THEN 'inspect the oldest slot and check WAL filesystem headroom'
+            WHEN pressure_state='unknown' THEN 'check slot provisioning and inspect each slot with unknown retention'
+       END AS recovery_action
+FROM pressure;
+REVOKE ALL ON lake_replication.native_wal_pressure FROM PUBLIC;
+GRANT SELECT ON lake_replication.native_wal_pressure TO lake_replication_admin;

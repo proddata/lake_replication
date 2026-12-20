@@ -19,6 +19,31 @@ FROM lake_replication.native_subscription_status;
 - The supervisor samples the CDC child’s Linux resident memory from procfs after startup and about every ten seconds. Check the sample time, PID and generation. Samples can be stale after a restart or stop. A missing measurement is unknown. Managed streaming is disabled, so there is no managed streamed spill budget. Snapshot work, PostgreSQL memory, temporary files and pgduck have separate resource costs.
 - Counters reflect the scoped publication receipt. The mean includes earlier publications in that registration. Service failures count supervisor reports. Internal worker retries can occur without a service failure. A stopped subscription can still retain WAL and reach critical pressure.
 
+### Cluster slot retention
+
+The trusted administrator can inspect native registrations and cluster-wide slot retention together.
+
+~~~sql
+SELECT oldest_native_slot, native_retained_wal_bytes, stopped_native_slots,
+       oldest_cluster_slot, oldest_cluster_slot_type, cluster_retained_wal_bytes,
+       min_native_safe_wal_size, min_cluster_safe_wal_size, unknown_cluster_slots,
+       missing_native_slots, invalidated_native_slots, unreserved_cluster_slots,
+       pressure_state, recovery_action
+FROM lake_replication.native_wal_pressure;
+~~~
+
+The native distance starts at the oldest usable restart position among registered slots, including stopped subscriptions. The cluster distance starts at the oldest observed restart position among retaining slots, including physical slots and logical slots in other databases. Each scope counts an overlapping WAL range once. These are LSN distances. Measure free space on the filesystem that holds pg_wal separately. Checkpoints, archiving and PostgreSQL retention settings can also affect space use. An unreserved slot may lose its required WAL at a checkpoint. The minimum safe WAL size summarizes slots with a finite reported value. Check the individual slot to interpret a null value.
+
+The cluster view reports unknown observations explicitly. A missing restart position can also be expected for a newly created physical slot that has never reserved WAL. The state no_retention_observed means no slot had a usable restart position and the view found no unknown or unhealthy slots. Inspect native status and pg_replication_slots to diagnose individual slots.
+
+Set optional cluster-distance alerts independently of the per-subscription alerts. Pass NULL to leave a threshold unset.
+
+~~~sql
+SELECT lake_replication.set_native_wal_pressure_limits(268435456, 536870912);
+~~~
+
+The view and these thresholds are observational. They leave slot state and WAL feedback untouched.
+
 ## Configure admission
 
 The following examples use a two-subscription ceiling and 16 MiB of aggregate CDC buffer reservations. Choose values for the actual host. Run configuration operations separately from long transactions.
