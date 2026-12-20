@@ -105,12 +105,16 @@ fn run() -> Result<()> {
         password.as_deref(),
         None,
     )?;
-    if env::var("LAKE_PUBLICATION_MODE").as_deref() == Ok("native") {
+    let managed = if env::var("LAKE_PUBLICATION_MODE").as_deref() == Ok("native") {
+        let subscription: i64 = env::var("LAKE_SUBSCRIPTION_ID")?.parse()?;
         let generation: i64 = env::var("LAKE_CONFIG_GENERATION")?.parse()?;
         sink.simple_query(&format!(
             "SELECT set_config('lake_replication.native_generation','{generation}',false)"
         ))?;
-    }
+        Some((subscription, generation))
+    } else {
+        None
+    };
     let recovery = sink.simple_query("SELECT pg_is_in_recovery()::text")?;
     if single_value(&recovery, "snapshot primary admission")? != "false" {
         return Err("direct bootstrap requires a PostgreSQL primary".into());
@@ -236,6 +240,13 @@ fn run() -> Result<()> {
                 .and_then(Option::as_deref)
                 .ok_or("missing source lock")?,
         )?;
+    }
+    if let Some((subscription, generation)) = managed {
+        let reserved = sink.simple_query(&format!(
+            "SELECT lake_replication.reserve_native_snapshot({subscription},{generation})::text"
+        ))?;
+        let estimated_bytes = single_value(&reserved, "native snapshot reservation")?;
+        eprintln!("direct_snapshot_reserved estimated_copy_bytes={estimated_bytes}");
     }
     let mut owner = Client::connect_named_secure(
         &address,

@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Exercise snapshot admission, cancellation and continuation on the installed bundle."""
+import json
+import sys
+
+from managed_native_budget import ManagedNativeBudget
+
+
+class SnapshotBudget(ManagedNativeBudget):
+    def exercise(self):
+        self.install()
+        self.sql('''CREATE ROLE budget_source LOGIN REPLICATION;
+            CREATE ROLE budget_a_worker LOGIN;
+            CREATE ROLE budget_b_worker LOGIN;
+            CREATE TABLE budget_source_rows (id bigint PRIMARY KEY,note text);
+            INSERT INTO budget_source_rows VALUES (1,'snapshot');
+            CREATE PUBLICATION budget_pub FOR TABLE budget_source_rows;
+            GRANT SELECT ON budget_source_rows TO budget_source,budget_a_worker,budget_b_worker;''')
+        for name in ('budget_a', 'budget_b'):
+            credentials = chr(10).join(('LAKE_SOURCE_USER=budget_source', f'LAKE_DESTINATION_USER={name}_worker',
+                                        'LAKE_SOURCE_TLS_MODE=disable', 'LAKE_DESTINATION_TLS_MODE=disable', ''))
+            self.command(self.compose + ['exec', '-T', '-u', 'postgres', 'postgres', 'sh', '-ec',
+                                        f'umask 077; cat > /tmp/{name}.env'], input=credentials)
+
+        # Hold the first child after its reservation and before it writes the target.
+        self.command(self.compose + ['exec', '-T', '-u', 'root', 'postgres', 'sh', '-ec', '''
+            worker=/usr/local/bin/lake-replication-direct-init
+            mv "$worker" "$worker.real"
+            cat > "$worker" <<'SH'
+#!/bin/sh
+if test "$LAKE_DIRECT_SLOT" = budget_a && test -f /tmp/pause-a-copy; then
+    export LAKE_DIRECT_SNAPSHOT_PAUSE_MS=60000
+fi
+exec /usr/local/bin/lake-replication-direct-init.real "$@"
+SH
+            chmod 755 "$worker"
+            touch /tmp/pause-a-copy
+        '''])
+        limits = 'lake_replication.set_native_snapshot_limits'
+        status = 'lake_replication.native_snapshot_status'
+        reserve = 'lake_replication.reserve_native_snapshot'
+        self.sql(f'SELECT {limits}(1,NULL,NULL)')
+        self.create('budget_a')
+        a = self.subscription_id('budget_a')
+        self.wait(f'SELECT count(*) FROM {status} WHERE subscription_id={a}', '1')
+        reservation = json.loads(self.value(f'SELECT to_jsonb(s) FROM {status} s WHERE subscription_id={a}'))
+        self.check('snapshot reserves its estimated heap work', reservation['estimated_copy_bytes'] > 0, True)
+        self.refuse(f'SELECT {limits}(0,NULL,NULL)', '53000', 'active copy prevents lowering concurrency below use')
+        self.refuse(f'SELECT {limits}(1,0,NULL)', '53000', 'active copy prevents lowering per-copy work below use')
+        self.refuse(f'SELECT {limits}(1,NULL,0)', '53000', 'active copy prevents lowering total work below use')
+        self.check('the worker has no access to the reservation table or administrator setter', self.value(f'''
+            SELECT NOT has_table_privilege('budget_a_worker','lake_replication.native_snapshot_reservations','SELECT')
+                AND NOT has_function_privilege('budget_a_worker','{limits}(integer,bigint,bigint)','EXECUTE')'''), 't')
+
+        self.create('budget_b')
+        b = self.subscription_id('budget_b')
+        self.wait(f'''SELECT total_failures>0 FROM lake_replication.service_status WHERE subscription_id={b}''', 't')
+        self.check('contention leaves one copy and no second mirror or receipt', self.value(f'''
+            SELECT (SELECT count(*) FROM {status})=1
+                AND to_regclass('budget_b_mirror.budget_source_rows') IS NULL
+                AND NOT EXISTS(SELECT FROM lake_direct_{b}.stream)'''), 't')
+        generation = self.value(f'SELECT generation FROM lake_replication.native_registration WHERE subscription_id={b}')
+        forged = self.command(self.sql_args() + ['-U', 'budget_a_worker', '-c',
+            f'SELECT {reserve}({b},{generation})'], required=False)
+        self.check('a different native login cannot reserve the second copy', forged.returncode != 0 and
+                   '42501:' in forged.stderr, True)
+
+        self.sql(f'SELECT pg_terminate_backend({reservation["backend_pid"]})')
+        self.sql('ALTER SUBSCRIPTION budget_a DISABLE')
+        self.wait(f'SELECT count(*) FROM {status} WHERE subscription_id={a}', '0')
+        self.wait_for_sender('budget_b')
+        self.check('second copy takes over the released capacity',
+                   self.value('SELECT count(*) FROM budget_b_mirror.budget_source_rows'), '1')
+        self.command(self.compose + ['exec', '-T', '-u', 'root', 'postgres', 'unlink', '/tmp/pause-a-copy'])
+        self.sql('ALTER SUBSCRIPTION budget_a ENABLE')
+        self.wait_for_sender('budget_a')
+        self.sql("INSERT INTO budget_source_rows VALUES (2,'after competing snapshots')")
+        for name, subscription in (('budget_a', a), ('budget_b', b)):
+            self.wait(f'''SELECT NOT EXISTS ((TABLE budget_source_rows EXCEPT ALL TABLE {name}_mirror.budget_source_rows)
+                UNION ALL (TABLE {name}_mirror.budget_source_rows EXCEPT ALL TABLE budget_source_rows))''', 't')
+            self.wait_feedback(subscription)
+        self.check('completed activations release all reservations',
+                   self.value('SELECT count(*) FROM lake_replication.native_snapshot_reservations'), '0')
+        self.sql('DROP SUBSCRIPTION budget_a; DROP SUBSCRIPTION budget_b')
+        self.check('drop leaves no active snapshot reservations', self.value(f'SELECT count(*) FROM {status}'), '0')
+
+
+if __name__ == '__main__':
+    sys.exit(SnapshotBudget().run())
