@@ -32,6 +32,7 @@ pub enum Error {
     Io(io::Error),
     Protocol(String),
     Server(String),
+    ServerStarting(String),
 }
 
 impl std::fmt::Display for Error {
@@ -39,7 +40,9 @@ impl std::fmt::Display for Error {
         match self {
             Self::Io(error) => write!(f, "I/O error: {error}"),
             Self::Protocol(message) => write!(f, "protocol error: {message}"),
-            Self::Server(message) => write!(f, "PostgreSQL error: {message}"),
+            Self::Server(message) | Self::ServerStarting(message) => {
+                write!(f, "PostgreSQL error: {message}")
+            }
         }
     }
 }
@@ -144,6 +147,8 @@ impl Client {
         let trace = crate::trace::QueryTrace::from_env(database, application_name);
         let stream = connect_tcp(address, CONNECT_TIMEOUT)?;
         stream.set_nodelay(true)?;
+        stream.set_read_timeout(Some(CONNECT_TIMEOUT))?;
+        stream.set_write_timeout(Some(CONNECT_TIMEOUT))?;
         Self::startup(
             Transport::Plain(stream),
             user,
@@ -167,6 +172,8 @@ impl Client {
         let trace = crate::trace::QueryTrace::from_env(database, application_name);
         let stream = connect_tcp(address, CONNECT_TIMEOUT)?;
         stream.set_nodelay(true)?;
+        stream.set_read_timeout(Some(CONNECT_TIMEOUT))?;
+        stream.set_write_timeout(Some(CONNECT_TIMEOUT))?;
         let stream = match tls {
             None => Transport::Plain(stream),
             Some(tls) => Transport::Tls(Box::new(tls_stream(stream, address, tls)?)),
@@ -311,7 +318,13 @@ impl Client {
                     }
                 }
                 b'S' | b'N' => {}
-                b'E' => return Err(Error::Server(error_message(&body))),
+                b'E' => {
+                    let message = error_message(&body);
+                    return Err(match error_sqlstate(&body).as_deref() {
+                        Some("57P01" | "57P02" | "57P03") => Error::ServerStarting(message),
+                        _ => Error::Server(message),
+                    });
+                }
                 b'Z' if authentication_ok => break,
                 b'Z' => {
                     return Err(Error::Protocol(
@@ -325,6 +338,12 @@ impl Client {
                 }
             }
         }
+        let socket = match &client.stream {
+            Transport::Plain(stream) => stream,
+            Transport::Tls(stream) => &stream.sock,
+        };
+        socket.set_read_timeout(None)?;
+        socket.set_write_timeout(None)?;
         if let Some(trace) = &client.trace {
             trace.connected();
         }
@@ -373,7 +392,7 @@ impl Client {
         if let (Some(trace), Some(started)) = (&self.trace, timing) {
             let status = match &result {
                 Ok(_) => "ok",
-                Err(Error::Server(_)) => "server_error",
+                Err(Error::Server(_) | Error::ServerStarting(_)) => "server_error",
                 Err(Error::Protocol(_)) => "protocol_error",
                 Err(Error::Io(_)) => "io_error",
             };
@@ -469,12 +488,16 @@ impl Client {
     }
 
     pub fn read_copy_data(&mut self) -> Result<Vec<u8>, Error> {
+        self.last_query_sqlstate = None;
         loop {
             let (tag, body) = self.read_message()?;
             match tag {
                 b'd' => return Ok(body),
                 b'N' => {}
-                b'E' => return Err(Error::Server(error_message(&body))),
+                b'E' => {
+                    self.last_query_sqlstate = error_sqlstate(&body);
+                    return Err(Error::Server(error_message(&body)));
+                }
                 other => {
                     return Err(Error::Protocol(format!(
                         "unexpected replication message {other:#x}"

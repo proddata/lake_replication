@@ -1,0 +1,7 @@
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+USER root
+COPY experiments/wal_direct/selective_stats/patch.py /opt/lake-managed-selective/legacy.py
+COPY experiments/wal_direct/managed_selective_stats/port.py \
+     experiments/wal_direct/managed_selective_stats/runtime.py /opt/lake-managed-selective/
+RUN python3 /opt/lake-managed-selective/runtime.py

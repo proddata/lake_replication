@@ -27,6 +27,8 @@ for file in \
     "$destination_root$worker_dir/lake-replication-publisher" \
     "$destination_root$worker_dir/lake-replication-initial-sync" \
     "$destination_root$worker_dir/lake-replication-supervisor" \
+    "$destination_root$worker_dir/lake-replication-direct" \
+    "$destination_root$worker_dir/lake-replication-direct-init" \
     "$destination_root$library_dir/lake_replication.so" \
     "$destination_root$library_dir/lake_subscription_sugar.so" \
     "$destination_root$shared_extension_dir/lake_subscription_sugar.control" \

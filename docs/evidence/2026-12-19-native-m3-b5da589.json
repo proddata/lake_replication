@@ -1,0 +1,175 @@
+{
+  "_retention": {
+    "availability": "Local only. Raw results in .qualification/<project>/results.json and package and validation logs in /private/tmp/m3-b5da589. No external upload.",
+    "scope": "Installed tests on one local primary, fresh opt-in registrations and default journal upgrade."
+  },
+  "source_commit": "b5da58927164a165791af9f4ed11014b65bb62e2",
+  "runtime": [
+    "postgres (PostgreSQL) 18.6 (Debian 18.6-1.pgdg12+2)",
+    "a389330c196ff3e314bd0f2db73e65f435411cbf6ed36b4520974f5050cc38d4  /usr/lib/postgresql/18/lib/pg_lake.so",
+    "9978153e18af2d8f878ef25a120fee083d82e8680059feaa245f4939ba15c311  /usr/lib/postgresql/18/lib/pg_lake_copy.so",
+    "7c7b882c27c91382117bfc4bf4d43167878dfc7879a5f8846c38d75a34374380  /usr/lib/postgresql/18/lib/pg_lake_engine.so",
+    "9f50d2821ee197d3b8b275d9ed2376b024370ce051162682ddde72b945527ea4  /usr/lib/postgresql/18/lib/pg_lake_iceberg.so",
+    "3ee74ab3e71c025fd09715ea7f90d1656dc24f6080a321086a5d42d4de515fc8  /usr/lib/postgresql/18/lib/pg_lake_table.so",
+    "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+    "eaefe60286e67f44debe0e4a502c5db93d36ab8f4f2abf41df6acb2da88315d5  /usr/local/bin/lake-replication-supervisor"
+  ],
+  "archives": {
+    "native": "4ec03eeec6fb1d14acb5539c8975a312b56e553b627eb14b5fb209ee22ce4e52",
+    "default": "fc70679febd16aa73cc8d8ebd738f523a57185c9eb2d99db057c28e29a20ba60"
+  },
+  "tests": {
+    "pressure": {
+      "project": "lake-push-probe-20261219-222006-958cd0e5",
+      "results_sha256": "b1179ee0182d08723cef475c9b79b6afff44400ddec898af6b8d58ae74a5f6b0",
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "checks": 13,
+      "native_progress": {
+        "published": "0/24C4480",
+        "replay_floor": "0/24C4480",
+        "confirmed_flush": "0/24C4480"
+      },
+      "recovered_status": {
+        "subscription_id": 2,
+        "subscription_name": "managed_native",
+        "publication_strategy": "ordered",
+        "generation": 4,
+        "running": true,
+        "native_failure": null,
+        "service_state": "running",
+        "supervisor_pid": 95,
+        "total_failures": 2,
+        "consecutive_failures": 0,
+        "last_error": "native transaction exceeds CDC buffer or row limit",
+        "next_retry_at": null,
+        "native_sample_generation": 4,
+        "native_sample_pid": 98,
+        "native_sample_rss_bytes": 2301952,
+        "native_sample_at": "2026-12-19T22:20:36.28542+00:00",
+        "streaming_enabled": false,
+        "cdc_buffer_bytes": 8388608,
+        "wal_warning_bytes": null,
+        "wal_critical_bytes": null,
+        "reserved_subscriptions": 1,
+        "max_running_subscriptions": null,
+        "reserved_cdc_buffer_bytes": 8388608,
+        "max_total_cdc_buffer_bytes": null,
+        "slot_name": "managed_native",
+        "slot_active": true,
+        "invalidation_reason": null,
+        "wal_status": "reserved",
+        "restart_lsn": "0/24AAD70",
+        "confirmed_flush_lsn": "0/24C4480",
+        "safe_wal_size": 1085418616,
+        "published_lsn": "0/24C4480",
+        "replay_floor": "0/24C4480",
+        "commits": 4,
+        "publications": 4,
+        "mean_commits_per_publication": 1.0,
+        "retained_wal_bytes": 206360,
+        "publication_distance_bytes": 102152,
+        "slot_health": "ready",
+        "pressure_state": "normal",
+        "recovery_action": null
+      }
+    },
+    "budget": {
+      "project": "lake-push-probe-20261219-222039-01699ba3",
+      "results_sha256": "61561b61add68d88ccc771a4fdbf0816507acc295574975c4fc67261a7f01b32",
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "checks": 16
+    },
+    "missing": {
+      "project": "lake-push-probe-20261219-222103-edea7515",
+      "results_sha256": "064b661740b38f9c06832b2b68857d714659b5ad1582582e7a8967dbcb1f6143",
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "checks": 13,
+      "native_progress": {
+        "published": "0/24BC2B0",
+        "replay_floor": "0/24BC2B0",
+        "confirmed_flush": "0/24BC2B0"
+      }
+    },
+    "invalidated": {
+      "project": "lake-push-probe-20261219-222134-7fab82a9",
+      "results_sha256": "083358a37b3824b8f78ef8081499759d7e735ef6dc6b0f86a705230e4aa94050",
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "checks": 13,
+      "native_progress": {
+        "published": "0/24B7568",
+        "replay_floor": "0/24B7568",
+        "confirmed_flush": "0/24B7568"
+      }
+    },
+    "grouped": {
+      "project": "lake-push-probe-20261219-222210-941fee4f",
+      "results_sha256": "afb325e059ed2c0cfd1c3f0e1188d808b2c37d4dac2a2726b27e370d0c21bff4",
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "checks": 5,
+      "before_replacement_feedback": {
+        "confirmed_flush": "0/24CAFC0",
+        "published": "0/24DD390",
+        "replay_floor": "0/24DD390"
+      },
+      "native_progress": {
+        "published": "0/24DD390",
+        "replay_floor": "0/24DD390",
+        "confirmed_flush": "0/24DD390"
+      }
+    },
+    "safety": {
+      "project": "lake-push-probe-20261219-222308-37b53ecf",
+      "results_sha256": "e5619a302ec3f352897f6ab5fa0e1574d524effd605d923b285211d964bab009",
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "checks": 8,
+      "native_progress": {
+        "published": "0/24BC6B0",
+        "replay_floor": "0/24BC6B0",
+        "confirmed_flush": "0/24BC6B0"
+      }
+    },
+    "default": {
+      "project": "lake-push-probe-20261219-222329-336999f5",
+      "results_sha256": "639a9be9fd7657e9ae48c20d038c9509d70d26e2359745eddac30ee50c882f18",
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "checks": 7
+    },
+    "ordered": {
+      "project": "lake-push-probe-20261219-222353-b5e1f076",
+      "results_sha256": "5d99bcffa85627370f7c3afa38349d85df98bbce34af58c9d76f8ffd6e5be583",
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "checks": 4,
+      "native_progress": {
+        "published": "0/24D2580",
+        "replay_floor": "0/24D2580",
+        "confirmed_flush": "0/24D2580"
+      }
+    },
+    "lifecycle": {
+      "project": "lake-push-probe-20261219-222417-ce935c2d",
+      "results_sha256": "00a227c3ab0f2a71298e1bdf16a81df9e5b0e2b756e1cb015fb1ded254281bfa",
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "checks": 3,
+      "native_progress": {
+        "published": "0/24BC138",
+        "replay_floor": "0/24BC138",
+        "confirmed_flush": "0/24BC138"
+      }
+    }
+  },
+  "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+  "images": {
+    "PUSH_PG_LAKE_IMAGE": "sha256:08fcf26c771d16dac420434856d231a08653b9b5ad1aa1e5a48537f40ef15d95",
+    "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+    "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+  }
+}

@@ -40,7 +40,7 @@ def main():
 
     def create(sub, connection):
         return (f'BEGIN; CREATE SUBSCRIPTION {sub} CONNECTION {literal(connection)} '
-                "PUBLICATION tls_pub WITH(lake_target='iceberg',create_slot=false); "
+                "PUBLICATION tls_pub WITH(lake_target='iceberg', lake_publication_mode = 'journaled',create_slot=false); "
                 "UPDATE lake_replication.worker_launch_config SET desired_state='stopped' "
                 f"WHERE subscription_id=(SELECT subscription_id FROM lake_replication.subscriptions WHERE subscription_name='{sub}'); COMMIT;")
 

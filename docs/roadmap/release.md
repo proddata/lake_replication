@@ -2,14 +2,16 @@
 
 Target: `v0.1.0-beta.5` development candidate
 
-Status: **not releasable yet**. Merged candidate `8154ccf` passes default-branch
-CI and full exact-archive lifecycle qualification on ARM64 and AMD64, including
-the cumulative development refresh, explicit worker login and scoped runtime
-grants. See [current candidate evidence](../qualification/beta5-8154ccf-native-qualification.md).
-Compatibility-range evidence remains tied to older `b0a703a` archives and must
-be refreshed for changed candidates. The 24-hour soak, signed publication and
-independent download verification remain open. Experimental WAL-backed direct
-publication is separate local work and is not included in those archives.
+Status: **not releasable yet**. The first-release package uses a fresh install and
+selects managed native direct for new standalone Iceberg subscriptions. The
+[managed direct roadmap](native-direct.md) owns feature readiness and pilot work.
+The earlier packaged qualification of candidate 8154ccf documents the journaled
+baseline. The new package and reader prerequisite require fresh evidence.
+
+The [native reader finding](../performance/wal-direct-selective-repeat.md#isolate-the-reader-failure)
+adds a G3 correctness gate for cross-table READ COMMITTED statements. The bundled
+pg_lake prerequisite supports a dedicated reader session setting. Qualify the
+exact runtime and authenticated reader profile on each supported architecture.
 
 The historical [ten-minute packaged soak](../qualification/beta5-short-soak.md) now passes: 1,166
 transactions, 45 assertions, exact data after all four faults, and complete
@@ -42,8 +44,8 @@ Status values: `PASS`, `PARTIAL`, `NOT STARTED`, `BLOCKED`.
 | G4. Compatibility range | PARTIAL | The release notes name an evidence-backed pg_lake revision range, with at least two independently selected revisions passing the compatibility lane | Historical candidate `b0a703a` from CI run 42201527552 passes 57 artifact-only checks at each exact pg_lake endpoint 8180647d4535 and f609ecb17891 on native ARM64 with the supported patchset and frozen committed recipe. Native AMD64 full qualification separately covers the pinned endpoint. These are two tested points, not every intervening commit. See [refresh evidence](../evidence/2026-11-11-beta5-compatibility-refresh.json) and the [compatibility contract](../../deploy/install/COMPATIBILITY.md). Recheck for changed release archives. |
 | G5. Operations and observability | PASS | Operators can detect unhealthy subscriptions, lag, retries, and last failure without reading ad-hoc files | Local beta.5 lifecycle and admission checks verify documented metrics, failures, fencing, live counters and cleanup. The operations guide now covers split checkpoints, chunk staging, initial-copy session admission and pacing. See [current qualification](../qualification/checkpoint-chunk-migration-results.md). |
 | G6. Supply-chain and security review | PARTIAL | Published files have checksums, SBOMs, signatures, vulnerability results, and an approved runtime license inventory with no unresolved high-severity finding | Candidate `8154ccf` passes both CI archive audits with rustls 0.23.46 and checked dependency/toolchain notices. Publication now applies the same pinned Syft/Grype audit and high/critical gate to the exact newly built assets before signing; published SPDX SBOMs come from that audit. This workflow change still needs execution on the release commit. Published signatures and independent download verification remain outstanding. See [security review](../qualification/dependency-security-review.md) and [verification procedure](../guides/release-verification.md). |
-| G7. Upgrade and rollback | PASS | Install from an earlier beta, upgrade without data loss, and execute the documented binary/config rollback procedure | Candidate `8154ccf` passes coordinated physical recovery/rollback, production admission with beta.2 upgrade, and beta.1 package handoff on both native architectures. No SQL downgrade is supplied. See [procedure](../guides/upgrade-and-rollback.md) and [native evidence](../evidence/2026-11-16-beta5-8154ccf-lifecycle.json). |
-| G8. Operator documentation | PASS | A new operator can install, configure, verify, monitor, troubleshoot, upgrade, and remove the beta from published documentation alone | The README covers evaluation, install, configuration, verification, and lifecycle; the operations guide covers monitoring, alerts, logs, and first response; the shipped bundle includes backup/upgrade/rollback and conservative uninstall procedures. |
+| G7. Restore and rollback | PARTIAL | Rehearse fresh-install backup and recovery, and reader cutover and rollback | Candidate `8154ccf` passes coordinated physical recovery/rollback, production admission with beta.2 upgrade, and beta.1 package handoff on both native architectures. No SQL downgrade is supplied. See [procedure](../guides/upgrade-and-rollback.md) and [native evidence](../evidence/2026-11-16-beta5-8154ccf-lifecycle.json). |
+| G8. Operator documentation | PARTIAL | A new operator can install, configure, verify, monitor, recover and remove the fresh beta from the shipped documentation | The managed direct guide covers fresh install, reader routing and rollback. The native pressure guide covers admission, alerts and explicit rebuild. Verify the final bundle and rehearse the procedure through the pilot's application pool. |
 | G9. Signed prerelease publication | PARTIAL | GitHub prerelease `v0.1.0-beta.5` is published and independently verified from downloaded assets on a non-build machine | Worker, primary extension, and artifact versions now match `0.1.0-beta.5`, and prerelease tags create GitHub prereleases. Publish, then verify checksums, Sigstore identities, SBOMs, and installation from downloaded assets. |
 
 ## Release decision

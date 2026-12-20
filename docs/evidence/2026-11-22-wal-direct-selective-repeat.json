@@ -1,0 +1,1880 @@
+{
+  "_retention": {
+    "kind": "compact derived qualification; original failure retained",
+    "raw_archive": {
+      "path": ".qualification/native-reader-qualification-20261122.tar.gz",
+      "availability": "local-only; not uploaded",
+      "bytes": 28174862,
+      "sha256": "837e906120183c574ec6cf466102e87455a71090b2994e89212b4f8f0cbb2c4f"
+    },
+    "detail": "Original plans, sampling timelines, logs and exact input sources remain in the raw archive."
+  },
+  "scope": "Repeated statistics projection and separate native statement-snapshot repair",
+  "original_qualification": {
+    "scope": "Same-image selective-statistics off/on at 8/second and bounded concurrent-reader soak",
+    "status": "error",
+    "runtime": {
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": {
+          "reference": "lake-local-iceberg:wal-direct-selective-v16",
+          "id": "sha256:a253f0e99258fc18cd2fb0f26c5c906d53c1779d1e7bdfeee91307299570f85c",
+          "architecture": "arm64",
+          "digests": []
+        },
+        "PUSH_STORAGE_IMAGE": {
+          "reference": "lake-replication-fixture-minio:0d7408fc9969-033deb905017-arm64",
+          "id": "sha256:7aa54ecf47aa7a2877e5eef53a475cd7b6c27cc5f4d525d7b14b84377bfd6d07",
+          "architecture": "arm64",
+          "digests": []
+        },
+        "PUSH_STORAGE_INIT_IMAGE": {
+          "reference": "lake-replication-fixture-mc:b00526b153a3-033deb905017-arm64",
+          "id": "sha256:ef6edb0502fbe6be9e0574aab879551e15d4b70703e111b605722263265b4c61",
+          "architecture": "arm64",
+          "digests": []
+        }
+      },
+      "native": {
+        "experimental": true,
+        "scope": "Opt-in result scans load statistics only for native-pruner referenced scalar columns. Fresh snapshots and complete original file-row locks retained. Unknown shapes fall back to all statistics.",
+        "sources": {
+          "pg_lake_table/src/fdw/snapshot.c": {
+            "before": "39c2f3e4eadfa0b339cc871f8b57a489ae5f35ca5a0c3261c0fff95b77b5f080",
+            "after": "bed2f3bdfba0ed52c92b48eb43d03254f331334cebcd02abd64b3e3c5c4e3d24"
+          },
+          "pg_lake_table/src/fdw/data_file_pruning.c": {
+            "before": "91afd9dfeec1693cd3cb0622f04dff5015d465f14a4901ed1db7a1ba33169ecb",
+            "after": "26f3fd644b92ca52937e7e8ce72bd42ee861e4c56a51875b56b9edb779af74d1"
+          },
+          "pg_lake_table/src/fdw/data_files_catalog.c": {
+            "before": "af8189311e0db7e5bc6f94770ea75db1dcad1145c1379696d111f88b21b02538",
+            "after": "1786ac3e208978afea688a3862e5e63321246ab22f2f945ea9336e651b6e1aef"
+          }
+        },
+        "library_before_sha256": "cc47352ce0406af39707a69e678be6dfb072560535d47d5c6092fdffebcbb0b5",
+        "library_after_sha256": "872bbb4888909607c881957c7ed79dafa85403109a85be422a98d358aa81b758"
+      },
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "read_snapshot": null
+    },
+    "harness_sha256": {
+      "wal_direct_selective_repeat.py": "a0fec389a35ad132a76fd61caeebcab35c5f9daae9d3051ce644061f063cad1d",
+      "wal_direct_maintenance.py": "9dfebef1232671772262baaf1226b26d27522ac9bc3140dc11bcba161925a492",
+      "wal_direct_sizing.py": "634eac9a0b3ea7cc9fa0633cc03591e98d80e9330cf71a032073997986dfa308",
+      "wal_direct_compare.py": "caffd2ebf29e5eca6af01544996f51e519bc93ddd37f16f8a040e40ec0e6694e",
+      "benchmark.py": "6eb790fd2c17bbb8196b082dd8548de7016ab69197c6734342db4d2926c6eb36",
+      "wal_direct.py": "1dfd07f6aa5a505b634854a90e10303a4d3ade47c7c534fd7c5c15e41a2863ea",
+      "probe.py": "f2f687df3caab349431137f7bc8d7cb129ab545e5b7182a86e2ec2934f3753fb"
+    },
+    "phases": [
+      {
+        "phase": "smoke",
+        "path": "/Users/georg/Developer/proddata/lake_replication/.qualification/selective-stats-reader-smoke-20261117/results.json",
+        "sha256": "08423cbf522c6cad770fc583fd340a6f2c3869699a17416e99a0a5d4df2e0b86",
+        "status": "complete",
+        "error": null,
+        "plan": {
+          "pair_order": [
+            [
+              "off",
+              "on"
+            ],
+            [
+              "on",
+              "off"
+            ],
+            [
+              "off",
+              "on"
+            ]
+          ],
+          "transactions_per_pair_case": 7200,
+          "interval_seconds": 0.125,
+          "native_autovacuum_seconds": 20,
+          "soak_transactions": 28800,
+          "soak_read_interval_seconds": 5,
+          "soak_gate": "All three enabled cases pass; at least two pairs favor enabled completion or both lower p95 lag and lower maximum backlog. For completed pairs, enabled total CPU must not exceed control by more than 10%. Unexpected failures stop the sequence. No failed-run completed CPU comparison."
+        },
+        "soak_eligible": null,
+        "soak_gate_reason": null
+      },
+      {
+        "phase": "pairs",
+        "path": "/Users/georg/Developer/proddata/lake_replication/.qualification/selective-stats-same-image-pairs-20261117/results.json",
+        "sha256": "5df4b0e67fde95bee81dc908e35d8ff509f6f2d755d5667a33c80cba5b3ad0d4",
+        "status": "complete",
+        "error": null,
+        "plan": {
+          "pair_order": [
+            [
+              "off",
+              "on"
+            ],
+            [
+              "on",
+              "off"
+            ],
+            [
+              "off",
+              "on"
+            ]
+          ],
+          "transactions_per_pair_case": 7200,
+          "interval_seconds": 0.125,
+          "native_autovacuum_seconds": 20,
+          "soak_transactions": 28800,
+          "soak_read_interval_seconds": 5,
+          "soak_gate": "All three enabled cases pass; at least two pairs favor enabled completion or both lower p95 lag and lower maximum backlog. For completed pairs, enabled total CPU must not exceed control by more than 10%. Unexpected failures stop the sequence. No failed-run completed CPU comparison."
+        },
+        "soak_eligible": true,
+        "soak_gate_reason": "3 of three pairs favor enabled completion or both lag and backlog"
+      },
+      {
+        "phase": "soak",
+        "path": "/Users/georg/Developer/proddata/lake_replication/.qualification/selective-stats-reader-soak-20261122/results.json",
+        "sha256": "77141f1a409171963eee41bcbbac765dba3d376816c2e41cd58073f07944a9f6",
+        "status": "error",
+        "error": "reader fixture failed: resource observer failed: concurrent mirror reader failed: mirror reader observed inconsistent publication: ['f']",
+        "plan": {
+          "pair_order": [
+            [
+              "off",
+              "on"
+            ],
+            [
+              "on",
+              "off"
+            ],
+            [
+              "off",
+              "on"
+            ]
+          ],
+          "transactions_per_pair_case": 7200,
+          "interval_seconds": 0.125,
+          "native_autovacuum_seconds": 20,
+          "soak_transactions": 28800,
+          "soak_read_interval_seconds": 5,
+          "soak_gate": "All three enabled cases pass; at least two pairs favor enabled completion or both lower p95 lag and lower maximum backlog. For completed pairs, enabled total CPU must not exceed control by more than 10%. Unexpected failures stop the sequence. No failed-run completed CPU comparison."
+        },
+        "soak_eligible": null,
+        "soak_gate_reason": null
+      }
+    ],
+    "runs": [
+      {
+        "phase": "smoke",
+        "round": 1,
+        "enabled": true,
+        "raw_result_path": ".qualification/lake-push-probe-20261117-102728-962090ea/results.json",
+        "raw_result_sha256": "34404828116cf4253f8f1d707b3665b471181b972158eb4157983c05afe1d7de",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 28,
+        "passing_checks": 28,
+        "failed_checks": [],
+        "source_commit": "cb7cb63d628617436a1084629ec38bb968ac2303",
+        "tracked_worktree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "harness_sha256": {
+          "wal_direct_selective_repeat.py": "a3f27df75190d6e72e96f8495f88f24ca18aeeb6cd926e858b94559a708ca0bb",
+          "wal_direct_maintenance.py": "9dfebef1232671772262baaf1226b26d27522ac9bc3140dc11bcba161925a492",
+          "wal_direct_sizing.py": "634eac9a0b3ea7cc9fa0633cc03591e98d80e9330cf71a032073997986dfa308",
+          "wal_direct_compare.py": "caffd2ebf29e5eca6af01544996f51e519bc93ddd37f16f8a040e40ec0e6694e",
+          "benchmark.py": "6eb790fd2c17bbb8196b082dd8548de7016ab69197c6734342db4d2926c6eb36",
+          "wal_direct.py": "1dfd07f6aa5a505b634854a90e10303a4d3ade47c7c534fd7c5c15e41a2863ea",
+          "probe.py": "f2f687df3caab349431137f7bc8d7cb129ab545e5b7182a86e2ec2934f3753fb"
+        },
+        "selective_stats_observed": "on",
+        "workload": {
+          "transactions": 300,
+          "rows_per_table_per_transaction": 4,
+          "transaction_interval_seconds": 0.125,
+          "text_bytes": 256,
+          "publish_interval_ms": 1000,
+          "group_independent_inserts": true,
+          "journal_max_transactions": null
+        },
+        "writer_configuration": {
+          "target_row_group_size_mb": 16,
+          "query_threads": 1,
+          "query_memory_limit": "1536MB",
+          "group_independent_inserts": true,
+          "logical_decoding_work_mem": "64kB"
+        },
+        "native_autovacuum_naptime_seconds": 20,
+        "error": null,
+        "deadlock_retries": 0,
+        "maximum_retries_for_one_publication": 0,
+        "completed_vacuums": 4,
+        "observed_compaction_drops": 4,
+        "final_rows_sha256": {
+          "a": "aa0492ae8477bd074592cb897058f008e35756399fb8b3077d99ea71ef7fdcc7",
+          "b": "609a3e1d2e0f47ee7506bc3da9cb8e056d36afdf49dfcd71b09a9ba3b4109fae"
+        },
+        "last_sample": {
+          "elapsed_seconds": 38.21144908317365,
+          "published_application_commits": 273,
+          "observed_application_commits": 300
+        },
+        "maximum_sampled_backlog": 38,
+        "measurement": {
+          "application_commits": 300,
+          "write_phase_seconds": 37.50327954208478,
+          "end_to_end_seconds": 39.92781400005333,
+          "cpu_seconds": {
+            "postgres": 15.905544,
+            "pgduck": 8.966377
+          },
+          "total_database_and_engine_cpu_seconds": 24.871921,
+          "post_write_drain_seconds": 2.424534457968548,
+          "maximum_observed_backlog_transactions": 38,
+          "observed_publication_latency_upper_bound_seconds": {
+            "median": 4.455260624527,
+            "p95": 6.209818416042253,
+            "maximum": 7.280995916109532,
+            "sample_interval_seconds": 2
+          },
+          "application_commit_p99_seconds": 0.011324708117172122,
+          "wal_bytes": 28175896,
+          "publications": 16,
+          "observed_object_requests": 4997,
+          "peak_observed_retained_wal_bytes": 23537384,
+          "final_retained_wal_bytes": 23537384,
+          "worker_lifetime_cpu_seconds": 0.056916,
+          "worker_lifetime_peak_rss_kib": 16036,
+          "cgroup_lifetime_peak_bytes": {
+            "postgres": 427020288,
+            "pgduck": 311095296
+          }
+        },
+        "last_frontier_observation": {
+          "published_source_transactions": 300,
+          "observed_source_transactions": 300
+        },
+        "vacuum_elapsed_summary_seconds": {
+          "median": 1.0943435,
+          "maximum": 2.278658,
+          "first_event_quarter_median": 1.739093,
+          "last_event_quarter_median": 0.449594
+        },
+        "resources": {
+          "postgres": {
+            "memory_max": "536870912",
+            "swap_max": "0",
+            "cpu_max": "100000 100000",
+            "lifetime_peak_bytes": 427020288,
+            "maximum_swap_bytes": 0,
+            "oom_kill_delta": 0
+          },
+          "pgduck": {
+            "memory_max": "2147483648",
+            "swap_max": "0",
+            "cpu_max": "100000 100000",
+            "lifetime_peak_bytes": 311095296,
+            "maximum_swap_bytes": 0,
+            "oom_kill_delta": 0
+          }
+        },
+        "reader": {
+          "queries": 8,
+          "errors": [],
+          "query": "WITH a AS (\n SELECT count(*) n,coalesce(sum(id),0) ids,\n coalesce(sum(CASE WHEN note=repeat('u',256) THEN 1 ELSE 0 END),0) updated\n FROM iceberg_mirror.a), b AS (\n SELECT count(*) n,coalesce(sum(id),0) ids,\n coalesce(sum(CASE WHEN note=repeat('u',256) THEN 1 ELSE 0 END),0) updated\n FROM iceberg_mirror.b)\n SELECT a.n=b.n AND a.ids=b.ids AND a.updated=b.updated FROM a,b",
+          "interval_seconds": 5,
+          "statement_timeout_seconds": 5,
+          "median_seconds": 0.036204125033691525,
+          "p95_seconds": 0.06416333303786814,
+          "maximum_seconds": 0.0708034171257168
+        }
+      },
+      {
+        "phase": "pairs",
+        "round": 1,
+        "enabled": false,
+        "raw_result_path": ".qualification/lake-push-probe-20261117-102939-7bb6c1e7/results.json",
+        "raw_result_sha256": "6d2c89525854e30f0574193049e2e30f840f012c40d8376eb4250de25e656ceb",
+        "status": "error",
+        "cleanup_returncode": 0,
+        "checks": 3,
+        "passing_checks": 3,
+        "failed_checks": [],
+        "source_commit": "cb7cb63d628617436a1084629ec38bb968ac2303",
+        "tracked_worktree_diff_sha256": "d15a842c4cdaa719f7274f9ac7b8fc261ebd90153de657c1e4db65dd7739c44a",
+        "harness_sha256": null,
+        "selective_stats_observed": "off",
+        "workload": {
+          "transactions": 7200,
+          "rows_per_table_per_transaction": 4,
+          "transaction_interval_seconds": 0.125,
+          "text_bytes": 256,
+          "publish_interval_ms": 1000,
+          "group_independent_inserts": true,
+          "journal_max_transactions": null
+        },
+        "writer_configuration": {
+          "target_row_group_size_mb": 16,
+          "query_threads": 1,
+          "query_memory_limit": "1536MB",
+          "group_independent_inserts": true,
+          "logical_decoding_work_mem": "64kB"
+        },
+        "native_autovacuum_naptime_seconds": 20,
+        "error": "mirror failed to drain within its bounded timeout",
+        "deadlock_retries": 0,
+        "maximum_retries_for_one_publication": 0,
+        "completed_vacuums": 54,
+        "observed_compaction_drops": 53,
+        "final_rows_sha256": null,
+        "last_sample": {
+          "elapsed_seconds": 990.9382660831325,
+          "published_application_commits": 6721,
+          "observed_application_commits": 7200
+        },
+        "maximum_sampled_backlog": 1130,
+        "measurement": {
+          "application_commits": 7200
+        },
+        "failure_diagnostic": "{\"heap_a_rows\" : 21602, \"heap_b_rows\" : 21602, \"journal_states\" : null, \"slots\" : [{\"wal_status\": \"reserved\", \"retained_wal_bytes\": 102563048}]}",
+        "last_frontier_observation": {
+          "published_source_transactions": 6721,
+          "observed_source_transactions": 7200
+        },
+        "vacuum_elapsed_summary_seconds": {
+          "median": 7.982811,
+          "maximum": 15.092085,
+          "first_event_quarter_median": 1.959974,
+          "last_event_quarter_median": 7.282999
+        },
+        "resources": {
+          "postgres": {
+            "memory_max": "536870912",
+            "swap_max": "0",
+            "cpu_max": "100000 100000",
+            "lifetime_peak_bytes": 536870912,
+            "maximum_swap_bytes": 0,
+            "oom_kill_delta": 0
+          },
+          "pgduck": {
+            "memory_max": "2147483648",
+            "swap_max": "0",
+            "cpu_max": "100000 100000",
+            "lifetime_peak_bytes": 1159462912,
+            "maximum_swap_bytes": 0,
+            "oom_kill_delta": 0
+          }
+        }
+      },
+      {
+        "phase": "pairs",
+        "round": 1,
+        "enabled": true,
+        "raw_result_path": ".qualification/lake-push-probe-20261117-104634-7ccea896/results.json",
+        "raw_result_sha256": "be421e2948aebb3ee06b6ab6c5ae05a41fad9474129b6c14da1bc6e2b73ab11c",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 26,
+        "passing_checks": 26,
+        "failed_checks": [],
+        "source_commit": "cb7cb63d628617436a1084629ec38bb968ac2303",
+        "tracked_worktree_diff_sha256": "7aa1f700e30e3a2e0abedef452d50bbefc184f521fc947ad7780cce24f0fd871",
+        "harness_sha256": null,
+        "selective_stats_observed": "on",
+        "workload": {
+          "transactions": 7200,
+          "rows_per_table_per_transaction": 4,
+          "transaction_interval_seconds": 0.125,
+          "text_bytes": 256,
+          "publish_interval_ms": 1000,
+          "group_independent_inserts": true,
+          "journal_max_transactions": null
+        },
+        "writer_configuration": {
+          "target_row_group_size_mb": 16,
+          "query_threads": 1,
+          "query_memory_limit": "1536MB",
+          "group_independent_inserts": true,
+          "logical_decoding_work_mem": "64kB"
+        },
+        "native_autovacuum_naptime_seconds": 20,
+        "error": null,
+        "deadlock_retries": 0,
+        "maximum_retries_for_one_publication": 0,
+        "completed_vacuums": 68,
+        "observed_compaction_drops": 63,
+        "final_rows_sha256": {
+          "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+          "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+        },
+        "last_sample": {
+          "elapsed_seconds": 905.1624539161567,
+          "published_application_commits": 7196,
+          "observed_application_commits": 7200
+        },
+        "maximum_sampled_backlog": 70,
+        "measurement": {
+          "application_commits": 7200,
+          "write_phase_seconds": 900.0062610411551,
+          "end_to_end_seconds": 905.6016168750357,
+          "cpu_seconds": {
+            "postgres": 526.323856,
+            "pgduck": 230.233985
+          },
+          "total_database_and_engine_cpu_seconds": 756.5578409999999,
+          "post_write_drain_seconds": 5.595355833880603,
+          "maximum_observed_backlog_transactions": 70,
+          "observed_publication_latency_upper_bound_seconds": {
+            "median": 6.364627416944131,
+            "p95": 9.212009291863069,
+            "maximum": 11.240109291858971,
+            "sample_interval_seconds": 2
+          },
+          "application_commit_p99_seconds": 0.00823954213410616,
+          "wal_bytes": 639905224,
+          "publications": 248,
+          "observed_object_requests": 118577,
+          "peak_observed_retained_wal_bytes": 37058760,
+          "final_retained_wal_bytes": 24011112,
+          "worker_lifetime_cpu_seconds": 0.836303,
+          "worker_lifetime_peak_rss_kib": 12104,
+          "cgroup_lifetime_peak_bytes": {
+            "postgres": 536870912,
+            "pgduck": 1185206272
+          }
+        },
+        "last_frontier_observation": {
+          "published_source_transactions": 7200,
+          "observed_source_transactions": 7200
+        },
+        "vacuum_elapsed_summary_seconds": {
+          "median": 2.2834849999999998,
+          "maximum": 7.511034,
+          "first_event_quarter_median": 1.793833,
+          "last_event_quarter_median": 5.708503
+        },
+        "resources": {
+          "postgres": {
+            "memory_max": "536870912",
+            "swap_max": "0",
+            "cpu_max": "100000 100000",
+            "lifetime_peak_bytes": 536870912,
+            "maximum_swap_bytes": 0,
+            "oom_kill_delta": 0
+          },
+          "pgduck": {
+            "memory_max": "2147483648",
+            "swap_max": "0",
+            "cpu_max": "100000 100000",
+            "lifetime_peak_bytes": 1185206272,
+            "maximum_swap_bytes": 0,
+            "oom_kill_delta": 0
+          }
+        }
+      },
+      {
+        "phase": "pairs",
+        "round": 2,
+        "enabled": true,
+        "raw_result_path": ".qualification/lake-push-probe-20261117-110202-e9b3fbb9/results.json",
+        "raw_result_sha256": "8075036daab529b443359bc95597f902720b2e9f639a81300e0a131823b04b72",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 26,
+        "passing_checks": 26,
+        "failed_checks": [],
+        "source_commit": "cb7cb63d628617436a1084629ec38bb968ac2303",
+        "tracked_worktree_diff_sha256": "7aa1f700e30e3a2e0abedef452d50bbefc184f521fc947ad7780cce24f0fd871",
+        "harness_sha256": null,
+        "selective_stats_observed": "on",
+        "workload": {
+          "transactions": 7200,
+          "rows_per_table_per_transaction": 4,
+          "transaction_interval_seconds": 0.125,
+          "text_bytes": 256,
+          "publish_interval_ms": 1000,
+          "group_independent_inserts": true,
+          "journal_max_transactions": null
+        },
+        "writer_configuration": {
+          "target_row_group_size_mb": 16,
+          "query_threads": 1,
+          "query_memory_limit": "1536MB",
+          "group_independent_inserts": true,
+          "logical_decoding_work_mem": "64kB"
+        },
+        "native_autovacuum_naptime_seconds": 20,
+        "error": null,
+        "deadlock_retries": 0,
+        "maximum_retries_for_one_publication": 0,
+        "completed_vacuums": 66,
+        "observed_compaction_drops": 53,
+        "final_rows_sha256": {
+          "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+          "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+        },
+        "last_sample": {
+          "elapsed_seconds": 904.0060351670254,
+          "published_application_commits": 7200,
+          "observed_application_commits": 7200
+        },
+        "maximum_sampled_backlog": 71,
+        "measurement": {
+          "application_commits": 7200,
+          "write_phase_seconds": 900.0079838749953,
+          "end_to_end_seconds": 903.8607029169798,
+          "cpu_seconds": {
+            "postgres": 522.345882,
+            "pgduck": 231.129814
+          },
+          "total_database_and_engine_cpu_seconds": 753.475696,
+          "post_write_drain_seconds": 3.8527190419845283,
+          "maximum_observed_backlog_transactions": 71,
+          "observed_publication_latency_upper_bound_seconds": {
+            "median": 6.323570436914451,
+            "p95": 9.260936124948785,
+            "maximum": 11.39187812502496,
+            "sample_interval_seconds": 2
+          },
+          "application_commit_p99_seconds": 0.008715375093743205,
+          "wal_bytes": 641675832,
+          "publications": 251,
+          "observed_object_requests": 118599,
+          "peak_observed_retained_wal_bytes": 36648008,
+          "final_retained_wal_bytes": 24393904,
+          "worker_lifetime_cpu_seconds": 0.837529,
+          "worker_lifetime_peak_rss_kib": 13940,
+          "cgroup_lifetime_peak_bytes": {
+            "postgres": 536870912,
+            "pgduck": 1186992128
+          }
+        },
+        "last_frontier_observation": {
+          "published_source_transactions": 7200,
+          "observed_source_transactions": 7200
+        },
+        "vacuum_elapsed_summary_seconds": {
+          "median": 2.849266,
+          "maximum": 7.724155,
+          "first_event_quarter_median": 1.076914,
+          "last_event_quarter_median": 4.21105
+        },
+        "resources": {
+          "postgres": {
+            "memory_max": "536870912",
+            "swap_max": "0",
+            "cpu_max": "100000 100000",
+            "lifetime_peak_bytes": 536870912,
+            "maximum_swap_bytes": 0,
+            "oom_kill_delta": 0
+          },
+          "pgduck": {
+            "memory_max": "2147483648",
+            "swap_max": "0",
+            "cpu_max": "100000 100000",
+            "lifetime_peak_bytes": 1186992128,
+            "maximum_swap_bytes": 0,
+            "oom_kill_delta": 0
+          }
+        }
+      },
+      {
+        "phase": "pairs",
+        "round": 2,
+        "enabled": false,
+        "raw_result_path": ".qualification/lake-push-probe-20261117-111733-e6d643b5/results.json",
+        "raw_result_sha256": "6aaac16fa57de90022120898cad55c2454066b5fcb66a192dde5f4c198d26b8e",
+        "status": "error",
+        "cleanup_returncode": 0,
+        "checks": 3,
+        "passing_checks": 3,
+        "failed_checks": [],
+        "source_commit": "cb7cb63d628617436a1084629ec38bb968ac2303",
+        "tracked_worktree_diff_sha256": "7aa1f700e30e3a2e0abedef452d50bbefc184f521fc947ad7780cce24f0fd871",
+        "harness_sha256": null,
+        "selective_stats_observed": "off",
+        "workload": {
+          "transactions": 7200,
+          "rows_per_table_per_transaction": 4,
+          "transaction_interval_seconds": 0.125,
+          "text_bytes": 256,
+          "publish_interval_ms": 1000,
+          "group_independent_inserts": true,
+          "journal_max_transactions": null
+        },
+        "writer_configuration": {
+          "target_row_group_size_mb": 16,
+          "query_threads": 1,
+          "query_memory_limit": "1536MB",
+          "group_independent_inserts": true,
+          "logical_decoding_work_mem": "64kB"
+        },
+        "native_autovacuum_naptime_seconds": 20,
+        "error": "mirror failed to drain within its bounded timeout",
+        "deadlock_retries": 0,
+        "maximum_retries_for_one_publication": 0,
+        "completed_vacuums": 54,
+        "observed_compaction_drops": 52,
+        "final_rows_sha256": null,
+        "last_sample": {
+          "elapsed_seconds": 990.6935037090443,
+          "published_application_commits": 6955,
+          "observed_application_commits": 7200
+        },
+        "maximum_sampled_backlog": 772,
+        "measurement": {
+          "application_commits": 7200
+        },
+        "failure_diagnostic": "{\"heap_a_rows\" : 21602, \"heap_b_rows\" : 21602, \"journal_states\" : null, \"slots\" : [{\"wal_status\": \"reserved\", \"retained_wal_bytes\": 118167920}]}",
+        "last_frontier_observation": {
+          "published_source_transactions": 6955,
+          "observed_source_transactions": 7200
+        },
+        "vacuum_elapsed_summary_seconds": {
+          "median": 7.593674999999999,
+          "maximum": 17.786287,
+          "first_event_quarter_median": 1.966235,
+          "last_event_quarter_median": 9.87349
+        },
+        "resources": {
+          "postgres": {
+            "memory_max": "536870912",
+            "swap_max": "0",
+            "cpu_max": "100000 100000",
+            "lifetime_peak_bytes": 536875008,
+            "maximum_swap_bytes": 0,
+            "oom_kill_delta": 0
+          },
+          "pgduck": {
+            "memory_max": "2147483648",
+            "swap_max": "0",
+            "cpu_max": "100000 100000",
+            "lifetime_peak_bytes": 1066377216,
+            "maximum_swap_bytes": 0,
+            "oom_kill_delta": 0
+          }
+        }
+      },
+      {
+        "phase": "pairs",
+        "round": 3,
+        "enabled": false,
+        "raw_result_path": ".qualification/lake-push-probe-20261117-113424-299ec62d/results.json",
+        "raw_result_sha256": "a21abf7fd146d2f89773bba0b2d1e3b1813ba946fe5f9ed19f7693aeed035c6f",
+        "status": "error",
+        "cleanup_returncode": 0,
+        "checks": 3,
+        "passing_checks": 3,
+        "failed_checks": [],
+        "source_commit": "cb7cb63d628617436a1084629ec38bb968ac2303",
+        "tracked_worktree_diff_sha256": "5c2d648fc8133d7286f0832f266fe08b233680e70709783de5f2d2d0153a529e",
+        "harness_sha256": null,
+        "selective_stats_observed": "off",
+        "workload": {
+          "transactions": 7200,
+          "rows_per_table_per_transaction": 4,
+          "transaction_interval_seconds": 0.125,
+          "text_bytes": 256,
+          "publish_interval_ms": 1000,
+          "group_independent_inserts": true,
+          "journal_max_transactions": null
+        },
+        "writer_configuration": {
+          "target_row_group_size_mb": 16,
+          "query_threads": 1,
+          "query_memory_limit": "1536MB",
+          "group_independent_inserts": true,
+          "logical_decoding_work_mem": "64kB"
+        },
+        "native_autovacuum_naptime_seconds": 20,
+        "error": "mirror failed to drain within its bounded timeout",
+        "deadlock_retries": 0,
+        "maximum_retries_for_one_publication": 0,
+        "completed_vacuums": 54,
+        "observed_compaction_drops": 52,
+        "final_rows_sha256": null,
+        "last_sample": {
+          "elapsed_seconds": 989.8095383748878,
+          "published_application_commits": 6596,
+          "observed_application_commits": 7200
+        },
+        "maximum_sampled_backlog": 1135,
+        "measurement": {
+          "application_commits": 7200
+        },
+        "failure_diagnostic": "{\"heap_a_rows\" : 21602, \"heap_b_rows\" : 21602, \"journal_states\" : null, \"slots\" : [{\"wal_status\": \"reserved\", \"retained_wal_bytes\": 180089976}]}",
+        "last_frontier_observation": {
+          "published_source_transactions": 6596,
+          "observed_source_transactions": 7200
+        },
+        "vacuum_elapsed_summary_seconds": {
+          "median": 7.9334055,
+          "maximum": 14.625316,
+          "first_event_quarter_median": 1.363417,
+          "last_event_quarter_median": 9.943104
+        },
+        "resources": {
+          "postgres": {
+            "memory_max": "536870912",
+            "swap_max": "0",
+            "cpu_max": "100000 100000",
+            "lifetime_peak_bytes": 536870912,
+            "maximum_swap_bytes": 0,
+            "oom_kill_delta": 0
+          },
+          "pgduck": {
+            "memory_max": "2147483648",
+            "swap_max": "0",
+            "cpu_max": "100000 100000",
+            "lifetime_peak_bytes": 1093332992,
+            "maximum_swap_bytes": 0,
+            "oom_kill_delta": 0
+          }
+        }
+      },
+      {
+        "phase": "pairs",
+        "round": 3,
+        "enabled": true,
+        "raw_result_path": ".qualification/lake-push-probe-20261117-115120-4e31a650/results.json",
+        "raw_result_sha256": "37190ee367060b216e4376a1a0bb981ebf41ab3d90b85c89ed498e24d7ea7af3",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 26,
+        "passing_checks": 26,
+        "failed_checks": [],
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "5c2d648fc8133d7286f0832f266fe08b233680e70709783de5f2d2d0153a529e",
+        "harness_sha256": null,
+        "selective_stats_observed": "on",
+        "workload": {
+          "transactions": 7200,
+          "rows_per_table_per_transaction": 4,
+          "transaction_interval_seconds": 0.125,
+          "text_bytes": 256,
+          "publish_interval_ms": 1000,
+          "group_independent_inserts": true,
+          "journal_max_transactions": null
+        },
+        "writer_configuration": {
+          "target_row_group_size_mb": 16,
+          "query_threads": 1,
+          "query_memory_limit": "1536MB",
+          "group_independent_inserts": true,
+          "logical_decoding_work_mem": "64kB"
+        },
+        "native_autovacuum_naptime_seconds": 20,
+        "error": null,
+        "deadlock_retries": 0,
+        "maximum_retries_for_one_publication": 0,
+        "completed_vacuums": 72,
+        "observed_compaction_drops": 63,
+        "final_rows_sha256": {
+          "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+          "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+        },
+        "last_sample": {
+          "elapsed_seconds": 902.130067957798,
+          "published_application_commits": 7179,
+          "observed_application_commits": 7200
+        },
+        "maximum_sampled_backlog": 65,
+        "measurement": {
+          "application_commits": 7200,
+          "write_phase_seconds": 900.0083318329416,
+          "end_to_end_seconds": 902.3862811669242,
+          "cpu_seconds": {
+            "postgres": 476.541167,
+            "pgduck": 218.609076
+          },
+          "total_database_and_engine_cpu_seconds": 695.1502429999999,
+          "post_write_drain_seconds": 2.377949333982542,
+          "maximum_observed_backlog_transactions": 65,
+          "observed_publication_latency_upper_bound_seconds": {
+            "median": 5.80412810400594,
+            "p95": 8.418288625078276,
+            "maximum": 10.539798207813874,
+            "sample_interval_seconds": 2
+          },
+          "application_commit_p99_seconds": 0.008466207887977362,
+          "wal_bytes": 640005232,
+          "publications": 259,
+          "observed_object_requests": 118738,
+          "peak_observed_retained_wal_bytes": 31151664,
+          "final_retained_wal_bytes": 18055000,
+          "worker_lifetime_cpu_seconds": 0.980353,
+          "worker_lifetime_peak_rss_kib": 12028,
+          "cgroup_lifetime_peak_bytes": {
+            "postgres": 536870912,
+            "pgduck": 1122897920
+          }
+        },
+        "last_frontier_observation": {
+          "published_source_transactions": 7200,
+          "observed_source_transactions": 7200
+        },
+        "vacuum_elapsed_summary_seconds": {
+          "median": 1.9163895,
+          "maximum": 6.855562,
+          "first_event_quarter_median": 0.7814679999999999,
+          "last_event_quarter_median": 1.694299
+        },
+        "resources": {
+          "postgres": {
+            "memory_max": "536870912",
+            "swap_max": "0",
+            "cpu_max": "100000 100000",
+            "lifetime_peak_bytes": 536870912,
+            "maximum_swap_bytes": 0,
+            "oom_kill_delta": 0
+          },
+          "pgduck": {
+            "memory_max": "2147483648",
+            "swap_max": "0",
+            "cpu_max": "100000 100000",
+            "lifetime_peak_bytes": 1122897920,
+            "maximum_swap_bytes": 0,
+            "oom_kill_delta": 0
+          }
+        }
+      },
+      {
+        "phase": "soak",
+        "round": 1,
+        "enabled": true,
+        "raw_result_path": ".qualification/lake-push-probe-20261122-082557-6441c7a9/results.json",
+        "raw_result_sha256": "6ccf56f6da1551902f42bf071f8951cc38a4a5da68d689fb0eed01020c0e5a1a",
+        "status": "error",
+        "cleanup_returncode": 0,
+        "checks": 3,
+        "passing_checks": 3,
+        "failed_checks": [],
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "5c2d648fc8133d7286f0832f266fe08b233680e70709783de5f2d2d0153a529e",
+        "harness_sha256": null,
+        "selective_stats_observed": "on",
+        "workload": {
+          "transactions": 28800,
+          "rows_per_table_per_transaction": 4,
+          "transaction_interval_seconds": 0.125,
+          "text_bytes": 256,
+          "publish_interval_ms": 1000,
+          "group_independent_inserts": true,
+          "journal_max_transactions": null
+        },
+        "writer_configuration": {
+          "target_row_group_size_mb": 16,
+          "query_threads": 1,
+          "query_memory_limit": "1536MB",
+          "group_independent_inserts": true,
+          "logical_decoding_work_mem": "64kB"
+        },
+        "native_autovacuum_naptime_seconds": 20,
+        "error": "resource observer failed: concurrent mirror reader failed: mirror reader observed inconsistent publication: ['f']",
+        "deadlock_retries": 0,
+        "maximum_retries_for_one_publication": 0,
+        "completed_vacuums": 116,
+        "observed_compaction_drops": 98,
+        "final_rows_sha256": null,
+        "last_sample": {
+          "elapsed_seconds": 1510.374392000027,
+          "published_application_commits": 12026,
+          "observed_application_commits": 12083
+        },
+        "maximum_sampled_backlog": 81,
+        "measurement": {
+          "application_commits": 12102
+        },
+        "failure_diagnostic": "{\"heap_a_rows\" : 36308, \"heap_b_rows\" : 36308, \"journal_states\" : null, \"slots\" : [{\"wal_status\": \"reserved\", \"retained_wal_bytes\": 32005984}]}",
+        "last_frontier_observation": {
+          "published_source_transactions": 12026,
+          "observed_source_transactions": 12083
+        },
+        "vacuum_elapsed_summary_seconds": {
+          "median": 2.7113899999999997,
+          "maximum": 10.283984,
+          "first_event_quarter_median": 0.612206,
+          "last_event_quarter_median": 5.291118
+        },
+        "resources": {
+          "postgres": {
+            "memory_max": "536870912",
+            "swap_max": "0",
+            "cpu_max": "100000 100000",
+            "lifetime_peak_bytes": 536870912,
+            "maximum_swap_bytes": 0,
+            "oom_kill_delta": 0
+          },
+          "pgduck": {
+            "memory_max": "2147483648",
+            "swap_max": "0",
+            "cpu_max": "100000 100000",
+            "lifetime_peak_bytes": 2035445760,
+            "maximum_swap_bytes": 0,
+            "oom_kill_delta": 0
+          }
+        },
+        "reader": {
+          "queries": 298,
+          "errors": [
+            "mirror reader observed inconsistent publication: ['f']"
+          ],
+          "query": "WITH a AS (\n SELECT count(*) n,coalesce(sum(id),0) ids,\n coalesce(sum(CASE WHEN note=repeat('u',256) THEN 1 ELSE 0 END),0) updated\n FROM iceberg_mirror.a), b AS (\n SELECT count(*) n,coalesce(sum(id),0) ids,\n coalesce(sum(CASE WHEN note=repeat('u',256) THEN 1 ELSE 0 END),0) updated\n FROM iceberg_mirror.b)\n SELECT a.n=b.n AND a.ids=b.ids AND a.updated=b.updated FROM a,b",
+          "interval_seconds": 5,
+          "statement_timeout_seconds": 5,
+          "median_seconds": 0.06926320807542652,
+          "p95_seconds": 0.12423816695809364,
+          "maximum_seconds": 0.20232245791703463
+        },
+        "sampled_ten_minute_write_windows": [
+          {
+            "write_minutes": [
+              0.0,
+              10.0
+            ],
+            "samples": 235,
+            "median_backlog": 36,
+            "maximum_backlog": 64,
+            "first_sample_elapsed_seconds": 2.580896124942228,
+            "last_sample_elapsed_seconds": 599.8657494999934,
+            "last_observed_application_commits": 4799,
+            "last_published": 4752,
+            "peak_current_memory_bytes": {
+              "postgres": 536829952,
+              "pgduck": 885854208
+            },
+            "peak_sampled_process_pss_kib": {
+              "postgres": 137764,
+              "pgduck": 467204
+            }
+          },
+          {
+            "write_minutes": [
+              10.0,
+              20.0
+            ],
+            "samples": 234,
+            "median_backlog": 41.5,
+            "maximum_backlog": 72,
+            "first_sample_elapsed_seconds": 602.4331561250146,
+            "last_sample_elapsed_seconds": 1198.407167749945,
+            "last_observed_application_commits": 9588,
+            "last_published": 9539,
+            "peak_current_memory_bytes": {
+              "postgres": 536825856,
+              "pgduck": 1686720512
+            },
+            "peak_sampled_process_pss_kib": {
+              "postgres": 156233,
+              "pgduck": 894273
+            }
+          },
+          {
+            "write_minutes": [
+              20.0,
+              30.0
+            ],
+            "samples": 122,
+            "median_backlog": 49.0,
+            "maximum_backlog": 81,
+            "first_sample_elapsed_seconds": 1200.9206220419146,
+            "last_sample_elapsed_seconds": 1510.374392000027,
+            "last_observed_application_commits": 12083,
+            "last_published": 12026,
+            "peak_current_memory_bytes": {
+              "postgres": 536866816,
+              "pgduck": 2016821248
+            },
+            "peak_sampled_process_pss_kib": {
+              "postgres": 162558,
+              "pgduck": 1015873
+            }
+          }
+        ],
+        "write_window_basis": "Elapsed-time bins while sampled source commits remain below the planned total; drain samples excluded. Last bin may be partial on failure."
+      }
+    ],
+    "paired_results": [
+      {
+        "round": 1,
+        "off_status": "error",
+        "on_status": "passed"
+      },
+      {
+        "round": 2,
+        "off_status": "error",
+        "on_status": "passed"
+      },
+      {
+        "round": 3,
+        "off_status": "error",
+        "on_status": "passed"
+      }
+    ],
+    "passing_checks": 118,
+    "passing_checks_in_completed_fixtures": 106,
+    "successful_setup_checks_in_failed_cases": 12,
+    "limits": [
+      "Local ARM64, fixed CPU/RAM/no-swap caps, local catalog and narrow scalar mixed workload.",
+      "Three descriptive pairs, not a statistical significance or production-capacity claim.",
+      "Completed CPU includes source writes, maintenance and observers; host/storage CPU is excluded.",
+      "Publication lag and backlog are sampled bounds, not exact row-visibility latency.",
+      "Reader soak is a different workload from the no-reader pairs."
+    ]
+  },
+  "read_snapshot_experiment": {
+    "runtime_variants": {
+      "sha256:a253f0e99258fc18cd2fb0f26c5c906d53c1779d1e7bdfeee91307299570f85c": {
+        "images": {
+          "PUSH_PG_LAKE_IMAGE": {
+            "reference": "lake-local-iceberg:wal-direct-selective-v16",
+            "id": "sha256:a253f0e99258fc18cd2fb0f26c5c906d53c1779d1e7bdfeee91307299570f85c",
+            "architecture": "arm64",
+            "digests": []
+          },
+          "PUSH_STORAGE_IMAGE": {
+            "reference": "lake-replication-fixture-minio:0d7408fc9969-033deb905017-arm64",
+            "id": "sha256:7aa54ecf47aa7a2877e5eef53a475cd7b6c27cc5f4d525d7b14b84377bfd6d07",
+            "architecture": "arm64",
+            "digests": []
+          },
+          "PUSH_STORAGE_INIT_IMAGE": {
+            "reference": "lake-replication-fixture-mc:b00526b153a3-033deb905017-arm64",
+            "id": "sha256:ef6edb0502fbe6be9e0574aab879551e15d4b70703e111b605722263265b4c61",
+            "architecture": "arm64",
+            "digests": []
+          }
+        },
+        "read_snapshot": null
+      },
+      "sha256:f97005895d62b02c34b6a3b80ba26ce8f3094ffcbd0cd6e0909dc082611e2924": {
+        "images": {
+          "PUSH_PG_LAKE_IMAGE": {
+            "reference": "lake-local-iceberg:wal-direct-read-snapshot-v17",
+            "id": "sha256:f97005895d62b02c34b6a3b80ba26ce8f3094ffcbd0cd6e0909dc082611e2924",
+            "architecture": "arm64",
+            "digests": []
+          },
+          "PUSH_STORAGE_IMAGE": {
+            "reference": "lake-replication-fixture-minio:0d7408fc9969-033deb905017-arm64",
+            "id": "sha256:7aa54ecf47aa7a2877e5eef53a475cd7b6c27cc5f4d525d7b14b84377bfd6d07",
+            "architecture": "arm64",
+            "digests": []
+          },
+          "PUSH_STORAGE_INIT_IMAGE": {
+            "reference": "lake-replication-fixture-mc:b00526b153a3-033deb905017-arm64",
+            "id": "sha256:ef6edb0502fbe6be9e0574aab879551e15d4b70703e111b605722263265b4c61",
+            "architecture": "arm64",
+            "digests": []
+          }
+        },
+        "read_snapshot": {
+          "experimental": true,
+          "scope": "Opt-in read-only scan uses caller active statement snapshot; result-relation mutation scans retain fresh snapshots.",
+          "source": "pg_lake_table/src/fdw/snapshot.c",
+          "before_sha256": "bed2f3bdfba0ed52c92b48eb43d03254f331334cebcd02abd64b3e3c5c4e3d24",
+          "after_sha256": "c77e674f1f16f25abb589d677dd0814f7ccfaa9a184e09c22b2210519c15b908",
+          "library_before_sha256": "872bbb4888909607c881957c7ed79dafa85403109a85be422a98d358aa81b758",
+          "library_after_sha256": "a6931ca10555a81804014e39219289ab26f2ef7195ba31266d856034fdb760b5"
+        }
+      },
+      "sha256:0272165ee0024e5584042f9a0f2bf1126137d35195b48e930d2f69e351f70405": {
+        "images": {
+          "PUSH_PG_LAKE_IMAGE": {
+            "reference": "lake-local-iceberg:wal-direct-prelock-v14",
+            "id": "sha256:0272165ee0024e5584042f9a0f2bf1126137d35195b48e930d2f69e351f70405",
+            "architecture": "arm64",
+            "digests": []
+          },
+          "PUSH_STORAGE_IMAGE": {
+            "reference": "lake-replication-fixture-minio:0d7408fc9969-033deb905017-arm64",
+            "id": "sha256:7aa54ecf47aa7a2877e5eef53a475cd7b6c27cc5f4d525d7b14b84377bfd6d07",
+            "architecture": "arm64",
+            "digests": []
+          },
+          "PUSH_STORAGE_INIT_IMAGE": {
+            "reference": "lake-replication-fixture-mc:b00526b153a3-033deb905017-arm64",
+            "id": "sha256:ef6edb0502fbe6be9e0574aab879551e15d4b70703e111b605722263265b4c61",
+            "architecture": "arm64",
+            "digests": []
+          }
+        },
+        "read_snapshot": null
+      },
+      "sha256:7adf849731cd46d0c98873092cee27622147d51be9eb322e396b0e8b93502409": {
+        "images": {
+          "PUSH_PG_LAKE_IMAGE": {
+            "reference": "lake-local-iceberg-faults:wal-direct-read-snapshot-v17",
+            "id": "sha256:7adf849731cd46d0c98873092cee27622147d51be9eb322e396b0e8b93502409",
+            "architecture": "arm64",
+            "digests": []
+          },
+          "PUSH_STORAGE_IMAGE": {
+            "reference": "lake-replication-fixture-minio:0d7408fc9969-033deb905017-arm64",
+            "id": "sha256:7aa54ecf47aa7a2877e5eef53a475cd7b6c27cc5f4d525d7b14b84377bfd6d07",
+            "architecture": "arm64",
+            "digests": []
+          },
+          "PUSH_STORAGE_INIT_IMAGE": {
+            "reference": "lake-replication-fixture-mc:b00526b153a3-033deb905017-arm64",
+            "id": "sha256:ef6edb0502fbe6be9e0574aab879551e15d4b70703e111b605722263265b4c61",
+            "architecture": "arm64",
+            "digests": []
+          }
+        },
+        "read_snapshot": {
+          "experimental": true,
+          "scope": "Opt-in read-only scan uses caller active statement snapshot; result-relation mutation scans retain fresh snapshots.",
+          "source": "pg_lake_table/src/fdw/snapshot.c",
+          "before_sha256": "bed2f3bdfba0ed52c92b48eb43d03254f331334cebcd02abd64b3e3c5c4e3d24",
+          "after_sha256": "c77e674f1f16f25abb589d677dd0814f7ccfaa9a184e09c22b2210519c15b908",
+          "library_before_sha256": "dd0d34042c18952d57abd85c99644de7b50934de76c0542f6cffe5f333892992",
+          "library_after_sha256": "982e8d0cd40b9e2f659b801dbe66d80595a50f59ebed8b2b510366570546c264"
+        }
+      }
+    },
+    "diagnostics": [
+      {
+        "label": "v16 selector-off READ COMMITTED detailed skew",
+        "raw_result_path": ".qualification/lake-push-probe-20261122-085705-5b3851d3/results.json",
+        "raw_result_sha256": "6a20cf43b6004985c6890f6daa005b9112648567a5e2252d0a57268a58255bb2",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 5,
+        "runtime": "sha256:a253f0e99258fc18cd2fb0f26c5c906d53c1779d1e7bdfeee91307299570f85c",
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "b91289662f2017d7f6e31dc8295a92d14eb5f26906408ff24e6a3478cc7055ee",
+        "statement_snapshot": null,
+        "statement_snapshot_observed": null,
+        "actual_table_so_sha256": null,
+        "reader_invariant_passed": false,
+        "isolation": "read committed",
+        "query_mode": "alternate",
+        "reader_outcomes": {
+          "native_reads": 358,
+          "heap_reads": 358,
+          "first_skew": {
+            "read": 357,
+            "kind": "detailed",
+            "rows": [
+              "{\"consistent\" : false, \"a\" : {\"n\":1,\"ids\":22,\"updated\":1}, \"b\" : {\"n\":1,\"ids\":23,\"updated\":1}}"
+            ],
+            "detail": {
+              "consistent": false,
+              "a": {
+                "n": 1,
+                "ids": 22,
+                "updated": 1
+              },
+              "b": {
+                "n": 1,
+                "ids": 23,
+                "updated": 1
+              }
+            },
+            "completed_writer_transactions": 23
+          }
+        },
+        "writer_commits": 24,
+        "elapsed_seconds": 1.4847644169349223,
+        "writer_errors": [],
+        "diagnostic_source_sha256": "bfefd19ea1381c7fdcac23a8dffbd2d3fd6f5cc54dd2f414dba4f5d7d5c587cd"
+      },
+      {
+        "label": "v16 repeatable-read control",
+        "raw_result_path": ".qualification/lake-push-probe-20261122-085755-359aaa9e/results.json",
+        "raw_result_sha256": "61ee336f352e28bd290d2ac8e8230fec38296891d7e9bd8d9730ad97fddf68f9",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 5,
+        "runtime": "sha256:a253f0e99258fc18cd2fb0f26c5c906d53c1779d1e7bdfeee91307299570f85c",
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "b91289662f2017d7f6e31dc8295a92d14eb5f26906408ff24e6a3478cc7055ee",
+        "statement_snapshot": null,
+        "statement_snapshot_observed": null,
+        "actual_table_so_sha256": null,
+        "reader_invariant_passed": true,
+        "isolation": "repeatable read",
+        "query_mode": "alternate",
+        "reader_outcomes": {
+          "native_reads": 500,
+          "heap_reads": 500,
+          "first_skew": null
+        },
+        "writer_commits": 32,
+        "elapsed_seconds": 1.9588710840325803,
+        "writer_errors": [],
+        "diagnostic_source_sha256": "bfefd19ea1381c7fdcac23a8dffbd2d3fd6f5cc54dd2f414dba4f5d7d5c587cd"
+      },
+      {
+        "label": "v16 selector-off exact soak query skew",
+        "raw_result_path": ".qualification/lake-push-probe-20261122-090024-9965fda3/results.json",
+        "raw_result_sha256": "406fef9f13d7344ad1053401c290d957955f591781097e7dddc1a4afa5ad4895",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 5,
+        "runtime": "sha256:a253f0e99258fc18cd2fb0f26c5c906d53c1779d1e7bdfeee91307299570f85c",
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "b91289662f2017d7f6e31dc8295a92d14eb5f26906408ff24e6a3478cc7055ee",
+        "statement_snapshot": null,
+        "statement_snapshot_observed": null,
+        "actual_table_so_sha256": null,
+        "reader_invariant_passed": false,
+        "isolation": "read committed",
+        "query_mode": "original",
+        "reader_outcomes": {
+          "native_reads": 659,
+          "heap_reads": 659,
+          "first_skew": {
+            "read": 658,
+            "kind": "original",
+            "rows": [
+              "f"
+            ],
+            "detail": null,
+            "completed_writer_transactions": 41
+          }
+        },
+        "writer_commits": 42,
+        "elapsed_seconds": 2.6726832080166787,
+        "writer_errors": [],
+        "diagnostic_source_sha256": "5b4743d80844a7fe8393292ef60ce79975ad546eb5f541636610db72d0841507"
+      },
+      {
+        "label": "v17 statement snapshot on, 2000 reads",
+        "raw_result_path": ".qualification/lake-push-probe-20261122-090216-c9d1e926/results.json",
+        "raw_result_sha256": "4c6d8884f5ec08fe44ad64c90ce9c9f6aaf1be7c917c205f64a7c1e26c077509",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 6,
+        "runtime": "sha256:f97005895d62b02c34b6a3b80ba26ce8f3094ffcbd0cd6e0909dc082611e2924",
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "b91289662f2017d7f6e31dc8295a92d14eb5f26906408ff24e6a3478cc7055ee",
+        "statement_snapshot": null,
+        "statement_snapshot_observed": "on",
+        "actual_table_so_sha256": "a6931ca10555a81804014e39219289ab26f2ef7195ba31266d856034fdb760b5",
+        "reader_invariant_passed": true,
+        "isolation": "read committed",
+        "query_mode": "alternate",
+        "reader_outcomes": {
+          "native_reads": 2000,
+          "heap_reads": 2000,
+          "first_skew": null
+        },
+        "writer_commits": 125,
+        "elapsed_seconds": 7.553668875014409,
+        "writer_errors": [],
+        "diagnostic_source_sha256": "3841559e0614b007037bb752cc4ffff68b81c897e95695b253cac17ceeaedb62"
+      },
+      {
+        "label": "v14 baseline statement_snapshot=off",
+        "raw_result_path": ".qualification/lake-push-probe-20261122-090358-889b6e3c/results.json",
+        "raw_result_sha256": "ebac553ab076b37ab14efeb4cc0eba3f20409210704ee2ea89b453cace0cfc17",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 5,
+        "runtime": "sha256:0272165ee0024e5584042f9a0f2bf1126137d35195b48e930d2f69e351f70405",
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "23c37aabf9a217ee3e87d72af10102d073c9f691fb8c500b377107735cecd92d",
+        "statement_snapshot": null,
+        "statement_snapshot_observed": "off",
+        "actual_table_so_sha256": "cc47352ce0406af39707a69e678be6dfb072560535d47d5c6092fdffebcbb0b5",
+        "reader_invariant_passed": false,
+        "isolation": "read committed",
+        "query_mode": "original",
+        "reader_outcomes": {
+          "native_reads": 171,
+          "heap_reads": 171,
+          "first_skew": {
+            "read": 170,
+            "kind": "original",
+            "rows": [
+              "f"
+            ],
+            "detail": null,
+            "completed_writer_transactions": 10
+          }
+        },
+        "writer_commits": 11,
+        "elapsed_seconds": 0.8258200839627534,
+        "writer_errors": [],
+        "diagnostic_source_sha256": "3841559e0614b007037bb752cc4ffff68b81c897e95695b253cac17ceeaedb62"
+      },
+      {
+        "label": "v17 statement_snapshot=off",
+        "raw_result_path": ".qualification/lake-push-probe-20261122-090417-520ce74e/results.json",
+        "raw_result_sha256": "96a27b5a7db24426720d67f223549d4133b05e6b4b221a3bc761127b7463c2b2",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 5,
+        "runtime": "sha256:f97005895d62b02c34b6a3b80ba26ce8f3094ffcbd0cd6e0909dc082611e2924",
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "23c37aabf9a217ee3e87d72af10102d073c9f691fb8c500b377107735cecd92d",
+        "statement_snapshot": null,
+        "statement_snapshot_observed": "off",
+        "actual_table_so_sha256": "a6931ca10555a81804014e39219289ab26f2ef7195ba31266d856034fdb760b5",
+        "reader_invariant_passed": false,
+        "isolation": "read committed",
+        "query_mode": "alternate",
+        "reader_outcomes": {
+          "native_reads": 110,
+          "heap_reads": 110,
+          "first_skew": {
+            "read": 109,
+            "kind": "detailed",
+            "rows": [
+              "{\"consistent\" : false, \"a\" : {\"n\":1,\"ids\":5,\"updated\":1}, \"b\" : {\"n\":1,\"ids\":6,\"updated\":1}}"
+            ],
+            "detail": {
+              "consistent": false,
+              "a": {
+                "n": 1,
+                "ids": 5,
+                "updated": 1
+              },
+              "b": {
+                "n": 1,
+                "ids": 6,
+                "updated": 1
+              }
+            },
+            "completed_writer_transactions": 6
+          }
+        },
+        "writer_commits": 7,
+        "elapsed_seconds": 0.5919787499587983,
+        "writer_errors": [],
+        "diagnostic_source_sha256": "3841559e0614b007037bb752cc4ffff68b81c897e95695b253cac17ceeaedb62"
+      },
+      {
+        "label": "v17 statement_snapshot=on",
+        "raw_result_path": ".qualification/lake-push-probe-20261122-090430-63185996/results.json",
+        "raw_result_sha256": "687338b556a0a0e5966ab52c2ac052e46995062e11c7de67b1ce631909b1d4ed",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 6,
+        "runtime": "sha256:f97005895d62b02c34b6a3b80ba26ce8f3094ffcbd0cd6e0909dc082611e2924",
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "23c37aabf9a217ee3e87d72af10102d073c9f691fb8c500b377107735cecd92d",
+        "statement_snapshot": null,
+        "statement_snapshot_observed": "on",
+        "actual_table_so_sha256": "a6931ca10555a81804014e39219289ab26f2ef7195ba31266d856034fdb760b5",
+        "reader_invariant_passed": true,
+        "isolation": "read committed",
+        "query_mode": "alternate",
+        "reader_outcomes": {
+          "native_reads": 2000,
+          "heap_reads": 2000,
+          "first_skew": null
+        },
+        "writer_commits": 130,
+        "elapsed_seconds": 8.018875374924392,
+        "writer_errors": [],
+        "diagnostic_source_sha256": "3841559e0614b007037bb752cc4ffff68b81c897e95695b253cac17ceeaedb62"
+      }
+    ],
+    "regressions": [
+      {
+        "label": "local initial-copy and WAL fidelity for supported scalar types, compound keys and external TOAST",
+        "raw_result_path": ".qualification/lake-push-probe-20261122-090456-54e39736/results.json",
+        "raw_result_sha256": "5923791292d3c72145217be5668d9ff76230c204d10cff67397199e94f19eedf",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 18,
+        "runtime": "sha256:f97005895d62b02c34b6a3b80ba26ce8f3094ffcbd0cd6e0909dc082611e2924",
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "23c37aabf9a217ee3e87d72af10102d073c9f691fb8c500b377107735cecd92d",
+        "statement_snapshot": true,
+        "statement_snapshot_observed": null,
+        "actual_table_so_sha256": null
+      },
+      {
+        "label": "local initial-copy and WAL fidelity for supported scalar types, compound keys and external TOAST",
+        "raw_result_path": ".qualification/lake-push-probe-20261122-090520-c6f72231/results.json",
+        "raw_result_sha256": "e9835b53c9b28392d1db206c1b07e9fb4b27bf4e71c0f0608d61a1da4a9dc679",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 18,
+        "runtime": "sha256:f97005895d62b02c34b6a3b80ba26ce8f3094ffcbd0cd6e0909dc082611e2924",
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "23c37aabf9a217ee3e87d72af10102d073c9f691fb8c500b377107735cecd92d",
+        "statement_snapshot": true,
+        "statement_snapshot_observed": null,
+        "actual_table_so_sha256": null
+      },
+      {
+        "label": "one PostgreSQL instance and database: local WAL -> local journal -> final Iceberg tables",
+        "raw_result_path": ".qualification/lake-push-probe-20261122-090537-204c8da5/results.json",
+        "raw_result_sha256": "6b02881043c81df653913e9ad7a3ec3d256423cd395a9daa9b54d07ff8afcf78",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 21,
+        "runtime": "sha256:f97005895d62b02c34b6a3b80ba26ce8f3094ffcbd0cd6e0909dc082611e2924",
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "23c37aabf9a217ee3e87d72af10102d073c9f691fb8c500b377107735cecd92d",
+        "statement_snapshot": true,
+        "statement_snapshot_observed": null,
+        "actual_table_so_sha256": null
+      },
+      {
+        "label": "Selective result-scan stats preserve locks, snapshots, predicates and missing-stat fallback.",
+        "raw_result_path": ".qualification/lake-push-probe-20261122-090556-e8cbf3e3/results.json",
+        "raw_result_sha256": "9614eac0e5cd56c2d33735d980394e7ca4e0b50249e4da648ba4241021da2e48",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 30,
+        "runtime": "sha256:f97005895d62b02c34b6a3b80ba26ce8f3094ffcbd0cd6e0909dc082611e2924",
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "23c37aabf9a217ee3e87d72af10102d073c9f691fb8c500b377107735cecd92d",
+        "statement_snapshot": true,
+        "statement_snapshot_observed": null,
+        "actual_table_so_sha256": null
+      },
+      {
+        "label": "Bounded direct batching: ordering, pressure, idle flush, stop/replay and crashes.",
+        "raw_result_path": ".qualification/lake-push-probe-20261122-090619-cefd1693/results.json",
+        "raw_result_sha256": "66ab38416202e8f6f57dbf1433f69364bb0fa62fe33810bb24e49bfcd9be3834",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 52,
+        "runtime": "sha256:f97005895d62b02c34b6a3b80ba26ce8f3094ffcbd0cd6e0909dc082611e2924",
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "23c37aabf9a217ee3e87d72af10102d073c9f691fb8c500b377107735cecd92d",
+        "statement_snapshot": true,
+        "statement_snapshot_observed": null,
+        "actual_table_so_sha256": null
+      },
+      {
+        "label": "Streamed direct publication: atomic chunks, subabort, spill limits and WAL replay.",
+        "raw_result_path": ".qualification/lake-push-probe-20261122-090640-1bfe289a/results.json",
+        "raw_result_sha256": "df8b894084597e467ae28c8d32cb08062f9d33b820f88b427d74114d3124e0a1",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 49,
+        "runtime": "sha256:f97005895d62b02c34b6a3b80ba26ce8f3094ffcbd0cd6e0909dc082611e2924",
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "23c37aabf9a217ee3e87d72af10102d073c9f691fb8c500b377107735cecd92d",
+        "statement_snapshot": true,
+        "statement_snapshot_observed": null,
+        "actual_table_so_sha256": null
+      },
+      {
+        "label": "Bounded exported-snapshot bootstrap directly into final Iceberg tables.",
+        "raw_result_path": ".qualification/lake-push-probe-20261122-090706-960698e7/results.json",
+        "raw_result_sha256": "c467f5ac35f78868e9c7e316103d6a1c78cc15c06b93a2c8942041746443fd34",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 30,
+        "runtime": "sha256:f97005895d62b02c34b6a3b80ba26ce8f3094ffcbd0cd6e0909dc082611e2924",
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "ef78c443aacdc9ba4d9f97f9d330224d085c78626a1b080abd092d31c1492753",
+        "statement_snapshot": true,
+        "statement_snapshot_observed": null,
+        "actual_table_so_sha256": null
+      },
+      {
+        "label": "Whole-publication deadlock retry, including streamed rewind and COMMIT abort.",
+        "raw_result_path": ".qualification/lake-push-probe-20261122-090732-b6701ea0/results.json",
+        "raw_result_sha256": "1c9e5bdc514e73541cfb8d02021220b10ca995650cb38009ec65a585092472cc",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 53,
+        "runtime": "sha256:f97005895d62b02c34b6a3b80ba26ce8f3094ffcbd0cd6e0909dc082611e2924",
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "ef78c443aacdc9ba4d9f97f9d330224d085c78626a1b080abd092d31c1492753",
+        "statement_snapshot": true,
+        "statement_snapshot_observed": null,
+        "actual_table_so_sha256": null
+      },
+      {
+        "label": "Native target locks precede publication writes, across buffered and streamed input.",
+        "raw_result_path": ".qualification/lake-push-probe-20261122-090803-258e670e/results.json",
+        "raw_result_sha256": "e584c759ce46e458be29091442636af782b68014baf0305c7bf8d2c23ab44dc7",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 28,
+        "runtime": "sha256:f97005895d62b02c34b6a3b80ba26ce8f3094ffcbd0cd6e0909dc082611e2924",
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "ef78c443aacdc9ba4d9f97f9d330224d085c78626a1b080abd092d31c1492753",
+        "statement_snapshot": true,
+        "statement_snapshot_observed": null,
+        "actual_table_so_sha256": null
+      },
+      {
+        "label": "Streamed direct publication: atomic chunks, subabort, spill limits and WAL replay.",
+        "raw_result_path": ".qualification/lake-push-probe-20261122-090939-fc77cd54/results.json",
+        "raw_result_sha256": "c77ba0d3e4707a8360cb9c259cb0e0ba6ff8c79e45a3b117afe6fedeaea8d1b5",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 7,
+        "runtime": "sha256:7adf849731cd46d0c98873092cee27622147d51be9eb322e396b0e8b93502409",
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "ef78c443aacdc9ba4d9f97f9d330224d085c78626a1b080abd092d31c1492753",
+        "statement_snapshot": true,
+        "statement_snapshot_observed": null,
+        "actual_table_so_sha256": null
+      },
+      {
+        "label": "Streamed direct publication: atomic chunks, subabort, spill limits and WAL replay.",
+        "raw_result_path": ".qualification/lake-push-probe-20261122-090952-b829c2b7/results.json",
+        "raw_result_sha256": "d2744a1d9b9611a079eb4e55062ed5cfdc1d030bf7ce12a4f53deb93c7735960",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 7,
+        "runtime": "sha256:7adf849731cd46d0c98873092cee27622147d51be9eb322e396b0e8b93502409",
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "ef78c443aacdc9ba4d9f97f9d330224d085c78626a1b080abd092d31c1492753",
+        "statement_snapshot": true,
+        "statement_snapshot_observed": null,
+        "actual_table_so_sha256": null
+      },
+      {
+        "label": "Streamed direct publication: atomic chunks, subabort, spill limits and WAL replay.",
+        "raw_result_path": ".qualification/lake-push-probe-20261122-091005-b7ccc010/results.json",
+        "raw_result_sha256": "125676a2a3fcfe6e8ff2af2b0502a3d30ffd7ee26cb53e97e52f68ad33f02df4",
+        "status": "passed",
+        "cleanup_returncode": 0,
+        "checks": 7,
+        "runtime": "sha256:7adf849731cd46d0c98873092cee27622147d51be9eb322e396b0e8b93502409",
+        "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+        "tracked_worktree_diff_sha256": "ef78c443aacdc9ba4d9f97f9d330224d085c78626a1b080abd092d31c1492753",
+        "statement_snapshot": true,
+        "statement_snapshot_observed": null,
+        "actual_table_so_sha256": null
+      }
+    ],
+    "regression_checks": 320,
+    "corrected_soak": {
+      "scope": "Same-image selective-statistics off/on at 8/second and bounded concurrent-reader soak",
+      "status": "error",
+      "runtime": {
+        "images": {
+          "PUSH_PG_LAKE_IMAGE": {
+            "reference": "lake-local-iceberg:wal-direct-read-snapshot-v17",
+            "id": "sha256:f97005895d62b02c34b6a3b80ba26ce8f3094ffcbd0cd6e0909dc082611e2924",
+            "architecture": "arm64",
+            "digests": []
+          },
+          "PUSH_STORAGE_IMAGE": {
+            "reference": "lake-replication-fixture-minio:0d7408fc9969-033deb905017-arm64",
+            "id": "sha256:7aa54ecf47aa7a2877e5eef53a475cd7b6c27cc5f4d525d7b14b84377bfd6d07",
+            "architecture": "arm64",
+            "digests": []
+          },
+          "PUSH_STORAGE_INIT_IMAGE": {
+            "reference": "lake-replication-fixture-mc:b00526b153a3-033deb905017-arm64",
+            "id": "sha256:ef6edb0502fbe6be9e0574aab879551e15d4b70703e111b605722263265b4c61",
+            "architecture": "arm64",
+            "digests": []
+          }
+        },
+        "native": {
+          "experimental": true,
+          "scope": "Opt-in result scans load statistics only for native-pruner referenced scalar columns. Fresh snapshots and complete original file-row locks retained. Unknown shapes fall back to all statistics.",
+          "sources": {
+            "pg_lake_table/src/fdw/snapshot.c": {
+              "before": "39c2f3e4eadfa0b339cc871f8b57a489ae5f35ca5a0c3261c0fff95b77b5f080",
+              "after": "bed2f3bdfba0ed52c92b48eb43d03254f331334cebcd02abd64b3e3c5c4e3d24"
+            },
+            "pg_lake_table/src/fdw/data_file_pruning.c": {
+              "before": "91afd9dfeec1693cd3cb0622f04dff5015d465f14a4901ed1db7a1ba33169ecb",
+              "after": "26f3fd644b92ca52937e7e8ce72bd42ee861e4c56a51875b56b9edb779af74d1"
+            },
+            "pg_lake_table/src/fdw/data_files_catalog.c": {
+              "before": "af8189311e0db7e5bc6f94770ea75db1dcad1145c1379696d111f88b21b02538",
+              "after": "1786ac3e208978afea688a3862e5e63321246ab22f2f945ea9336e651b6e1aef"
+            }
+          },
+          "library_before_sha256": "cc47352ce0406af39707a69e678be6dfb072560535d47d5c6092fdffebcbb0b5",
+          "library_after_sha256": "872bbb4888909607c881957c7ed79dafa85403109a85be422a98d358aa81b758"
+        },
+        "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+        "read_snapshot": {
+          "experimental": true,
+          "scope": "Opt-in read-only scan uses caller active statement snapshot; result-relation mutation scans retain fresh snapshots.",
+          "source": "pg_lake_table/src/fdw/snapshot.c",
+          "before_sha256": "bed2f3bdfba0ed52c92b48eb43d03254f331334cebcd02abd64b3e3c5c4e3d24",
+          "after_sha256": "c77e674f1f16f25abb589d677dd0814f7ccfaa9a184e09c22b2210519c15b908",
+          "library_before_sha256": "872bbb4888909607c881957c7ed79dafa85403109a85be422a98d358aa81b758",
+          "library_after_sha256": "a6931ca10555a81804014e39219289ab26f2ef7195ba31266d856034fdb760b5"
+        }
+      },
+      "harness_sha256": {
+        "wal_direct_selective_repeat.py": "a0fec389a35ad132a76fd61caeebcab35c5f9daae9d3051ce644061f063cad1d",
+        "wal_direct_maintenance.py": "9dfebef1232671772262baaf1226b26d27522ac9bc3140dc11bcba161925a492",
+        "wal_direct_sizing.py": "634eac9a0b3ea7cc9fa0633cc03591e98d80e9330cf71a032073997986dfa308",
+        "wal_direct_compare.py": "caffd2ebf29e5eca6af01544996f51e519bc93ddd37f16f8a040e40ec0e6694e",
+        "benchmark.py": "6eb790fd2c17bbb8196b082dd8548de7016ab69197c6734342db4d2926c6eb36",
+        "wal_direct.py": "1aefacbd9aae235088e77c37dff5871cd7821136623161f2cb34faefb4cc102a",
+        "probe.py": "f2f687df3caab349431137f7bc8d7cb129ab545e5b7182a86e2ec2934f3753fb"
+      },
+      "phases": [
+        {
+          "phase": "soak",
+          "path": "/Users/georg/Developer/proddata/lake_replication/.qualification/selective-stats-reader-fixed-soak-20261122/results.json",
+          "sha256": "7b4f66848b9f3e6a6ba8d8127b9a75c27f768c68642a3066dc25b60f3ff82781",
+          "status": "error",
+          "error": "reader fixture failed: mirror failed to drain within its bounded timeout",
+          "plan": {
+            "pair_order": [
+              [
+                "off",
+                "on"
+              ],
+              [
+                "on",
+                "off"
+              ],
+              [
+                "off",
+                "on"
+              ]
+            ],
+            "transactions_per_pair_case": 7200,
+            "interval_seconds": 0.125,
+            "native_autovacuum_seconds": 20,
+            "soak_transactions": 28800,
+            "soak_read_interval_seconds": 5,
+            "soak_gate": "All three enabled cases pass; at least two pairs favor enabled completion or both lower p95 lag and lower maximum backlog. For completed pairs, enabled total CPU must not exceed control by more than 10%. Unexpected failures stop the sequence. No failed-run completed CPU comparison."
+          },
+          "soak_eligible": null,
+          "soak_gate_reason": null
+        }
+      ],
+      "runs": [
+        {
+          "phase": "soak",
+          "round": 1,
+          "enabled": true,
+          "raw_result_path": ".qualification/lake-push-probe-20261122-091049-c61f0db8/results.json",
+          "raw_result_sha256": "e45f765b810446d816e62fa20cee8ade37e7080f8c2c9b1bdcd594bb09bf0528",
+          "status": "error",
+          "cleanup_returncode": 0,
+          "checks": 3,
+          "passing_checks": 3,
+          "failed_checks": [],
+          "source_commit": "3b357a161850dede6e710a79f58da450111b0c4a",
+          "tracked_worktree_diff_sha256": "ef78c443aacdc9ba4d9f97f9d330224d085c78626a1b080abd092d31c1492753",
+          "harness_sha256": null,
+          "selective_stats_observed": "on",
+          "workload": {
+            "transactions": 28800,
+            "rows_per_table_per_transaction": 4,
+            "transaction_interval_seconds": 0.125,
+            "text_bytes": 256,
+            "publish_interval_ms": 1000,
+            "group_independent_inserts": true,
+            "journal_max_transactions": null
+          },
+          "writer_configuration": {
+            "target_row_group_size_mb": 16,
+            "query_threads": 1,
+            "query_memory_limit": "1536MB",
+            "group_independent_inserts": true,
+            "logical_decoding_work_mem": "64kB"
+          },
+          "native_autovacuum_naptime_seconds": 20,
+          "error": "mirror failed to drain within its bounded timeout",
+          "deadlock_retries": 0,
+          "maximum_retries_for_one_publication": 0,
+          "completed_vacuums": 216,
+          "observed_compaction_drops": 210,
+          "final_rows_sha256": null,
+          "last_sample": {
+            "elapsed_seconds": 3689.749454417033,
+            "published_application_commits": 27483,
+            "observed_application_commits": 28800
+          },
+          "maximum_sampled_backlog": 1829,
+          "measurement": {
+            "application_commits": 28800
+          },
+          "failure_diagnostic": "{\"heap_a_rows\" : 86402, \"heap_b_rows\" : 86402, \"journal_states\" : null, \"slots\" : [{\"wal_status\": \"reserved\", \"retained_wal_bytes\": 231495360}]}",
+          "last_frontier_observation": {
+            "published_source_transactions": 27483,
+            "observed_source_transactions": 28800
+          },
+          "vacuum_elapsed_summary_seconds": {
+            "median": 7.3335565,
+            "maximum": 14.146764,
+            "first_event_quarter_median": 2.679954,
+            "last_event_quarter_median": 8.9650645
+          },
+          "resources": {
+            "postgres": {
+              "memory_max": "536870912",
+              "swap_max": "0",
+              "cpu_max": "100000 100000",
+              "lifetime_peak_bytes": 536875008,
+              "maximum_swap_bytes": 0,
+              "oom_kill_delta": 0
+            },
+            "pgduck": {
+              "memory_max": "2147483648",
+              "swap_max": "0",
+              "cpu_max": "100000 100000",
+              "lifetime_peak_bytes": 2147487744,
+              "maximum_swap_bytes": 0,
+              "oom_kill_delta": 0
+            }
+          },
+          "reader": {
+            "queries": 723,
+            "errors": [],
+            "query": "WITH a AS (\n SELECT count(*) n,coalesce(sum(id),0) ids,\n coalesce(sum(CASE WHEN note=repeat('u',256) THEN 1 ELSE 0 END),0) updated\n FROM iceberg_mirror.a), b AS (\n SELECT count(*) n,coalesce(sum(id),0) ids,\n coalesce(sum(CASE WHEN note=repeat('u',256) THEN 1 ELSE 0 END),0) updated\n FROM iceberg_mirror.b)\n SELECT a.n=b.n AND a.ids=b.ids AND a.updated=b.updated FROM a,b",
+            "interval_seconds": 5,
+            "statement_timeout_seconds": 5,
+            "median_seconds": 0.0905332078691572,
+            "p95_seconds": 0.1889544171281159,
+            "maximum_seconds": 0.8838290828280151
+          },
+          "sampled_ten_minute_write_windows": [
+            {
+              "write_minutes": [
+                0.0,
+                10.0
+              ],
+              "samples": 235,
+              "median_backlog": 40,
+              "maximum_backlog": 71,
+              "first_sample_elapsed_seconds": 2.600968708982691,
+              "last_sample_elapsed_seconds": 599.2588203749619,
+              "last_observed_application_commits": 4795,
+              "last_published": 4763,
+              "peak_current_memory_bytes": {
+                "postgres": 536870912,
+                "pgduck": 746647552
+              },
+              "peak_sampled_process_pss_kib": {
+                "postgres": 137402,
+                "pgduck": 418148
+              }
+            },
+            {
+              "write_minutes": [
+                10.0,
+                20.0
+              ],
+              "samples": 235,
+              "median_backlog": 62,
+              "maximum_backlog": 157,
+              "first_sample_elapsed_seconds": 601.7719379169866,
+              "last_sample_elapsed_seconds": 1199.2793284589425,
+              "last_observed_application_commits": 9595,
+              "last_published": 9522,
+              "peak_current_memory_bytes": {
+                "postgres": 536870912,
+                "pgduck": 1707180032
+              },
+              "peak_sampled_process_pss_kib": {
+                "postgres": 157081,
+                "pgduck": 1012132
+              }
+            },
+            {
+              "write_minutes": [
+                20.0,
+                30.0
+              ],
+              "samples": 234,
+              "median_backlog": 53.0,
+              "maximum_backlog": 138,
+              "first_sample_elapsed_seconds": 1201.8504219169263,
+              "last_sample_elapsed_seconds": 1798.489365083864,
+              "last_observed_application_commits": 14388,
+              "last_published": 14331,
+              "peak_current_memory_bytes": {
+                "postgres": 536870912,
+                "pgduck": 2147397632
+              },
+              "peak_sampled_process_pss_kib": {
+                "postgres": 170715,
+                "pgduck": 1144984
+              }
+            },
+            {
+              "write_minutes": [
+                30.0,
+                40.0
+              ],
+              "samples": 233,
+              "median_backlog": 337,
+              "maximum_backlog": 607,
+              "first_sample_elapsed_seconds": 1801.0402373748366,
+              "last_sample_elapsed_seconds": 2397.9283348338213,
+              "last_observed_application_commits": 19184,
+              "last_published": 18587,
+              "peak_current_memory_bytes": {
+                "postgres": 536870912,
+                "pgduck": 2147450880
+              },
+              "peak_sampled_process_pss_kib": {
+                "postgres": 191932,
+                "pgduck": 1240612
+              }
+            },
+            {
+              "write_minutes": [
+                40.0,
+                50.0
+              ],
+              "samples": 233,
+              "median_backlog": 784,
+              "maximum_backlog": 1021,
+              "first_sample_elapsed_seconds": 2400.4940066668205,
+              "last_sample_elapsed_seconds": 2997.5583650418557,
+              "last_observed_application_commits": 23981,
+              "last_published": 22971,
+              "peak_current_memory_bytes": {
+                "postgres": 536797184,
+                "pgduck": 2147450880
+              },
+              "peak_sampled_process_pss_kib": {
+                "postgres": 220779,
+                "pgduck": 1291356
+              }
+            },
+            {
+              "write_minutes": [
+                50.0,
+                60.0
+              ],
+              "samples": 233,
+              "median_backlog": 1364,
+              "maximum_backlog": 1823,
+              "first_sample_elapsed_seconds": 3000.2195831248537,
+              "last_sample_elapsed_seconds": 3597.815719124861,
+              "last_observed_application_commits": 28783,
+              "last_published": 26971,
+              "peak_current_memory_bytes": {
+                "postgres": 536866816,
+                "pgduck": 2147471360
+              },
+              "peak_sampled_process_pss_kib": {
+                "postgres": 240403,
+                "pgduck": 1332622
+              }
+            }
+          ],
+          "write_window_basis": "Elapsed-time bins while sampled source commits remain below the planned total; drain samples excluded. Last bin may be partial on failure."
+        }
+      ],
+      "paired_results": [],
+      "passing_checks": 3,
+      "passing_checks_in_completed_fixtures": 0,
+      "successful_setup_checks_in_failed_cases": 3,
+      "limits": [
+        "Local ARM64, fixed CPU/RAM/no-swap caps, local catalog and narrow scalar mixed workload.",
+        "Three descriptive pairs, not a statistical significance or production-capacity claim.",
+        "Completed CPU includes source writes, maintenance and observers; host/storage CPU is excluded.",
+        "Publication lag and backlog are sampled bounds, not exact row-visibility latency.",
+        "Reader soak is a different workload from the no-reader pairs."
+      ]
+    }
+  },
+  "limits": [
+    "The v16 reader soak failed and never completed final source/mirror row verification.",
+    "The read-only snapshot repair is a separate opt-in v17 native runtime, not the original performance control.",
+    "Three v16 pairs support a bounded completion advantage; failed controls have no completed CPU comparison.",
+    "Diagnostic fixtures may finish successfully while reproducing a bad reader; reader_invariant_passed is explicit.",
+    "No packaged/release prerequisite or managed subscription API is changed.",
+    "Local ARM64 scalar tables and local catalog; broader schemas, contention and deployment recovery remain open."
+  ]
+}

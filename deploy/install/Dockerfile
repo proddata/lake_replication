@@ -3,11 +3,16 @@ FROM rust:1.85-bookworm@sha256:e51d0265072d2d9d5d320f6a44dde6b9ef13653b035098feb
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY worker ./worker
-RUN cargo build --release --locked --bins \
-    && strip target/release/lake-replication-receiver \
-             target/release/lake-replication-publisher \
-             target/release/lake-replication-initial-sync \
-             target/release/lake-replication-supervisor
+RUN set -eu; \
+    set -- lake-replication-receiver lake-replication-publisher \
+           lake-replication-initial-sync lake-replication-supervisor \
+           lake-replication-direct lake-replication-direct-init; \
+    cargo build --release --locked --bins --features wal-direct-prototype; \
+    mkdir /bundle-workers; \
+    for binary in "$@"; do \
+        strip "target/release/$binary"; \
+        cp "target/release/$binary" /bundle-workers/; \
+    done
 RUN apt-get update && apt-get install -y --no-install-recommends python3 \
     && rm -rf /var/lib/apt/lists/*
 COPY deploy/install/third-party-licenses.py /tools/third-party-licenses.py
@@ -15,53 +20,36 @@ RUN python3 /tools/third-party-licenses.py /third-party-licenses
 
 FROM postgres:18-bookworm@sha256:1c59e2c3c818eaa0f0628f695b36e7c9e362d6b219b36a54a32df645cbd7e1af AS extension-builder
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends build-essential postgresql-server-dev-18 \
+    && apt-get install -y --no-install-recommends build-essential postgresql-server-dev-18 python3 \
     && rm -rf /var/lib/apt/lists/*
 COPY extensions/lake_replication /src/extensions/lake_replication
 COPY migrations /src/migrations
-COPY deploy/install/build-current-beta5-refresh.sh /src/deploy/install/build-current-beta5-refresh.sh
-RUN sh /src/deploy/install/build-current-beta5-refresh.sh > /src/current_beta5.sql
+COPY experiments/wal_direct/install.sql /src/native-writer-template.sql
 RUN make -C /src/extensions/lake_replication all \
-    && strip --strip-unneeded /src/extensions/lake_replication/lake_replication.so
+    && strip --strip-unneeded /src/extensions/lake_replication/lake_replication.so \
+    && python3 /src/extensions/lake_replication/build-native-control.py \
+        /src/native-writer-template.sql /src/extensions/lake_replication/native-control.sql > /tmp/native-control.sql \
+    && sed '1d' /tmp/native-control.sql >> /src/extensions/lake_replication/lake_replication--0.1.0-beta.5.sql
 
 FROM debian:bookworm-slim@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251 AS assembler
 ARG TARGETARCH
 ARG VERSION=0.1.0-beta.5
 ARG REVISION=unknown
 WORKDIR /bundle/lake_replication-${VERSION}
-COPY --from=worker-builder \
-    /src/target/release/lake-replication-receiver \
-    /src/target/release/lake-replication-publisher \
-    /src/target/release/lake-replication-initial-sync \
-    /src/target/release/lake-replication-supervisor \
-    payload/bin/
+COPY --from=worker-builder /bundle-workers/ payload/bin/
 COPY --from=extension-builder \
     /src/extensions/lake_replication/lake_replication.so \
     payload/lib/
 COPY --from=extension-builder \
     /src/extensions/lake_replication/lake_replication.control \
-    /src/extensions/lake_replication/lake_replication--0.1.0.sql \
-    /src/extensions/lake_replication/lake_replication--0.1.0-beta.1.sql \
-    /src/extensions/lake_replication/lake_replication--0.1.0-beta.2.sql \
-    /src/extensions/lake_replication/lake_replication--0.1.0--0.1.0-beta.1.sql \
-    /src/extensions/lake_replication/lake_replication--0.1.0--0.1.0-beta.2.sql \
-    /src/extensions/lake_replication/lake_replication--0.1.0-beta.1--0.1.0-beta.2.sql \
-    /src/extensions/lake_replication/lake_replication--0.1.0-beta.3.sql \
-    /src/extensions/lake_replication/lake_replication--0.1.0-beta.2--0.1.0-beta.3.sql \
-    /src/extensions/lake_replication/lake_replication--0.1.0-beta.4.sql \
-    /src/extensions/lake_replication/lake_replication--0.1.0-beta.3--0.1.0-beta.4.sql \
     /src/extensions/lake_replication/lake_replication--0.1.0-beta.5.sql \
-    /src/extensions/lake_replication/lake_replication--0.1.0-beta.4--0.1.0-beta.5.sql \
     payload/extension/
 COPY deploy/install/install.sh deploy/install/uninstall.sh \
      deploy/install/README.md deploy/install/COMPATIBILITY.md ./
-COPY docs/guides/upgrade-and-rollback.md UPGRADE.md
+COPY docs/guides/managed-direct.md MANAGED_DIRECT.md
+COPY docs/guides/native-pressure.md NATIVE_PRESSURE.md
 COPY deploy/install/worker-grants.sql WORKER_GRANTS.sql
 COPY docs/guides/worker-runtime-grants.md WORKER_GRANTS.md
-COPY migrations/0029_source_tls_policy.sql DEVELOPMENT_UPDATES/0029_source_tls_policy.sql
-RUN sed -i 's@MODULE_PATHNAME@$libdir/lake_replication@g' DEVELOPMENT_UPDATES/0029_source_tls_policy.sql
-COPY migrations/0030_update_key_filter.sql DEVELOPMENT_UPDATES/0030_update_key_filter.sql
-COPY --from=extension-builder /src/current_beta5.sql DEVELOPMENT_UPDATES/current_beta5.sql
 COPY deploy/pg_lake ./PG_LAKE_PREREQUISITE/
 COPY LICENSE ./
 COPY --from=worker-builder /src/Cargo.lock ./Cargo.lock

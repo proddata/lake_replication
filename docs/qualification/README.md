@@ -1,7 +1,16 @@
 # Qualification and release reports
 
-These are evidence for specific candidates and bounded configurations, not a blanket support guarantee. [Release gates](../roadmap/release.md) own the current release decision. Journal and direct reports qualify different paths; direct tests do not promote the prototype into packaged support.
+These reports cover specific candidates and configurations. The [release gates](../roadmap/release.md) own the current release decision.
 
+- [Managed snapshot exporter binding and installed regressions on 829bffc](native-snapshot-exporter-829bffc.md).
+- [Fresh managed direct installed matrix and ordered one-hour gate on 53a21f7](native-direct-default-53a21f7.md).
+- [Managed native M3 admission and recovery on b5da589](native-m3-b5da589.md).
+- [Managed native M3 integration and one-hour reader qualification](native-m3-58523e2.md).
+- [Managed native M1 qualification on a4fc1d5](native-m1-a4fc1d5.md).
+- [Native direct lifecycle and consolidation follow-up](native-direct-followup.md).
+- [Native direct Wave 2 bootstrap, readers and batch capacity](native-direct-wave2.md).
+- [Native direct Wave 1 recovery and regression results](native-direct-wave1.md).
+- [Polaris alternating writers lose an external append](polaris-alternating-writers.md).
 - [Exact candidate native qualification: 8154ccf](beta5-8154ccf-native-qualification.md).
 - [v0.1.0-beta.5 release notes — draft](beta5-release-notes.md).
 - [Direct snapshot bootstrap for existing tables](wal-direct-snapshot.md).

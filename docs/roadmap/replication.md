@@ -1,19 +1,21 @@
 # Replication roadmap
 
-The product direction is ordinary PostgreSQL tables continuously mirrored into Iceberg, including a **single PostgreSQL instance mirroring its own data**. We intend to support both journaled and direct publication. The packaged journaled pipeline is the current default; direct publication remains an opt-in prototype with a separate final-publication acknowledgement boundary.
+The product direction is ordinary PostgreSQL tables continuously mirrored into Iceberg, including a **single PostgreSQL instance mirroring its own data**. The fresh standalone package selects managed native direct publication by default. Journaled publication is explicit for local and remote sources. Direct acknowledges WAL after durable publication.
 
 Start with [supported direction and current boundaries](../design/direct-publication.md). Release execution lives in [release gates](release.md), security work in [the security roadmap](security.md), and proposed conversion/typed-write experiments in [the direct write-path plan](direct-write-path.md). Those proposals are not implemented interfaces.
 
 ## Next work
 
-- [ ] Profile and reduce repeated native mutation file-metadata work on the coordinated direct runtime; retain an unchanged control and exact-row/recovery checks.
-- [ ] Repeat the same 15-minute 6/8-transactions-per-second maintenance fixtures after a measured improvement. The current 8/second configuration misses its drain deadline; keep failed envelopes visible.
-- [ ] Integrate direct publication with subscription configuration, generation/owner fencing, credentials, supervisor restart and status reporting. No production mode-switching API is selected yet.
-- [ ] Define and qualify direct schema evolution beyond the frozen-schema prototype, including type/target guards and concurrent DDL.
-- [ ] Add resumable large snapshots and safe concurrent WAL reconciliation beyond the current bounded atomic snapshot.
-- [ ] Qualify resource admission for memory, temporary disk, retained WAL and object-store outages, with explicit recovery/rebuild procedures and pressure telemetry.
-- [ ] Qualify contention, longer soaks, deployment-specific disk/power-loss and failover/restore behavior before promoting direct publication into release packages.
-- [ ] Preserve independent journal-path regression and packaging coverage while direct/native optimizations evolve.
+- [x] Attribute native publishing-backend CPU on the coordinated runtime with three rotated baseline/disabled/enabled comparisons. The [profile](../performance/wal-direct-native-stages.md) identifies catalog loading as the largest measured CPU stage; measured PostgreSQL CSV callbacks and typed JSON reconstruction are small in this workload. Engine-side parsing/encoding/upload separation and wider/bulk shapes remain open.
+
+- [x] Prototype selective mutation statistics on the coordinated runtime, retaining the original file locks and unchanged control. Three short pairs show 6.21% lower median CPU before compaction and small, variable differences afterward; see the [experiment](../performance/wal-direct-selective-stats.md).
+- [x] Repeat the same 15-minute 6/8-transactions-per-second maintenance fixtures. Selective v16 passes both, including the previously failing 8/second case with exact rows and a 3.40-second drain. Total 6/second CPU is 1.75% higher than the historical v14 baseline; preserve that tradeoff and the earlier failed envelope.
+- [x] Repeat the selective-statistics 8/second comparison in three fresh same-image off/on pairs. All enabled cases pass with exact rows; all disabled controls miss the drain deadline. See [repetitions and reader qualification](../performance/wal-direct-selective-repeat.md).
+- [x] Run the concurrent-reader soak and isolate its failure. A native READ COMMITTED split read reproduces on the coordinated baseline without a WAL publisher or selective statistics. A guarded statement-snapshot repair passes targeted reads plus 320 journal/direct/crash regression checks.
+- [x] Complete the corrected one-hour reader run: 723 consistent reads and no OOM/retry, but the 8/second envelope still fails its drain deadline, with 27,483/28,800 published in the last observation. Preserve the failure and missing final row verification; see [reader qualification](../performance/wal-direct-selective-repeat.md).
+- [x] Run the no-reader and increased engine-memory controls. Both missed the deadline. At 3 GiB the engine recorded no memory-limit events and publication reached 27,993/28,800. See the [investigation record](direct-write-path.md#efficient-investigation-of-late-run-slowdown).
+
+Continue with the [native direct delivery plan](native-direct.md). It owns the open direct implementation and qualification tasks, starting with the writer boundary, sustained-load diagnosis, recovery tests and subscription design. Managed native direct is the fresh-install default for the standalone topology. Journaled publication is explicit. External writing is deferred.
 
 The existing source-push change-log transport is an optional separate experiment, not a prerequisite for local direct publication. Its detailed work and unfinished experiment-specific tasks are retained in the [historical source-push checklist](../archive/source-push-implementation-checklist.md).
 
@@ -53,4 +55,4 @@ The existing source-push change-log transport is an optional separate experiment
 - [x] Profile publication growth with fixed batches, native query/decode counters and compaction. Repeated full file-catalog loads for UPDATE/DELETE dominate the growing cost; compaction cuts observed batch apply from 4.300 to 2.411 seconds while preserving rows/checkpoint. A tested unused-stats candidate has no useful gain. See [profile](../performance/wal-direct-publication-profile.md).
 - [x] Add bounded whole-publication deadlock recovery and repeat sustained load with maintenance. The v13 qualification passes 345 native checks, including exact replay of 1,000 transactions at 4/second, one recovered deadlock and a 1.18-second final drain. The 3,000-transaction run at 10/second still fails its drain deadline despite recovering 15 deadlocks; production capacity remains open; the later prelock experiment above addresses the measured lock cycle in bounded fixtures. See [recovery report](../qualification/wal-direct-deadlock-recovery.md).
 
-Large resumable snapshots, managed direct lifecycle and production qualification remain in the next-work list above. Bounded streamed spill and outage/history-loss recovery are already implemented and tested above.
+Large resumable snapshots, managed direct lifecycle and production qualification remain in the [native direct delivery plan](native-direct.md). Bounded streamed spill and outage/history-loss recovery are already implemented and tested above.

@@ -243,7 +243,7 @@ def finalize_evidence(native_bulk):
 def native():
     q.sql('source','application',"CREATE TABLE native_items(id bigint PRIMARY KEY,note text); INSERT INTO native_items VALUES(1,'initial'); CREATE PUBLICATION native_pub FOR TABLE native_items; GRANT SELECT ON native_items TO lake_source")
     connection=f"postgresql://lake_source:{quote(q.SOURCE_PASSWORD,safe='')}@source:5432/application?sslmode=disable"
-    sql(f"CREATE SUBSCRIPTION native_filtered CONNECTION '{connection}' PUBLICATION native_pub WITH(lake_target='iceberg',lake_credential_file='/credentials/destination-only.env')")
+    sql(f"CREATE SUBSCRIPTION native_filtered CONNECTION '{connection}' PUBLICATION native_pub WITH(lake_target='iceberg', lake_publication_mode = 'journaled',lake_credential_file='/credentials/destination-only.env')")
     check('native subscription completes initial copy',q.wait_for('destination','analytics',"SELECT state FROM lake_replication.subscriptions WHERE subscription_name='native_filtered'",'streaming'),'streaming')
     check('native idle receiver connects',q.wait_for('source','application',"SELECT active::text FROM pg_replication_slots WHERE slot_name='native_filtered'",'true'),'true')
     pid=q.sql('source','application',"SELECT active_pid FROM pg_replication_slots WHERE slot_name='native_filtered'")
@@ -340,9 +340,6 @@ def main():
             q.COMPOSE_FILE.write_text(compose)
             q.compose('up','-d','--wait','--wait-timeout','300',timeout=600)
             contract('analytics')
-            sql('CREATE DATABASE upgraded')
-            sql("CREATE EXTENSION pg_lake CASCADE; CREATE EXTENSION lake_replication VERSION '0.1.0' CASCADE; ALTER EXTENSION lake_replication UPDATE TO '0.1.0-beta.4'",'upgraded')
-            contract('upgraded')
             wire()
             if args.native_bulk:
                 native()

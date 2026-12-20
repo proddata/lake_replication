@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""Qualify packaged key filtering across scalar types and extension refresh paths."""
+"""Qualify packaged key filtering across scalar types and rollback cases."""
 import argparse
 import hashlib
 import json
 import re
-import subprocess
 from pathlib import Path
-import tarfile
 
-from update_compare import Runner, historical_definition
+from update_compare import Runner
 
 
 def literal(value):
@@ -27,12 +25,6 @@ def array(values):
 
 def apply(table, old, new, operation='update'):
     return f'SELECT lake_replication.apply_change_run({literal(operation)},{literal(table)}::regclass,{array(old)},{array(new)})'
-
-
-def body_hash(client):
-    source=json.loads(client.query("SELECT to_json(prosrc) FROM pg_proc WHERE oid="
-        "'lake_replication.apply_change_run(text,regclass,jsonb[],jsonb[])'::regprocedure")[0])
-    return hashlib.sha256(source.encode()).hexdigest()
 
 
 def check_types(h):
@@ -121,48 +113,6 @@ def check_edges(h):
     q.check('deletes retain the original path',p.query(apply(table,[{column:30}],None,'delete')),['1'])
 
 
-def check_upgrade(h,patch):
-    q=h.q
-    expected=body_hash(h.client)
-    for database,legacy in [('uf_upgrade','0.1.0-beta.4'),('uf_refresh',None)]:
-        q.sql('destination','analytics',f'CREATE DATABASE {database}')
-        client=h.c.Psql('destination',database)
-        try:
-            client.query('CREATE EXTENSION pg_lake CASCADE; CREATE EXTENSION dblink; '+
-                         (f"CREATE EXTENSION lake_replication VERSION '{legacy}'" if legacy else 'CREATE EXTENSION lake_replication'))
-            if not legacy:
-                client.query(historical_definition())
-                client.query('ALTER EXTENSION lake_replication DROP FUNCTION lake_replication.lock_insert_group_targets(regclass[]); DROP FUNCTION lake_replication.lock_insert_group_targets(regclass[])')
-            client.query('CREATE TABLE uf_existing(customer_uuid uuid NOT NULL,payload text) USING iceberg; '
-                         "INSERT INTO uf_existing VALUES('00112233-4455-6677-8899-aabbccddeeff','before')")
-            before=body_hash(client)
-            acl=client.query("SELECT coalesce(proacl::text,'NULL') FROM pg_proc WHERE oid="
-                            "'lake_replication.apply_change_run(text,regclass,jsonb[],jsonb[])'::regprocedure")
-            upgrade="ALTER EXTENSION lake_replication UPDATE TO '0.1.0-beta.5'" if legacy else '\n'.join(patch.splitlines()[1:-1])
-            client.query('BEGIN; '+upgrade)
-            q.check(database+' transaction sees new function',body_hash(client),expected)
-            client.query('ROLLBACK')
-            q.check(database+' rollback restores old function',body_hash(client),before)
-            if legacy:client.query(upgrade)
-            else:client.query(patch)
-            q.check(database+' installs exact fresh-install function',body_hash(client),expected)
-            if not legacy:
-                client.query(patch)
-                q.check(database+' repeated refresh remains current',body_hash(client),expected)
-            q.check(database+' native guard remains an extension member',client.query("SELECT count(*) FROM pg_depend d JOIN pg_extension e ON e.oid=d.refobjid WHERE d.classid='pg_proc'::regclass AND d.objid='lake_replication.lock_insert_group_targets(regclass[])'::regprocedure AND d.refclassid='pg_extension'::regclass AND e.extname='lake_replication' AND d.deptype='e'"),['1'])
-            q.check(database+' preserves function privileges',client.query("SELECT coalesce(proacl::text,'NULL') FROM pg_proc WHERE oid="
-                    "'lake_replication.apply_change_run(text,regclass,jsonb[],jsonb[])'::regprocedure"),acl)
-            q.check(database+' preserves pre-existing rows',client.query('SELECT payload FROM uf_existing'),['before'])
-            key='00112233-4455-6677-8899-aabbccddeeff'
-            q.check(database+' upgraded arbitrary-name UUID update works',client.query(apply('uf_existing',
-                    [{'customer_uuid':key}],[{'customer_uuid':key,'payload':'after'}])),['1'])
-            q.check(database+' function remains an extension member',client.query("SELECT count(*) FROM pg_depend WHERE "
-                    "classid='pg_proc'::regclass AND objid='lake_replication.apply_change_run(text,regclass,jsonb[],jsonb[])'::regprocedure "
-                    "AND refclassid='pg_extension'::regclass AND refobjid=(SELECT oid FROM pg_extension WHERE extname='lake_replication') AND deptype='e'"),['1'])
-        finally:
-            client.close()
-
-
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cpuset',default='2-3')
@@ -173,23 +123,14 @@ def main():
         run_sizes=[500],variants=['baseline','key_filter'],patterns=['clustered'],repetitions=1,
         seed=20261111,cpuset=opts.cpuset,analyze=False,pipeline=False,installed_filter=True)
     h=Runner(args)
-    h.report.update(scope=__doc__,mode='packaged generalized key filter correctness and upgrade')
+    h.report.update(scope=__doc__,mode='packaged generalized key filter correctness')
     h.report['inputs']['tests/performance/update_filter_probe.py']=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     target=h.output/'sources/tests/performance/update_filter_probe.py'
     target.write_text(Path(__file__).read_text())
     try:
         h.setup()
-        archive=h.q.archive_path()
-        with tarfile.open(archive) as bundle:
-            matches=[m for m in bundle.getmembers() if m.name.endswith('/DEVELOPMENT_UPDATES/current_beta5.sql')]
-            if len(matches)!=1:raise ValueError('archive is missing the development SQL refresh')
-            patch=bundle.extractfile(matches[0]).read().decode()
-        expected_patch=subprocess.check_output(['sh',str(Path(__file__).resolve().parents[2]/'deploy/install/build-current-beta5-refresh.sh')],text=True)
-        h.q.check('packaged refresh matches current cumulative migrations',patch,expected_patch)
-        h.report['packaged_refresh_sha256']=hashlib.sha256(patch.encode()).hexdigest()
         check_types(h)
         check_edges(h)
-        check_upgrade(h,patch)
         h.report['status']='passed'
     except Exception as error:
         h.report.update(status='error',error=str(error),error_type=type(error).__name__)

@@ -1,0 +1,223 @@
+{
+  "_retention": {
+    "availability": "Local only. Raw results under .qualification/<run>/results.json and build and test logs under /private/tmp/m1-a4fc1d5. No durable upload.",
+    "scope": "Local M1 acceptance, excluding production, HA and load claims."
+  },
+  "revision": "a4fc1d54e6b602fe1eb779dd72bf7c3751a4d0be",
+  "architecture": "linux/arm64",
+  "docker_cpus": 18,
+  "docker_memory_bytes": 8319213568,
+  "pg_lake_source": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+  "repository_patch_sha256": "1401531bf8962ceedcdd237e124594b68f6b32ddeb62a20782d0a2198ee1fecb",
+  "packages": {
+    "default": {
+      "archive_sha256": "eed7c86e37cc5a21a21a39e6a8421da695155a6c2e57fadcc8b65131cc3725a0",
+      "payload_sha256": {
+        "lake-replication-initial-sync": "209e7231c1e1d7ca599a833fa0bc9974fbfcd494d71ab593153b99f09fe3b166",
+        "lake-replication-publisher": "0aea233a6f2ee442f4b1d6ffaaaf88626a1860b9c41620f4a30cf14af6ac0670",
+        "lake-replication-receiver": "daccb9191f2705f35fe23d6ccaff05e021aad5f0e52f25edde561b241500afd4",
+        "lake-replication-supervisor": "1c3bade0281ca230325a746439bf98375975c0d58f48cdb76eb6efacd753275f",
+        "lake_replication.so": "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1"
+      }
+    },
+    "native": {
+      "archive_sha256": "83feb91d8085f40a8e3713e7f506fce4e89723626387896872b3e352e77988bb",
+      "payload_sha256": {
+        "lake-replication-direct": "1cc2fe77ad087aac7ed47e69e56088e57ffa713924b3819cd2174ac338fedb47",
+        "lake-replication-direct-init": "ce80ad02b2e025dc70d00354a7b52570dd0ff50cbabb6ebc7369ccae0b556740",
+        "lake-replication-initial-sync": "a36e7907b9e2807184b9f060abd9df64e07e023870ddc5d6b3f3ca7304970c47",
+        "lake-replication-publisher": "5d5bada5ad711317b0a8145bee01772b71658ff834819b8eeacf236a07322d65",
+        "lake-replication-receiver": "d10956a9355608f05af7d2ed2bf9d0704ed3b0b5bc942b6bf0b17661863b79c5",
+        "lake-replication-supervisor": "3c679128f6090d454514e1240426090c1397e41f414eecd0913ae7bd959a02d8",
+        "lake_replication.so": "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1"
+      }
+    }
+  },
+  "images": {
+    "default": "sha256:d3c14fbdf0a9d215cd19eaa049e60ce18cefc3a2d4382b79f8621b562e0ba3d8",
+    "native": "sha256:08fcf26c771d16dac420434856d231a08653b9b5ad1aa1e5a48537f40ef15d95",
+    "logical": "sha256:b9d97d2b789cae4a75640b2ae3aa4bf7a32886dbe1ed9898eb176cab8f5d076f"
+  },
+  "runs": [
+    {
+      "gate": "missing",
+      "run": "lake-push-probe-20261219-202715-f1230054",
+      "results_sha256": "2623821f599b93aa9ba19adc7bd2fee203e9aec65a617574203ed72aafac1f0b",
+      "status": "passed",
+      "checks": 13,
+      "cleanup": 0,
+      "progress": {
+        "published": "0/24050D0",
+        "replay_floor": "0/24050D0",
+        "confirmed_flush": "0/24050D0"
+      }
+    },
+    {
+      "gate": "invalidated",
+      "run": "lake-push-probe-20261219-202745-067bb685",
+      "results_sha256": "a3d931f59cec5fbb98dbe26e9be6566dc655d8938e7236d8dbd70892492bf1de",
+      "status": "passed",
+      "checks": 13,
+      "cleanup": 0,
+      "progress": {
+        "published": "0/240A140",
+        "replay_floor": "0/240A140",
+        "confirmed_flush": "0/240A140"
+      }
+    },
+    {
+      "gate": "lifecycle",
+      "run": "lake-push-probe-20261219-202823-6a811756",
+      "results_sha256": "cd2a5fe83f6fec6c08df68d1fd5ad1328359a7a02a11ba02edae3fe2d5b8f129",
+      "status": "passed",
+      "checks": 3,
+      "cleanup": 0,
+      "progress": {
+        "published": "0/24053C0",
+        "replay_floor": "0/24053C0",
+        "confirmed_flush": "0/24053C0"
+      }
+    },
+    {
+      "gate": "safety",
+      "run": "lake-push-probe-20261219-202846-0abff612",
+      "results_sha256": "93716cda061838d6c20d61c6de2c61712554fb733c43d22cafc6a721008186f3",
+      "status": "passed",
+      "checks": 8,
+      "cleanup": 0,
+      "progress": {
+        "published": "0/2404C30",
+        "replay_floor": "0/2404C30",
+        "confirmed_flush": "0/2404C30"
+      }
+    },
+    {
+      "gate": "default",
+      "run": "lake-push-probe-20261219-202912-d51e5833",
+      "results_sha256": "bd671d6e74528e73c9ccfda7ed923f4d4cecc093efd84c5524ac2d601a32edff",
+      "status": "passed",
+      "checks": 6,
+      "cleanup": 0
+    },
+    {
+      "gate": "logical-regression",
+      "run": "qualification_20261219_202926",
+      "results_sha256": "96b09ebebd9e9c386ed10b09fb6515365639cc897b01c35f402f0222780ff513",
+      "status": "passed",
+      "checks": 54,
+      "cleanup": 0
+    },
+    {
+      "gate": "recovery",
+      "run": "lake-push-probe-20261219-203129-3fb8fa3f",
+      "results_sha256": "9821fae9726d8c5543a835d2a33167dd956546086f9e8c3abb5e00d6777667f6",
+      "status": "passed",
+      "checks": 15,
+      "cleanup": 0
+    },
+    {
+      "gate": "wal-direct",
+      "run": "lake-push-probe-20261219-203211-fe297dfa",
+      "results_sha256": "43eb6d2e94d88715b91c3e041771d68d2f2efa3f4d4ead0cfb46d0b75bf25aad",
+      "status": "passed",
+      "checks": 52,
+      "cleanup": 0
+    },
+    {
+      "gate": "wal-direct-coalescing",
+      "run": "lake-push-probe-20261219-203251-580cdd01",
+      "results_sha256": "aee12ce68ee3f665019070754628cddefaec0f8a519f6253563b01a80508469f",
+      "status": "passed",
+      "checks": 52,
+      "cleanup": 0
+    },
+    {
+      "gate": "wal-direct-snapshot",
+      "run": "lake-push-probe-20261219-203323-5cfd6355",
+      "results_sha256": "9fb6d3f30ee4fd63c004e2e1116278c8690a5596bea7daf11398d2684619ba35",
+      "status": "passed",
+      "checks": 30,
+      "cleanup": 0
+    },
+    {
+      "gate": "wal-direct-streaming",
+      "run": "lake-push-probe-20261219-203346-e37e5c34",
+      "results_sha256": "a30b561bac8d7cae2231f054be7b14987eb845e08f97cea81924b820f35b2d29",
+      "status": "passed",
+      "checks": 49,
+      "cleanup": 0
+    },
+    {
+      "gate": "wal-direct-contract",
+      "run": "lake-push-probe-20261219-203412-af4a7f39",
+      "results_sha256": "e12f4e8083470a6d397195e56297d9b283f15970d987f30b164dab2eb1aa9834",
+      "status": "error",
+      "checks": 15,
+      "cleanup": 0,
+      "error": "commit-reply-lost: worker exits as expected: True != False"
+    },
+    {
+      "gate": "wal-direct-outages",
+      "run": "lake-push-probe-20261219-203502-1fa80148",
+      "results_sha256": "5a4a8221a9e6381524f56e6cb4e5c64558ff613437cb6e2db7b813cb52f58cba",
+      "status": "passed",
+      "checks": 27,
+      "cleanup": 0
+    },
+    {
+      "gate": "wal-direct-retry",
+      "run": "lake-push-probe-20261219-203520-de6eb722",
+      "results_sha256": "05b8d412711174bd646cb8ed29959ced50c9c8a6e5acb2c0815a79efd03d8dc3",
+      "status": "passed",
+      "checks": 53,
+      "cleanup": 0
+    },
+    {
+      "gate": "lost-reply",
+      "run": "lake-push-probe-20261219-203601-0aaec5da",
+      "results_sha256": "53933cf98d42447fffba8e90ee52ac1e0fb0cf3413943a49e9333e7910de425a",
+      "status": "passed",
+      "checks": 10,
+      "cleanup": 0
+    },
+    {
+      "gate": "contract-recheck",
+      "run": "lake-push-probe-20261219-203801-f745658b",
+      "results_sha256": "d6202e662e773f5f16e4809b2264c8bcbbac539a1ffc02e4161e63cdf6308c7b",
+      "status": "passed",
+      "checks": 66,
+      "cleanup": 0,
+      "test_only_diff_sha256": "7ebcb7730e0f00e6507465a29374606945d6954eda8fdaf5cb33c270d7b492d0",
+      "harness_sha256": "84486ba71ff69d65f943a0a440bce298a8e0d35a551d25d6c4eddb28b29722ec",
+      "reconciled": {
+        "published": "0/234E078",
+        "replay": null,
+        "feedback": "0/234E078",
+        "restart": "0/20C2998",
+        "commits": 4,
+        "publications": 4,
+        "active": false,
+        "safe": true
+      }
+    }
+  ],
+  "pg_lake_library_sha256": "a389330c196ff3e314bd0f2db73e65f435411cbf6ed36b4520974f5050cc38d4",
+  "logical_base": "sha256:93d98317293eee34a3221bca4c292d9691919b5a57e4e775936b16ebb7e8746c",
+  "logs_sha256": {
+    "checks": "eb08946dc99330c887c2d9584b1dc3578c4fb6a43313c96e26b2dffeddca7a03",
+    "rust": "439bc72d0b3aba554eda494ed0df956491ab2fcfe8cf276a691963ee484d32a2",
+    "build-native": "517864fb92b52552cbbffff7fb0cf5a4c7174885711b4a585d53648e98c86b15",
+    "build-default": "68c2692b32c83bc853af05e69e158f5ac3f876df82b0342037b59052e028113c",
+    "initial-image-default": "e63c60bebb7593b7d6add099febde22192efc637e4183b7c16f6c8bfc4e63e08"
+  },
+  "local_images": {
+    "PUSH_PG_LAKE_IMAGE": "sha256:a8ccc46bfc346390ef445b2b76b09c05d59d913101d7bf5c6c793c48a717646c",
+    "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+    "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+  },
+  "logical_source": "sha256:28c7b937362ca97bf0e34f9d0e80452294a4d36699f9e9066c3f4bfe58a21886",
+  "logical_storage": {
+    "storage": "sha256:5a2c4d1d9a111bfc2b79db19fcce140c9e56db2bcc6f72840ea8fb2b5db68fdf",
+    "storage-init": "sha256:d0812241e255c5c0513827e20d6428766eb32e97f47dcdef11764f6d848175d2"
+  }
+}

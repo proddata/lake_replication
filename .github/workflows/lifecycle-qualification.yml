@@ -175,7 +175,7 @@ jobs:
           mkdir -p .qualification
           cp "$RUNNER_TEMP/candidate-run.json" .qualification/candidate-run.json
           python3 - <<'PY'
-          import hashlib, json, os, tarfile
+          import hashlib, json, os, subprocess, tarfile
           from pathlib import Path
           archive = Path(os.environ['QUALIFICATION_ARCHIVE'])
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
@@ -185,10 +185,17 @@ jobs:
               members = [m for m in bundle.getmembers() if m.name.endswith('/SOURCE_REVISION')]
               assert len(members) == 1
               revision = bundle.extractfile(members[0]).read().decode().strip()
-              for sql in Path('extensions/lake_replication').glob('lake_replication--*.sql'):
-                  matches = [m for m in bundle.getmembers() if m.name.endswith('/payload/extension/' + sql.name)]
-                  assert len(matches) == 1, sql.name
-                  assert bundle.extractfile(matches[0]).read() == sql.read_bytes(), sql.name
+              sql_dir = Path('extensions/lake_replication')
+              sql = sql_dir / 'lake_replication--0.1.0-beta.5.sql'
+              native = subprocess.check_output([
+                  'python3', str(sql_dir / 'build-native-control.py'),
+                  'experiments/wal_direct/install.sql', str(sql_dir / 'native-control.sql'),
+              ]).split(bytes([10]), 1)[1]
+              payload = {Path(m.name).name: m for m in bundle.getmembers()
+                         if '/payload/extension/' in m.name and m.isfile()}
+              assert set(payload) == {sql.name, 'lake_replication.control'}
+              assert bundle.extractfile(payload[sql.name]).read() == sql.read_bytes() + native
+              assert bundle.extractfile(payload['lake_replication.control']).read() == (sql_dir / 'lake_replication.control').read_bytes()
               prerequisite = Path('deploy/pg_lake')
               for source in prerequisite.rglob('*'):
                   if not source.is_file() or '__pycache__' in source.parts:
@@ -344,7 +351,7 @@ jobs:
       - name: Receiver regressions with unchanged archived SQL and binaries
         if: ${{ !inputs.fairness_diagnostic && !inputs.native_probe }}
         run: python3 tests/streaming/empty_filtered.py --archive-only --native-bulk
-      - name: Packaged update-key types, rollback and upgrade paths
+      - name: Packaged update-key types and rollback
         if: ${{ !inputs.fairness_diagnostic && !inputs.native_probe }}
         run: python3 tests/performance/update_filter_probe.py --cpuset 0-1
       - name: Active subscription DROP and busy source-slot retry
@@ -356,69 +363,19 @@ jobs:
       - name: Non-superuser runtime grants and access denials
         if: ${{ !inputs.fairness_diagnostic && !inputs.native_probe }}
         run: python3 tests/security/worker_grants_probe.py
-      - name: Check out the preserved beta.2 source
+      - name: Fresh packaged physical recovery
         if: ${{ !inputs.fairness_diagnostic && !inputs.native_probe }}
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: 9cfee8fb7d1ca581b089ac649852152f508c0ae9
-          path: .qualification/beta2-source
-      - name: Reclaim prerequisite build cache before beta.2 build
+        run: python3 tests/qualification/recovery.py
+      - name: Fresh packaged admission
         if: ${{ !inputs.fairness_diagnostic && !inputs.native_probe }}
-        run: |
-          df -h > .qualification/disk/before-beta2-cache-cleanup.txt
-          docker system df >> .qualification/disk/before-beta2-cache-cleanup.txt
-          # Preserve tagged pg_lake/source/storage/runtime images and volumes.
-          docker builder prune --all --force
-          df -h > .qualification/disk/after-beta2-cache-cleanup.txt
-      - name: Build the beta.2 package for admission upgrade qualification
-        if: ${{ !inputs.fairness_diagnostic && !inputs.native_probe }}
-        working-directory: .qualification/beta2-source
-        env:
-          ARCHES: ${{ matrix.arch }}
-        run: ./deploy/install/build-release.sh "$GITHUB_WORKSPACE/.qualification/beta2-artifacts"
-      - name: Coordinated physical upgrade rollback
-        if: ${{ !inputs.fairness_diagnostic && !inputs.native_probe }}
-        env:
-          OLD_ARCHIVE: ${{ github.workspace }}/.qualification/beta2-artifacts/lake_replication-0.1.0-beta.2-linux-${{ matrix.arch }}.tar.gz
-        run: python3 tests/qualification/recovery.py --old-archive "$OLD_ARCHIVE"
-      - name: Production admission and beta.2 upgrade
-        if: ${{ !inputs.fairness_diagnostic && !inputs.native_probe }}
-        env:
-          OLD_ARCHIVE: ${{ github.workspace }}/.qualification/beta2-artifacts/lake_replication-0.1.0-beta.2-linux-${{ matrix.arch }}.tar.gz
-        run: python3 tests/admission/probe.py --old-archive "$OLD_ARCHIVE"
-      - name: Check out the preserved beta.1 source
-        if: ${{ !inputs.fairness_diagnostic && !inputs.native_probe }}
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: 85a32b4bf8092b9b2dd8e4ae4dc615084c7eb9b9
-          path: .qualification/legacy-source
-      - name: Reclaim build cache before beta.1 build
-        if: ${{ !inputs.fairness_diagnostic && !inputs.native_probe }}
-        run: |
-          df -h > .qualification/disk/before-beta1-cache-cleanup.txt
-          docker system df >> .qualification/disk/before-beta1-cache-cleanup.txt
-          docker builder prune --all --force
-          df -h > .qualification/disk/after-beta1-cache-cleanup.txt
-      - name: Build the real beta.1 package for this architecture
-        if: ${{ !inputs.fairness_diagnostic && !inputs.native_probe }}
-        working-directory: .qualification/legacy-source
-        env:
-          ARCHES: ${{ matrix.arch }}
-        run: ./deploy/install/build-release.sh "$GITHUB_WORKSPACE/.qualification/legacy-artifacts"
-      - name: Packaged beta.1 upgrade handoff
-        if: ${{ !inputs.fairness_diagnostic && !inputs.native_probe }}
-        env:
-          OLD_ARCHIVE: ${{ github.workspace }}/.qualification/legacy-artifacts/lake_replication-0.1.0-beta.1-linux-${{ matrix.arch }}.tar.gz
-        run: python3 tests/lifecycle/probe.py --upgrade --old-archive "$OLD_ARCHIVE"
-      - name: Upload qualification evidence and legacy package
+        run: python3 tests/admission/probe.py
+      - name: Upload qualification evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: lifecycle-qualification-${{ matrix.arch }}
           path: |
             .qualification/
-            !.qualification/legacy-source/
-            !.qualification/beta2-source/
             !.qualification/**/private-snapshot/
           include-hidden-files: true
           if-no-files-found: warn

@@ -111,7 +111,7 @@ def start_restored(identity, checkpoint):
 def exercise(snapshot):
     q.sql('source', 'application', "CREATE TABLE recovery_items(id bigint PRIMARY KEY,note text NOT NULL); INSERT INTO recovery_items VALUES(1,'one'),(2,'two'); CREATE PUBLICATION recovery_pub FOR TABLE recovery_items; GRANT SELECT ON recovery_items TO lake_source")
     connection = f"postgresql://lake_source:{quote(q.SOURCE_PASSWORD, safe='')}@source:5432/application?sslmode=disable"
-    sql(f"CREATE SUBSCRIPTION recovery_sub CONNECTION '{connection}' PUBLICATION recovery_pub WITH(lake_target='iceberg',lake_credential_file='/credentials/destination-only.env')")
+    sql(f"CREATE SUBSCRIPTION recovery_sub CONNECTION '{connection}' PUBLICATION recovery_pub WITH(lake_target='iceberg', lake_publication_mode = 'journaled',lake_credential_file='/credentials/destination-only.env')")
     q.check('recovery fixture publishes initial snapshot', q.wait_for('destination', 'analytics', "SELECT string_agg(id||':'||note,',' ORDER BY id) FROM recovery_items", '1:one,2:two'), '1:one,2:two')
     identity = sql("SELECT (SELECT system_identifier FROM pg_control_system())||':'||(SELECT oid FROM pg_database WHERE datname=current_database())")
     sql('ALTER SUBSCRIPTION recovery_sub DISABLE')
@@ -154,7 +154,7 @@ def exercise(snapshot):
     # Explicit offline destination rebuild after retaining the coordinated backup.
     # This is not an automatic takeover or a forced checkpoint advancement.
     sql('DROP SUBSCRIPTION recovery_sub; DROP TABLE recovery_items')
-    sql(f"CREATE SUBSCRIPTION recovery_rebuilt CONNECTION '{connection}' PUBLICATION recovery_pub WITH(lake_target='iceberg',lake_credential_file='/credentials/destination-only.env')")
+    sql(f"CREATE SUBSCRIPTION recovery_rebuilt CONNECTION '{connection}' PUBLICATION recovery_pub WITH(lake_target='iceberg', lake_publication_mode = 'journaled',lake_credential_file='/credentials/destination-only.env')")
     q.check('explicit fresh-snapshot rebuild recovers advanced-slot restore', q.wait_for('destination', 'analytics', query, expected), expected)
     q.sql('source', 'application', "INSERT INTO recovery_items VALUES(4,'live-after-rebuild')")
     q.check('rebuilt destination continues live replication exactly', q.wait_for('destination', 'analytics', query, expected + ',4:live-after-rebuild'), expected + ',4:live-after-rebuild')

@@ -1,0 +1,988 @@
+{
+  "_retention": {
+    "availability": "Local only",
+    "fixture_worktree": "/private/tmp/lake-direct-schema-53a21f7",
+    "archive_root": "/private/tmp/lake-direct-default-53a21f7"
+  },
+  "diagnostic_image_build_log_sha256": "0cd562973edc2a26fac69e4465f169fd7f85937ab54e2a753e5ea8eecba95fb6",
+  "fixtures": {
+    "aged-idle": {
+      "status": "passed",
+      "arm": "idle",
+      "aged_batches": 8,
+      "stage_counters": true,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "worktree_status": [
+        " M experiments/wal_direct/batch_capacity/Dockerfile",
+        " M extensions/lake_replication/build-native-control.py",
+        " M extensions/lake_replication/native-publication.sql",
+        " M tests/direct_management/grouped_writer.py",
+        " M worker/src/direct.rs",
+        "?? experiments/wal_direct/managed_replay/",
+        "?? tests/direct_management/native_schema_boundary.py",
+        "?? tests/direct_management/test_native_schema_boundary.py",
+        "?? tests/local_iceberg/managed_native_schema_fence.py",
+        "?? tests/local_iceberg/managed_ordered_replay.py"
+      ],
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "publication_bounds": {
+        "interval_ms": 1000,
+        "transactions": 32,
+        "rows": 4096,
+        "bytes": 8388608
+      },
+      "final_rows_sha256": {
+        "a": "0fffc45840a9bfb4c81258a3a7062a0ce9fab7f33d86b316fc02a988adb8a710",
+        "b": "285855c168f5aecc343c961624242481ee393c858e6f569d9058713af99842cb"
+      },
+      "deadlock_retries": 0,
+      "cleanup_returncode": 0,
+      "profile": {
+        "boundary": "0/39D1038",
+        "pid": 3252,
+        "exit_code": 0,
+        "unfinished_depth": 0,
+        "wall_seconds": 2.820765167,
+        "backend_cpu_seconds": 1.040552211,
+        "stages": [
+          {
+            "name": "catalog_load",
+            "calls": 128,
+            "amount": 69696,
+            "wall_seconds": 0.562780039,
+            "backend_cpu_seconds": 0.562675838,
+            "self_wall_seconds": 0.562780039,
+            "self_backend_cpu_seconds": 0.562675838
+          },
+          {
+            "name": "native_table_lock",
+            "calls": 128,
+            "amount": 128,
+            "wall_seconds": 0.000304462,
+            "backend_cpu_seconds": 0.000147625,
+            "self_wall_seconds": 0.000304462,
+            "self_backend_cpu_seconds": 0.000147625
+          },
+          {
+            "name": "catalog_load_read_only",
+            "calls": 2,
+            "amount": 1152,
+            "wall_seconds": 0.000778375,
+            "backend_cpu_seconds": 0.000775084,
+            "self_wall_seconds": 0.000778375,
+            "self_backend_cpu_seconds": 0.000775084
+          }
+        ],
+        "aborted_calls": 0
+      },
+      "receipt": {
+        "commits": 288,
+        "publications": 9,
+        "published": "0/39D1038",
+        "replay": "0/39D1038",
+        "confirmed": "0/39D1038"
+      },
+      "files_before": [
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 0,
+          "files": 512,
+          "physical_rows": 770,
+          "deleted_rows": 0,
+          "bytes": 694831
+        },
+        {
+          "table_name": "iceberg_mirror.b",
+          "content": 0,
+          "files": 512,
+          "physical_rows": 770,
+          "deleted_rows": 0,
+          "bytes": 694831
+        }
+      ],
+      "files_after": [
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 0,
+          "files": 576,
+          "physical_rows": 866,
+          "deleted_rows": 0,
+          "bytes": 781807
+        },
+        {
+          "table_name": "iceberg_mirror.b",
+          "content": 0,
+          "files": 576,
+          "physical_rows": 866,
+          "deleted_rows": 0,
+          "bytes": 781807
+        }
+      ],
+      "class_101_wait_observed": null,
+      "vac_observed_seconds": null,
+      "error": null,
+      "check_count": 31,
+      "failed_checks": [],
+      "raw_result": "/private/tmp/lake-direct-schema-53a21f7/.qualification/lake-push-probe-20261220-160822-b139a4fc/results.json",
+      "result_sha256": "b588460a98989eafc904f8355b13359ba0aa42b9af7c8fdd79fac19c93e2edff",
+      "container_log_sha256": "1cb8cb185c0335d09057161ba69e1573150bf0133a1b29eebf1ba7ecbc5b0732",
+      "supervisor_log_sha256": "5d8ebd9c07c8a45a292fce67b9cb1dccea1317a279ca8c2eeb656a5c48fb0742",
+      "inputs_sha256": {
+        "tests/local_iceberg/managed_ordered_replay.py": "525e8d41f0282303f046b7a51c9394005b9182336093f6497ab174f5fbb3a481",
+        "experiments/wal_direct/managed_replay/Dockerfile": "2a89231783efd6eb109754525046a317354e418aa8f3d9438822d5580cb045da",
+        "experiments/wal_direct/managed_replay/instrument.py": "93791022859820b760990f382cb5719739eec9de0e827b81fa02914314a8991d",
+        "experiments/wal_direct/managed_replay/compare.py": "621107256659ab061455279b7924e934f3f78db3ae7299e3478f2e8e9ae76ca7"
+      },
+      "installed_payload_matches_archive": true
+    },
+    "aged-overlap": {
+      "status": "passed",
+      "arm": "overlap",
+      "aged_batches": 8,
+      "stage_counters": true,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "worktree_status": [
+        " M experiments/wal_direct/batch_capacity/Dockerfile",
+        " M extensions/lake_replication/build-native-control.py",
+        " M extensions/lake_replication/native-publication.sql",
+        " M tests/direct_management/grouped_writer.py",
+        " M worker/src/direct.rs",
+        "?? experiments/wal_direct/managed_replay/",
+        "?? tests/direct_management/native_schema_boundary.py",
+        "?? tests/direct_management/test_native_schema_boundary.py",
+        "?? tests/local_iceberg/managed_native_schema_fence.py",
+        "?? tests/local_iceberg/managed_ordered_replay.py"
+      ],
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "publication_bounds": {
+        "interval_ms": 1000,
+        "transactions": 32,
+        "rows": 4096,
+        "bytes": 8388608
+      },
+      "final_rows_sha256": {
+        "a": "0fffc45840a9bfb4c81258a3a7062a0ce9fab7f33d86b316fc02a988adb8a710",
+        "b": "285855c168f5aecc343c961624242481ee393c858e6f569d9058713af99842cb"
+      },
+      "deadlock_retries": 0,
+      "cleanup_returncode": 0,
+      "profile": {
+        "boundary": "0/39CDFC8",
+        "pid": 3247,
+        "exit_code": 0,
+        "unfinished_depth": 0,
+        "wall_seconds": 2.66588746,
+        "backend_cpu_seconds": 0.766333369,
+        "stages": [
+          {
+            "name": "catalog_load",
+            "calls": 128,
+            "amount": 36992,
+            "wall_seconds": 0.307384988,
+            "backend_cpu_seconds": 0.30724104,
+            "self_wall_seconds": 0.307384988,
+            "self_backend_cpu_seconds": 0.30724104
+          },
+          {
+            "name": "native_table_lock",
+            "calls": 128,
+            "amount": 128,
+            "wall_seconds": 0.089508633,
+            "backend_cpu_seconds": 0.000188838,
+            "self_wall_seconds": 0.089508633,
+            "self_backend_cpu_seconds": 0.000188838
+          },
+          {
+            "name": "catalog_load_read_only",
+            "calls": 2,
+            "amount": 643,
+            "wall_seconds": 0.000571125,
+            "backend_cpu_seconds": 0.000568499,
+            "self_wall_seconds": 0.000571125,
+            "self_backend_cpu_seconds": 0.000568499
+          }
+        ],
+        "aborted_calls": 0
+      },
+      "receipt": {
+        "commits": 288,
+        "publications": 9,
+        "published": "0/39CDFC8",
+        "replay": "0/39CDFC8",
+        "confirmed": "0/39CDFC8"
+      },
+      "files_before": [
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 0,
+          "files": 512,
+          "physical_rows": 770,
+          "deleted_rows": 0,
+          "bytes": 694831
+        },
+        {
+          "table_name": "iceberg_mirror.b",
+          "content": 0,
+          "files": 512,
+          "physical_rows": 770,
+          "deleted_rows": 0,
+          "bytes": 694831
+        }
+      ],
+      "files_after": [
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 0,
+          "files": 65,
+          "physical_rows": 868,
+          "deleted_rows": 2,
+          "bytes": 91757
+        },
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 1,
+          "files": 2,
+          "physical_rows": 2,
+          "deleted_rows": 0,
+          "bytes": 1866
+        },
+        {
+          "table_name": "iceberg_mirror.b",
+          "content": 0,
+          "files": 576,
+          "physical_rows": 866,
+          "deleted_rows": 0,
+          "bytes": 781807
+        }
+      ],
+      "class_101_wait_observed": true,
+      "vac_observed_seconds": 0.4237222500378266,
+      "error": null,
+      "check_count": 33,
+      "failed_checks": [],
+      "raw_result": "/private/tmp/lake-direct-schema-53a21f7/.qualification/lake-push-probe-20261220-160910-4b6dd745/results.json",
+      "result_sha256": "c3fa5d0b920decbeab81f0adca75de685501a14c35bb0a0237898506ca85400c",
+      "container_log_sha256": "55197d8247e2f0924b12d699dbd4dc6df7e9468d4144501aec65d06f90bc2423",
+      "supervisor_log_sha256": "e59d70e8cdb1ff45370d2d2f7232b7cf560dd2d0f1c2449fe78d1f5a27a97dd4",
+      "inputs_sha256": {
+        "tests/local_iceberg/managed_ordered_replay.py": "525e8d41f0282303f046b7a51c9394005b9182336093f6497ab174f5fbb3a481",
+        "experiments/wal_direct/managed_replay/Dockerfile": "2a89231783efd6eb109754525046a317354e418aa8f3d9438822d5580cb045da",
+        "experiments/wal_direct/managed_replay/instrument.py": "93791022859820b760990f382cb5719739eec9de0e827b81fa02914314a8991d",
+        "experiments/wal_direct/managed_replay/compare.py": "621107256659ab061455279b7924e934f3f78db3ae7299e3478f2e8e9ae76ca7"
+      },
+      "installed_payload_matches_archive": true
+    },
+    "counters-off": {
+      "status": "passed",
+      "arm": "idle",
+      "aged_batches": 8,
+      "stage_counters": false,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "worktree_status": [
+        " M experiments/wal_direct/batch_capacity/Dockerfile",
+        " M extensions/lake_replication/build-native-control.py",
+        " M extensions/lake_replication/native-publication.sql",
+        " M tests/direct_management/grouped_writer.py",
+        " M worker/src/direct.rs",
+        "?? experiments/wal_direct/managed_replay/",
+        "?? tests/direct_management/native_schema_boundary.py",
+        "?? tests/direct_management/test_native_schema_boundary.py",
+        "?? tests/local_iceberg/managed_native_schema_fence.py",
+        "?? tests/local_iceberg/managed_ordered_replay.py"
+      ],
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "publication_bounds": {
+        "interval_ms": 1000,
+        "transactions": 32,
+        "rows": 4096,
+        "bytes": 8388608
+      },
+      "final_rows_sha256": {
+        "a": "0fffc45840a9bfb4c81258a3a7062a0ce9fab7f33d86b316fc02a988adb8a710",
+        "b": "285855c168f5aecc343c961624242481ee393c858e6f569d9058713af99842cb"
+      },
+      "deadlock_retries": 0,
+      "cleanup_returncode": 0,
+      "profile": {
+        "boundary": "0/39D7CD8",
+        "pid": 3252,
+        "exit_code": 0,
+        "unfinished_depth": 0,
+        "wall_seconds": 2.70909371,
+        "backend_cpu_seconds": 1.033545356,
+        "stages": [],
+        "aborted_calls": 0
+      },
+      "receipt": {
+        "commits": 288,
+        "publications": 9,
+        "published": "0/39D7CD8",
+        "replay": "0/39D7CD8",
+        "confirmed": "0/39D7CD8"
+      },
+      "files_before": [
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 0,
+          "files": 512,
+          "physical_rows": 770,
+          "deleted_rows": 0,
+          "bytes": 694831
+        },
+        {
+          "table_name": "iceberg_mirror.b",
+          "content": 0,
+          "files": 512,
+          "physical_rows": 770,
+          "deleted_rows": 0,
+          "bytes": 694831
+        }
+      ],
+      "files_after": [
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 0,
+          "files": 576,
+          "physical_rows": 866,
+          "deleted_rows": 0,
+          "bytes": 781807
+        },
+        {
+          "table_name": "iceberg_mirror.b",
+          "content": 0,
+          "files": 576,
+          "physical_rows": 866,
+          "deleted_rows": 0,
+          "bytes": 781807
+        }
+      ],
+      "class_101_wait_observed": null,
+      "vac_observed_seconds": null,
+      "error": null,
+      "check_count": 29,
+      "failed_checks": [],
+      "raw_result": "/private/tmp/lake-direct-schema-53a21f7/.qualification/lake-push-probe-20261220-161329-72a886fa/results.json",
+      "result_sha256": "680ce245f728751243403dcc65851be2366f4858f994ffa8d8321a5592eff1c4",
+      "container_log_sha256": "2a303fcc370b6e023348f34074569dc29d1f357bf85e173558c51d80c36bf544",
+      "supervisor_log_sha256": "e9e8f274d09b4268a1919132fa65e383333a71c5865c21e007697be423685dce",
+      "inputs_sha256": {
+        "tests/local_iceberg/managed_ordered_replay.py": "525e8d41f0282303f046b7a51c9394005b9182336093f6497ab174f5fbb3a481",
+        "experiments/wal_direct/managed_replay/Dockerfile": "2a89231783efd6eb109754525046a317354e418aa8f3d9438822d5580cb045da",
+        "experiments/wal_direct/managed_replay/instrument.py": "93791022859820b760990f382cb5719739eec9de0e827b81fa02914314a8991d",
+        "experiments/wal_direct/managed_replay/compare.py": "621107256659ab061455279b7924e934f3f78db3ae7299e3478f2e8e9ae76ca7"
+      },
+      "installed_payload_matches_archive": true
+    },
+    "reverse-overlap": {
+      "status": "error",
+      "arm": "overlap",
+      "aged_batches": 8,
+      "stage_counters": true,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "worktree_status": [
+        " M experiments/wal_direct/batch_capacity/Dockerfile",
+        " M extensions/lake_replication/build-native-control.py",
+        " M extensions/lake_replication/native-publication.sql",
+        " M tests/direct_management/grouped_writer.py",
+        " M worker/src/direct.rs",
+        "?? experiments/wal_direct/managed_replay/",
+        "?? tests/direct_management/native_schema_boundary.py",
+        "?? tests/direct_management/test_native_schema_boundary.py",
+        "?? tests/local_iceberg/managed_native_schema_fence.py",
+        "?? tests/local_iceberg/managed_ordered_replay.py"
+      ],
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "publication_bounds": {
+        "interval_ms": 1000,
+        "transactions": 32,
+        "rows": 4096,
+        "bytes": 8388608
+      },
+      "final_rows_sha256": {
+        "a": "0fffc45840a9bfb4c81258a3a7062a0ce9fab7f33d86b316fc02a988adb8a710",
+        "b": "285855c168f5aecc343c961624242481ee393c858e6f569d9058713af99842cb"
+      },
+      "deadlock_retries": 0,
+      "cleanup_returncode": 0,
+      "profile": {
+        "boundary": "0/39D4E10",
+        "pid": 3281,
+        "exit_code": 0,
+        "unfinished_depth": 0,
+        "wall_seconds": 2.659866918,
+        "backend_cpu_seconds": 0.781729025,
+        "stages": [
+          {
+            "name": "catalog_load",
+            "calls": 128,
+            "amount": 36992,
+            "wall_seconds": 0.315218,
+            "backend_cpu_seconds": 0.315147499,
+            "self_wall_seconds": 0.315218,
+            "self_backend_cpu_seconds": 0.315147499
+          },
+          {
+            "name": "native_table_lock",
+            "calls": 128,
+            "amount": 128,
+            "wall_seconds": 0.089373456,
+            "backend_cpu_seconds": 0.000194879,
+            "self_wall_seconds": 0.089373456,
+            "self_backend_cpu_seconds": 0.000194879
+          },
+          {
+            "name": "catalog_load_read_only",
+            "calls": 2,
+            "amount": 643,
+            "wall_seconds": 0.000564667,
+            "backend_cpu_seconds": 0.000561666,
+            "self_wall_seconds": 0.000564667,
+            "self_backend_cpu_seconds": 0.000561666
+          }
+        ],
+        "aborted_calls": 0
+      },
+      "receipt": {
+        "commits": 288,
+        "publications": 9,
+        "published": "0/39D4E10",
+        "replay": "0/39D4E10",
+        "confirmed": "0/39D4E10"
+      },
+      "files_before": [
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 0,
+          "files": 512,
+          "physical_rows": 770,
+          "deleted_rows": 0,
+          "bytes": 694831
+        },
+        {
+          "table_name": "iceberg_mirror.b",
+          "content": 0,
+          "files": 512,
+          "physical_rows": 770,
+          "deleted_rows": 0,
+          "bytes": 694831
+        }
+      ],
+      "files_after": [
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 0,
+          "files": 65,
+          "physical_rows": 868,
+          "deleted_rows": 2,
+          "bytes": 91757
+        },
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 1,
+          "files": 2,
+          "physical_rows": 2,
+          "deleted_rows": 0,
+          "bytes": 1866
+        },
+        {
+          "table_name": "iceberg_mirror.b",
+          "content": 0,
+          "files": 576,
+          "physical_rows": 866,
+          "deleted_rows": 0,
+          "bytes": 781807
+        }
+      ],
+      "class_101_wait_observed": false,
+      "vac_observed_seconds": 0.5424435830209404,
+      "error": "publisher class-101 wait is attributed to the compaction PID: False != True",
+      "check_count": 32,
+      "failed_checks": [
+        "publisher class-101 wait is attributed to the compaction PID"
+      ],
+      "raw_result": "/private/tmp/lake-direct-schema-53a21f7/.qualification/lake-push-probe-20261220-161017-c9ffbda1/results.json",
+      "result_sha256": "b9962380e89398f39ab20c766e4aa0301f18bfdc12ab334c4c7c149383c5d326",
+      "container_log_sha256": "c567c14fc67e619d3daa6826081a60140fcef6676c3c6533532889a6e975d890",
+      "supervisor_log_sha256": "bf17f1216c8f6ba5405845b36847fb98ecbebc25e0898a76ed06d48358e3984c",
+      "inputs_sha256": {
+        "tests/local_iceberg/managed_ordered_replay.py": "525e8d41f0282303f046b7a51c9394005b9182336093f6497ab174f5fbb3a481",
+        "experiments/wal_direct/managed_replay/Dockerfile": "2a89231783efd6eb109754525046a317354e418aa8f3d9438822d5580cb045da",
+        "experiments/wal_direct/managed_replay/instrument.py": "93791022859820b760990f382cb5719739eec9de0e827b81fa02914314a8991d",
+        "experiments/wal_direct/managed_replay/compare.py": "621107256659ab061455279b7924e934f3f78db3ae7299e3478f2e8e9ae76ca7"
+      },
+      "installed_payload_matches_archive": true
+    },
+    "reverse-retry-idle": {
+      "status": "passed",
+      "arm": "idle",
+      "aged_batches": 8,
+      "stage_counters": true,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "worktree_status": [
+        " M experiments/wal_direct/batch_capacity/Dockerfile",
+        " M extensions/lake_replication/build-native-control.py",
+        " M extensions/lake_replication/native-publication.sql",
+        " M tests/direct_management/grouped_writer.py",
+        " M worker/src/direct.rs",
+        "?? experiments/wal_direct/managed_replay/",
+        "?? tests/direct_management/native_schema_boundary.py",
+        "?? tests/direct_management/test_native_schema_boundary.py",
+        "?? tests/local_iceberg/managed_native_schema_fence.py",
+        "?? tests/local_iceberg/managed_ordered_replay.py"
+      ],
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "publication_bounds": {
+        "interval_ms": 1000,
+        "transactions": 32,
+        "rows": 4096,
+        "bytes": 8388608
+      },
+      "final_rows_sha256": {
+        "a": "0fffc45840a9bfb4c81258a3a7062a0ce9fab7f33d86b316fc02a988adb8a710",
+        "b": "285855c168f5aecc343c961624242481ee393c858e6f569d9058713af99842cb"
+      },
+      "deadlock_retries": 0,
+      "cleanup_returncode": 0,
+      "profile": {
+        "boundary": "0/39D78C8",
+        "pid": 3240,
+        "exit_code": 0,
+        "unfinished_depth": 0,
+        "wall_seconds": 2.83690421,
+        "backend_cpu_seconds": 1.05304342,
+        "stages": [
+          {
+            "name": "catalog_load",
+            "calls": 128,
+            "amount": 69696,
+            "wall_seconds": 0.564044998,
+            "backend_cpu_seconds": 0.563802002,
+            "self_wall_seconds": 0.564044998,
+            "self_backend_cpu_seconds": 0.563802002
+          },
+          {
+            "name": "native_table_lock",
+            "calls": 128,
+            "amount": 128,
+            "wall_seconds": 0.000326327,
+            "backend_cpu_seconds": 0.000161628,
+            "self_wall_seconds": 0.000326327,
+            "self_backend_cpu_seconds": 0.000161628
+          },
+          {
+            "name": "catalog_load_read_only",
+            "calls": 2,
+            "amount": 1152,
+            "wall_seconds": 0.000645959,
+            "backend_cpu_seconds": 0.000643166,
+            "self_wall_seconds": 0.000645959,
+            "self_backend_cpu_seconds": 0.000643166
+          }
+        ],
+        "aborted_calls": 0
+      },
+      "receipt": {
+        "commits": 288,
+        "publications": 9,
+        "published": "0/39D78C8",
+        "replay": "0/39D78C8",
+        "confirmed": "0/39D78C8"
+      },
+      "files_before": [
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 0,
+          "files": 512,
+          "physical_rows": 770,
+          "deleted_rows": 0,
+          "bytes": 694831
+        },
+        {
+          "table_name": "iceberg_mirror.b",
+          "content": 0,
+          "files": 512,
+          "physical_rows": 770,
+          "deleted_rows": 0,
+          "bytes": 694831
+        }
+      ],
+      "files_after": [
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 0,
+          "files": 576,
+          "physical_rows": 866,
+          "deleted_rows": 0,
+          "bytes": 781807
+        },
+        {
+          "table_name": "iceberg_mirror.b",
+          "content": 0,
+          "files": 576,
+          "physical_rows": 866,
+          "deleted_rows": 0,
+          "bytes": 781807
+        }
+      ],
+      "class_101_wait_observed": null,
+      "vac_observed_seconds": null,
+      "error": null,
+      "check_count": 31,
+      "failed_checks": [],
+      "raw_result": "/private/tmp/lake-direct-schema-53a21f7/.qualification/lake-push-probe-20261220-161239-8be70a4d/results.json",
+      "result_sha256": "e4bcc674a35c64a6320a34fdd88658aedbc56f5bf10590328353ca93d4a67590",
+      "container_log_sha256": "18c2f8f0aef4fef7811ca843eb3e7ee70868ba050cfcb9b5e538021349380105",
+      "supervisor_log_sha256": "4acdde049598791bea3c24ec6bdc5d517a7169fa86c6b19b6f0e6cf76313bf03",
+      "inputs_sha256": {
+        "tests/local_iceberg/managed_ordered_replay.py": "525e8d41f0282303f046b7a51c9394005b9182336093f6497ab174f5fbb3a481",
+        "experiments/wal_direct/managed_replay/Dockerfile": "2a89231783efd6eb109754525046a317354e418aa8f3d9438822d5580cb045da",
+        "experiments/wal_direct/managed_replay/instrument.py": "93791022859820b760990f382cb5719739eec9de0e827b81fa02914314a8991d",
+        "experiments/wal_direct/managed_replay/compare.py": "621107256659ab061455279b7924e934f3f78db3ae7299e3478f2e8e9ae76ca7"
+      },
+      "installed_payload_matches_archive": true
+    },
+    "reverse-retry-overlap": {
+      "status": "passed",
+      "arm": "overlap",
+      "aged_batches": 8,
+      "stage_counters": true,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "worktree_status": [
+        " M experiments/wal_direct/batch_capacity/Dockerfile",
+        " M extensions/lake_replication/build-native-control.py",
+        " M extensions/lake_replication/native-publication.sql",
+        " M tests/direct_management/grouped_writer.py",
+        " M worker/src/direct.rs",
+        "?? experiments/wal_direct/managed_replay/",
+        "?? tests/direct_management/native_schema_boundary.py",
+        "?? tests/direct_management/test_native_schema_boundary.py",
+        "?? tests/local_iceberg/managed_native_schema_fence.py",
+        "?? tests/local_iceberg/managed_ordered_replay.py"
+      ],
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "publication_bounds": {
+        "interval_ms": 1000,
+        "transactions": 32,
+        "rows": 4096,
+        "bytes": 8388608
+      },
+      "final_rows_sha256": {
+        "a": "0fffc45840a9bfb4c81258a3a7062a0ce9fab7f33d86b316fc02a988adb8a710",
+        "b": "285855c168f5aecc343c961624242481ee393c858e6f569d9058713af99842cb"
+      },
+      "deadlock_retries": 0,
+      "cleanup_returncode": 0,
+      "profile": {
+        "boundary": "0/39D0E70",
+        "pid": 3270,
+        "exit_code": 0,
+        "unfinished_depth": 0,
+        "wall_seconds": 2.649263002,
+        "backend_cpu_seconds": 0.779236886,
+        "stages": [
+          {
+            "name": "catalog_load",
+            "calls": 128,
+            "amount": 36992,
+            "wall_seconds": 0.312430082,
+            "backend_cpu_seconds": 0.312361828,
+            "self_wall_seconds": 0.312430082,
+            "self_backend_cpu_seconds": 0.312361828
+          },
+          {
+            "name": "native_table_lock",
+            "calls": 128,
+            "amount": 128,
+            "wall_seconds": 0.087087488,
+            "backend_cpu_seconds": 0.000198379,
+            "self_wall_seconds": 0.087087488,
+            "self_backend_cpu_seconds": 0.000198379
+          },
+          {
+            "name": "catalog_load_read_only",
+            "calls": 2,
+            "amount": 643,
+            "wall_seconds": 0.000497167,
+            "backend_cpu_seconds": 0.000495083,
+            "self_wall_seconds": 0.000497167,
+            "self_backend_cpu_seconds": 0.000495083
+          }
+        ],
+        "aborted_calls": 0
+      },
+      "receipt": {
+        "commits": 288,
+        "publications": 9,
+        "published": "0/39D0E70",
+        "replay": "0/39D0E70",
+        "confirmed": "0/39D0E70"
+      },
+      "files_before": [
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 0,
+          "files": 512,
+          "physical_rows": 770,
+          "deleted_rows": 0,
+          "bytes": 694831
+        },
+        {
+          "table_name": "iceberg_mirror.b",
+          "content": 0,
+          "files": 512,
+          "physical_rows": 770,
+          "deleted_rows": 0,
+          "bytes": 694831
+        }
+      ],
+      "files_after": [
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 0,
+          "files": 65,
+          "physical_rows": 868,
+          "deleted_rows": 2,
+          "bytes": 91757
+        },
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 1,
+          "files": 2,
+          "physical_rows": 2,
+          "deleted_rows": 0,
+          "bytes": 1866
+        },
+        {
+          "table_name": "iceberg_mirror.b",
+          "content": 0,
+          "files": 576,
+          "physical_rows": 866,
+          "deleted_rows": 0,
+          "bytes": 781807
+        }
+      ],
+      "class_101_wait_observed": true,
+      "vac_observed_seconds": 0.4225029159570113,
+      "error": null,
+      "check_count": 33,
+      "failed_checks": [],
+      "raw_result": "/private/tmp/lake-direct-schema-53a21f7/.qualification/lake-push-probe-20261220-161150-2a844b44/results.json",
+      "result_sha256": "bd995ac5e7da54e052d79c3f36f7bccecc4a9b9177e770c7d6df1110df865f75",
+      "container_log_sha256": "905da915af3155645effe424955d45792d89d8371af482a176310a53568f8b6a",
+      "supervisor_log_sha256": "7b16ec59cedb5aea9385c082ae1dcf75494edcedf275c5558ad9340d809acdf1",
+      "inputs_sha256": {
+        "tests/local_iceberg/managed_ordered_replay.py": "525e8d41f0282303f046b7a51c9394005b9182336093f6497ab174f5fbb3a481",
+        "experiments/wal_direct/managed_replay/Dockerfile": "2a89231783efd6eb109754525046a317354e418aa8f3d9438822d5580cb045da",
+        "experiments/wal_direct/managed_replay/instrument.py": "93791022859820b760990f382cb5719739eec9de0e827b81fa02914314a8991d",
+        "experiments/wal_direct/managed_replay/compare.py": "621107256659ab061455279b7924e934f3f78db3ae7299e3478f2e8e9ae76ca7"
+      },
+      "installed_payload_matches_archive": true
+    },
+    "smoke": {
+      "status": "passed",
+      "arm": "idle",
+      "aged_batches": 1,
+      "stage_counters": true,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "worktree_status": [
+        " M experiments/wal_direct/batch_capacity/Dockerfile",
+        " M extensions/lake_replication/build-native-control.py",
+        " M extensions/lake_replication/native-publication.sql",
+        " M tests/direct_management/grouped_writer.py",
+        " M worker/src/direct.rs",
+        "?? experiments/wal_direct/managed_replay/",
+        "?? tests/direct_management/native_schema_boundary.py",
+        "?? tests/direct_management/test_native_schema_boundary.py",
+        "?? tests/local_iceberg/managed_native_schema_fence.py",
+        "?? tests/local_iceberg/managed_ordered_replay.py"
+      ],
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "publication_bounds": {
+        "interval_ms": 1000,
+        "transactions": 32,
+        "rows": 4096,
+        "bytes": 8388608
+      },
+      "final_rows_sha256": {
+        "a": "28dd29d23ee89e7bde2a626f7f444d1d66b082cb10b833082d92ecf3f30b3ba5",
+        "b": "3d6ddfcf376270e0b3f267ae5151a9b3d24beae930310f7eaf81abfd16782d35"
+      },
+      "deadlock_retries": 0,
+      "cleanup_returncode": 0,
+      "profile": {
+        "boundary": "0/277A108",
+        "pid": 920,
+        "exit_code": 0,
+        "unfinished_depth": 0,
+        "wall_seconds": 2.198485584,
+        "backend_cpu_seconds": 0.484783127,
+        "stages": [
+          {
+            "name": "catalog_load",
+            "calls": 128,
+            "amount": 12352,
+            "wall_seconds": 0.085259294,
+            "backend_cpu_seconds": 0.085208998,
+            "self_wall_seconds": 0.085259294,
+            "self_backend_cpu_seconds": 0.085208998
+          },
+          {
+            "name": "native_table_lock",
+            "calls": 128,
+            "amount": 128,
+            "wall_seconds": 0.000308749,
+            "backend_cpu_seconds": 0.000149288,
+            "self_wall_seconds": 0.000308749,
+            "self_backend_cpu_seconds": 0.000149288
+          },
+          {
+            "name": "catalog_load_read_only",
+            "calls": 2,
+            "amount": 256,
+            "wall_seconds": 0.00026675,
+            "backend_cpu_seconds": 0.000264458,
+            "self_wall_seconds": 0.00026675,
+            "self_backend_cpu_seconds": 0.000264458
+          }
+        ],
+        "aborted_calls": 0
+      },
+      "receipt": {
+        "commits": 64,
+        "publications": 2,
+        "published": "0/277A108",
+        "replay": "0/277A108",
+        "confirmed": "0/277A108"
+      },
+      "files_before": [
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 0,
+          "files": 64,
+          "physical_rows": 98,
+          "deleted_rows": 0,
+          "bytes": 85999
+        },
+        {
+          "table_name": "iceberg_mirror.b",
+          "content": 0,
+          "files": 64,
+          "physical_rows": 98,
+          "deleted_rows": 0,
+          "bytes": 85999
+        }
+      ],
+      "files_after": [
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 0,
+          "files": 128,
+          "physical_rows": 194,
+          "deleted_rows": 0,
+          "bytes": 172975
+        },
+        {
+          "table_name": "iceberg_mirror.b",
+          "content": 0,
+          "files": 128,
+          "physical_rows": 194,
+          "deleted_rows": 0,
+          "bytes": 172975
+        }
+      ],
+      "class_101_wait_observed": null,
+      "vac_observed_seconds": null,
+      "error": null,
+      "check_count": 31,
+      "failed_checks": [],
+      "raw_result": "/private/tmp/lake-direct-schema-53a21f7/.qualification/lake-push-probe-20261220-160729-a395f012/results.json",
+      "result_sha256": "3600532d657dcbbc8869c9249fffa4635071804f1d60aae23e6a2b52622063f2",
+      "container_log_sha256": "a2d644d07223862c130c34eb15f600c15400113e854b02c020ef0af619feff3d",
+      "supervisor_log_sha256": "3ef9ac0a7908dd11cf306c93c58809d6bef6ed417fd76fc58123dc216f115d32",
+      "inputs_sha256": {
+        "tests/local_iceberg/managed_ordered_replay.py": "525e8d41f0282303f046b7a51c9394005b9182336093f6497ab174f5fbb3a481",
+        "experiments/wal_direct/managed_replay/Dockerfile": "2a89231783efd6eb109754525046a317354e418aa8f3d9438822d5580cb045da",
+        "experiments/wal_direct/managed_replay/instrument.py": "93791022859820b760990f382cb5719739eec9de0e827b81fa02914314a8991d",
+        "experiments/wal_direct/managed_replay/compare.py": "621107256659ab061455279b7924e934f3f78db3ae7299e3478f2e8e9ae76ca7"
+      },
+      "installed_payload_matches_archive": true
+    }
+  },
+  "diagnostic_runtime": {
+    "upstream": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+    "base_libraries": {
+      "pg_lake_engine": "7c7b882c27c91382117bfc4bf4d43167878dfc7879a5f8846c38d75a34374380",
+      "pg_lake_table": "eb6a2c526eb7a60fdb3bc6ca2ed7661d5ba5d3c45afdd686795af5f858016792",
+      "pg_lake_iceberg": "607b796f36401b8cc0140b43bd194d38b6e32de6f0002b44fb5675e7ea3e9b0c"
+    },
+    "patchset": {
+      "patchset": "lake-replication-local-catalog-v2",
+      "upstream_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "patch_sha256": "8d8327bed781859cba559cc834878b3f3f58058859372ad3ef3dc7f1c8208533",
+      "state": "after",
+      "manifest_sha256": "f88f089a73c68cdf74a42f9d45fdb24b5fcb7597373eb0580c7818c187e0f631",
+      "postgres_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2)",
+      "libraries": {
+        "pg_lake_iceberg": "607b796f36401b8cc0140b43bd194d38b6e32de6f0002b44fb5675e7ea3e9b0c",
+        "pg_lake_table": "eb6a2c526eb7a60fdb3bc6ca2ed7661d5ba5d3c45afdd686795af5f858016792"
+      }
+    },
+    "libraries": {
+      "pg_lake_engine": "a5e01e9615517f98f04a1d2eef87fb1c59ee7a559b6ea1b2c910be6c164bb81f",
+      "pg_lake_table": "05fb1a62c7822b2a39533a7e856f18a8d0327f280e004d247e5421dd51affce2",
+      "pg_lake_iceberg": "607b796f36401b8cc0140b43bd194d38b6e32de6f0002b44fb5675e7ea3e9b0c"
+    },
+    "sources": {
+      "pg_lake_engine/src/csv/csv_writer.c": {
+        "before": "b8b0e5b25f8a834f91b0a9c1f04251d0db5501d1bc1aa3800c6f95d2285e32fd",
+        "after": "5d588a08be11016fe36451f52f009d61370eef36ec3035fc99b93acf27891901"
+      },
+      "pg_lake_table/src/fdw/data_files_catalog.c": {
+        "before": "af8189311e0db7e5bc6f94770ea75db1dcad1145c1379696d111f88b21b02538",
+        "after": "7881e9879ced3a4868dda967cb71e329c81793eb339442269cc252780f50c6ef"
+      },
+      "pg_lake_table/src/fdw/writable_table.c": {
+        "before": "45ac53c795bebd42907cbb3a5f553c81dd901c549fed423903db5752e343c09d",
+        "after": "025f3014205581669bb9a21e580a188464bc6288a9ff11124366395cdad97a1b"
+      }
+    },
+    "instrumentation_inputs": {
+      "instrument.py": "93791022859820b760990f382cb5719739eec9de0e827b81fa02914314a8991d",
+      "registry.c": "aee555a110f3bee4e4893b538e6bd490db377dcb9343f42297998c266f26dbe2",
+      "profile.h": "a6576925fd9a280b48334aabb88c0edf0aabf0bd9d35308f1958f921275d52ba"
+    }
+  },
+  "images": {
+    "PUSH_PG_LAKE_IMAGE": {
+      "reference": "lake-local-iceberg:ordered-replay-53a21f7",
+      "id": "sha256:469623f3b97d76ca11677849d0d2e971c7da69605169696d71155dc8de83ee9b",
+      "architecture": "arm64",
+      "digests": [
+        "lake-local-iceberg@sha256:469623f3b97d76ca11677849d0d2e971c7da69605169696d71155dc8de83ee9b"
+      ]
+    },
+    "PUSH_STORAGE_IMAGE": {
+      "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+      "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+      "architecture": "arm64",
+      "digests": [
+        "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+      ]
+    },
+    "PUSH_STORAGE_INIT_IMAGE": {
+      "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+      "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+      "architecture": "arm64",
+      "digests": [
+        "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      ]
+    }
+  }
+}

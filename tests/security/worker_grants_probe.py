@@ -153,7 +153,7 @@ def exercise(recipe):
     destination('SELECT pg_reload_conf()')
     connection=f"postgresql://lake_source:{quote(q.SOURCE_PASSWORD,safe='')}@source:5432/application?sslmode=disable"
     destination('CREATE SUBSCRIPTION grants_sub CONNECTION '+literal(connection)+
-                " PUBLICATION grants_pub WITH(lake_target='iceberg',lake_target_schema='worker_lake',"
+                " PUBLICATION grants_pub WITH(lake_target='iceberg', lake_publication_mode = 'journaled',lake_target_schema='worker_lake',"
                 "lake_credential_file='/credentials/grants-worker.env')")
     identity=int(destination("SELECT subscription_id FROM lake_replication.subscriptions WHERE subscription_name='grants_sub'"))
     postmaster=destination('SELECT pg_postmaster_start_time()')
@@ -161,7 +161,7 @@ def exercise(recipe):
         ('native subscription pause denied', 'ALTER SUBSCRIPTION grants_sub DISABLE'),
         ('native subscription removal denied', 'DROP SUBSCRIPTION grants_sub'),
         ('native subscription creation denied', 'CREATE SUBSCRIPTION unauthorized_sub CONNECTION '+literal(connection)+
-         " PUBLICATION grants_pub WITH(lake_target='iceberg')"),
+         " PUBLICATION grants_pub WITH(lake_target='iceberg', lake_publication_mode = 'journaled')"),
     ]:
         denied(name, sql)
     q.check('non-superuser stages an initial-copy chunk', q.wait_for('destination','analytics',

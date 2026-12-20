@@ -1,0 +1,1337 @@
+{
+  "_retention": {
+    "availability": "Local only",
+    "fixture_project_root": ".qualification",
+    "archive_root": "/private/tmp/lake-direct-default-53a21f7",
+    "build_and_intermediate_logs": "/private/tmp/lake-direct-default-runtime"
+  },
+  "candidate": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+  "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+  "archive_payload_sha256": {
+    "lake-replication-direct": "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918",
+    "lake-replication-direct-init": "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5",
+    "lake-replication-initial-sync": "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846",
+    "lake-replication-publisher": "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3",
+    "lake-replication-receiver": "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5",
+    "lake-replication-supervisor": "ff9e20766a7600102219207fcf97df5b3280c51415eba0ef119e18584a42e8f1",
+    "lake_replication.so": "6c674c112419e48775391fdfcd762f8fce65649677b358a7af1b301b4a1c4762"
+  },
+  "images": {
+    "PUSH_PG_LAKE_IMAGE": {
+      "reference": "lake-local-iceberg:direct-default-v2",
+      "id": "sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de",
+      "architecture": "arm64",
+      "digests": [
+        "lake-local-iceberg@sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de"
+      ]
+    },
+    "PUSH_STORAGE_IMAGE": {
+      "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+      "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+      "architecture": "arm64",
+      "digests": [
+        "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+      ]
+    },
+    "PUSH_STORAGE_INIT_IMAGE": {
+      "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+      "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+      "architecture": "arm64",
+      "digests": [
+        "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      ]
+    }
+  },
+  "fixtures": {
+    "ordered-reader-smoke": {
+      "path": ".qualification/lake-push-probe-20261220-144025-ff7a59e0/results.json",
+      "sha256": "7b57b276bf6bd27289f41d97eb7071351a1c8e9e9c8dce19b0f82ae0bdfd5fa2",
+      "status": "passed",
+      "check_count": 36,
+      "failures": [],
+      "cleanup_returncode": 0,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "worktree_status": [],
+      "final_rows_sha256": {
+        "a": "3692c62bc99fca63f6b9807441f9238b4232f2b26d2f355784b5eb3d37c89c35",
+        "b": "0c2fd9dcaab3bb8b2f8ec41335ee058a3f45fa043a4b48e6bba8eaa266a06626"
+      },
+      "deadlock_retries": 0,
+      "maximum_retries_for_one_publication": 0,
+      "containers_log_sha256": "a9a388b799884a6ad25a7bfd9483c5bf48148cbce13c3841cfe098bb1dd1f1b4",
+      "installed_payload_matches_archive": true,
+      "reader_snapshot_runtime": {
+        "patchset": "lake-replication-local-catalog-v2",
+        "upstream_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+        "patch_sha256": "8d8327bed781859cba559cc834878b3f3f58058859372ad3ef3dc7f1c8208533",
+        "state": "after",
+        "manifest_sha256": "f88f089a73c68cdf74a42f9d45fdb24b5fcb7597373eb0580c7818c187e0f631",
+        "postgres_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2)",
+        "libraries": {
+          "pg_lake_iceberg": "607b796f36401b8cc0140b43bd194d38b6e32de6f0002b44fb5675e7ea3e9b0c",
+          "pg_lake_table": "eb6a2c526eb7a60fdb3bc6ca2ed7661d5ba5d3c45afdd686795af5f858016792"
+        }
+      },
+      "reader": {
+        "errors": [],
+        "maximum_gap_seconds": 5.00950941699557,
+        "queries": 8,
+        "median_seconds": 0.019938187033403665,
+        "maximum_seconds": 0.046395541983656585
+      },
+      "measurement": {
+        "application_commits": 320,
+        "application_commit_median_seconds": 0.0016804375918582082,
+        "application_commit_p99_seconds": 0.005541166989132762,
+        "write_phase_seconds": 40.009883416001685,
+        "total_database_and_engine_cpu_seconds": 22.819578999999997,
+        "wal_bytes": 29758440,
+        "application_transactions_per_second": 7.9980238050885735,
+        "publication_transactions_per_second": 7.556702001347144,
+        "post_write_drain_seconds": 2.336632291902788,
+        "maximum_observed_backlog_transactions": 33
+      },
+      "oom_kills": {
+        "postgres": 0,
+        "pgduck": 0
+      },
+      "warmup_native_progress": {
+        "published": "0/400D960",
+        "replay_floor": "0/400D960",
+        "confirmed_flush": "0/400D960"
+      },
+      "workload": {
+        "transactions": 320,
+        "rows_per_table_per_transaction": 4,
+        "transaction_interval_seconds": 0.125,
+        "text_bytes": 256
+      },
+      "publication_bounds": {
+        "interval_ms": 1000,
+        "transactions": 32,
+        "rows": 4096,
+        "bytes": 8388608
+      },
+      "drain_deadline_seconds": 90,
+      "last_frontier": {
+        "monotonic_seconds": 585735.720736791,
+        "observed_source_commits": 320,
+        "commits": 320,
+        "publications": 18,
+        "confirmed_flush": "0/400D960",
+        "published": "0/400D960",
+        "replay_floor": "0/400D960",
+        "slot_sender": 317,
+        "retained_wal_bytes": 3716232,
+        "safe_feedback": true,
+        "files": {
+          "iceberg_mirror.a": 137,
+          "iceberg_mirror.b": 137
+        }
+      },
+      "frontier_sample_count": 26,
+      "observer_snapshot_races": 0,
+      "retained_wal_peak_bytes": 23286152,
+      "maintenance_events": 4,
+      "last_observed_backlog_transactions": 0,
+      "observed_resource_limits": {
+        "postgres": {
+          "cpu.max": "100000 100000",
+          "memory.max": "536870912",
+          "memory.swap.max": "0"
+        },
+        "pgduck": {
+          "cpu.max": "100000 100000",
+          "memory.max": "2147483648",
+          "memory.swap.max": "0"
+        }
+      },
+      "write_progress_windows": [
+        {
+          "start_minute": 0,
+          "sample_span_seconds": 37.005156166967936,
+          "offered_commits_per_second": 7.998885308426821,
+          "published_commits_per_second": 7.7556759578327625,
+          "max_backlog_transactions": 32,
+          "peak_visible_files": 574
+        }
+      ],
+      "maintenance_duration_by_table": {
+        "iceberg_mirror.a": {
+          "count": 2,
+          "longest_seconds": 1.271466,
+          "first_quarter_median_seconds": 1.271466,
+          "last_quarter_median_seconds": 0.677018
+        },
+        "iceberg_mirror.b": {
+          "count": 2,
+          "longest_seconds": 0.231457,
+          "first_quarter_median_seconds": 0.131414,
+          "last_quarter_median_seconds": 0.231457
+        }
+      },
+      "supervisor_log_sha256": "0c88bb24d1474d0c0d466747361a9a4963079e869a04da796a9f9d9bcd80435d"
+    },
+    "grouped-reader-smoke": {
+      "path": ".qualification/lake-push-probe-20261220-144131-d0e99672/results.json",
+      "sha256": "64926a53f50ab9d1b0a775382e194c9bfd3ddd504dbc8bd1a7bf042150655a8a",
+      "status": "passed",
+      "check_count": 36,
+      "failures": [],
+      "cleanup_returncode": 0,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "worktree_status": [],
+      "final_rows_sha256": {
+        "a": "3692c62bc99fca63f6b9807441f9238b4232f2b26d2f355784b5eb3d37c89c35",
+        "b": "0c2fd9dcaab3bb8b2f8ec41335ee058a3f45fa043a4b48e6bba8eaa266a06626"
+      },
+      "deadlock_retries": 0,
+      "maximum_retries_for_one_publication": 0,
+      "containers_log_sha256": "31e3807db2374d76e6c74642b27713a24d83a1f82cd52870748f614beaafd082",
+      "installed_payload_matches_archive": true,
+      "reader_snapshot_runtime": {
+        "patchset": "lake-replication-local-catalog-v2",
+        "upstream_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+        "patch_sha256": "8d8327bed781859cba559cc834878b3f3f58058859372ad3ef3dc7f1c8208533",
+        "state": "after",
+        "manifest_sha256": "f88f089a73c68cdf74a42f9d45fdb24b5fcb7597373eb0580c7818c187e0f631",
+        "postgres_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2)",
+        "libraries": {
+          "pg_lake_iceberg": "607b796f36401b8cc0140b43bd194d38b6e32de6f0002b44fb5675e7ea3e9b0c",
+          "pg_lake_table": "eb6a2c526eb7a60fdb3bc6ca2ed7661d5ba5d3c45afdd686795af5f858016792"
+        }
+      },
+      "reader": {
+        "errors": [],
+        "maximum_gap_seconds": 5.010046625044197,
+        "queries": 8,
+        "median_seconds": 0.01092252047965303,
+        "maximum_seconds": 0.030846667010337114
+      },
+      "measurement": {
+        "application_commits": 320,
+        "application_commit_median_seconds": 0.002451458480209112,
+        "application_commit_p99_seconds": 0.007640416966751218,
+        "write_phase_seconds": 40.005528416950256,
+        "total_database_and_engine_cpu_seconds": 7.875624,
+        "wal_bytes": 6404704,
+        "application_transactions_per_second": 7.9988944694058,
+        "publication_transactions_per_second": 7.847657720413799,
+        "post_write_drain_seconds": 0.770969667006284,
+        "maximum_observed_backlog_transactions": 11
+      },
+      "oom_kills": {
+        "postgres": 0,
+        "pgduck": 0
+      },
+      "warmup_native_progress": {
+        "published": "0/2AD8AE0",
+        "replay_floor": "0/2AD8AE0",
+        "confirmed_flush": "0/2AD8AE0"
+      },
+      "workload": {
+        "transactions": 320,
+        "rows_per_table_per_transaction": 4,
+        "transaction_interval_seconds": 0.125,
+        "text_bytes": 256
+      },
+      "publication_bounds": {
+        "interval_ms": 1000,
+        "transactions": 32,
+        "rows": 4096,
+        "bytes": 8388608
+      },
+      "drain_deadline_seconds": 90,
+      "last_frontier": {
+        "monotonic_seconds": 585803.011530708,
+        "observed_source_commits": 320,
+        "commits": 320,
+        "publications": 35,
+        "confirmed_flush": "0/2AD8AE0",
+        "published": "0/2AD8AE0",
+        "replay_floor": "0/2AD8AE0",
+        "slot_sender": 318,
+        "retained_wal_bytes": 608720,
+        "safe_feedback": true,
+        "files": {
+          "iceberg_mirror.a": 29,
+          "iceberg_mirror.b": 29
+        }
+      },
+      "frontier_sample_count": 20,
+      "observer_snapshot_races": 0,
+      "retained_wal_peak_bytes": 5124456,
+      "maintenance_events": 4,
+      "last_observed_backlog_transactions": 0,
+      "observed_resource_limits": {
+        "postgres": {
+          "cpu.max": "100000 100000",
+          "memory.max": "536870912",
+          "memory.swap.max": "0"
+        },
+        "pgduck": {
+          "cpu.max": "100000 100000",
+          "memory.max": "2147483648",
+          "memory.swap.max": "0"
+        }
+      },
+      "write_progress_windows": [
+        {
+          "start_minute": 0,
+          "sample_span_seconds": 37.18086391699035,
+          "offered_commits_per_second": 8.014875627024484,
+          "published_commits_per_second": 7.772815624866026,
+          "max_backlog_transactions": 10,
+          "peak_visible_files": 146
+        }
+      ],
+      "maintenance_duration_by_table": {
+        "iceberg_mirror.a": {
+          "count": 2,
+          "longest_seconds": 0.254999,
+          "first_quarter_median_seconds": 0.131138,
+          "last_quarter_median_seconds": 0.254999
+        },
+        "iceberg_mirror.b": {
+          "count": 2,
+          "longest_seconds": 0.224796,
+          "first_quarter_median_seconds": 0.224796,
+          "last_quarter_median_seconds": 0.187397
+        }
+      },
+      "supervisor_log_sha256": "ee25fb3666f289f131d32b48c79036ad39c9075ab1aa179ee120f9b092ca3055"
+    },
+    "lifecycle": {
+      "path": ".qualification/lake-push-probe-20261220-144239-11031ba1/results.json",
+      "sha256": "95ed7a6e151e97824c36bf5a97fe7057a189dccda29dec6a91a7e0f7eaaf3ff2",
+      "status": "passed",
+      "check_count": 11,
+      "failures": [],
+      "cleanup_returncode": 0,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "worktree_status": [],
+      "containers_log_sha256": "0fc9751758f56dce5314ddcd75d5541f39a2e1cc2e338a0830e26fe39cd96b48",
+      "installed_payload_matches_archive": true,
+      "native_progress": "{\"published\" : \"0/24FD138\", \"replay_floor\" : \"0/24FD138\", \"confirmed_flush\" : \"0/24FD138\"}"
+    },
+    "ordered": {
+      "path": ".qualification/lake-push-probe-20261220-144307-43fbc0ea/results.json",
+      "sha256": "b0353f134b9394b0b6c8ca17898658bc4fc558fdab76b6da3ca4ad8a9be684e7",
+      "status": "passed",
+      "check_count": 11,
+      "failures": [],
+      "cleanup_returncode": 0,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "worktree_status": [],
+      "containers_log_sha256": "147a8a1d0e61e059755963e6cedea4332d843768cce4d11334a334a668d3ca8d",
+      "installed_payload_matches_archive": true,
+      "native_progress": "{\"published\" : \"0/250EB48\", \"replay_floor\" : \"0/250EB48\", \"confirmed_flush\" : \"0/250EB48\"}"
+    },
+    "grouped-crash": {
+      "path": ".qualification/lake-push-probe-20261220-144343-123757a5/results.json",
+      "sha256": "57412ca70af1d095daa51a1c90ab69d66a10c3ec7c47cdb12cf1afe51886b435",
+      "status": "passed",
+      "check_count": 12,
+      "failures": [],
+      "cleanup_returncode": 0,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "worktree_status": [],
+      "containers_log_sha256": "82c3c658c18f47cf8be5b25b50af199514cb6a5fce4c80b07120504cf13c632c",
+      "installed_payload_matches_archive": true,
+      "native_progress": "{\"published\" : \"0/2519EB0\", \"replay_floor\" : \"0/2519EB0\", \"confirmed_flush\" : \"0/2519EB0\"}"
+    },
+    "missing-rebuild": {
+      "path": ".qualification/lake-push-probe-20261220-144422-96c9a5b1/results.json",
+      "sha256": "3aac43b89ecb6ac4de25000a228e764abdc94f33485efe7da6c517b7049f2299",
+      "status": "passed",
+      "check_count": 26,
+      "failures": [],
+      "cleanup_returncode": 0,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "worktree_status": [],
+      "containers_log_sha256": "0b553d04f84fc20010b10bd397856728c3ffa356f8ab1d7c684a36186c62c30d",
+      "installed_payload_matches_archive": true,
+      "native_progress": "{\"published\" : \"0/25CDEF0\", \"replay_floor\" : \"0/25CDEF0\", \"confirmed_flush\" : \"0/25CDEF0\"}"
+    },
+    "invalidated-rebuild": {
+      "path": ".qualification/lake-push-probe-20261220-144459-cc1f42a1/results.json",
+      "sha256": "5de9617568524b723877603894d269fc28a4fdabef4766a8b2f12c1febd602ec",
+      "status": "passed",
+      "check_count": 26,
+      "failures": [],
+      "cleanup_returncode": 0,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "worktree_status": [],
+      "containers_log_sha256": "b1660b5b1f990fcdf47da040228ae0750ba7d588dbdfc6a82130312e1b264db0",
+      "installed_payload_matches_archive": true,
+      "native_progress": "{\"published\" : \"0/25D89F8\", \"replay_floor\" : \"0/25D89F8\", \"confirmed_flush\" : \"0/25D89F8\"}"
+    },
+    "oversized-transaction": {
+      "path": ".qualification/lake-push-probe-20261220-144540-a86ad4df/results.json",
+      "sha256": "b82e2f566205f6bc1a5793bad8bda8d323301c9bd022e8360be8b05dc537a86f",
+      "status": "passed",
+      "check_count": 20,
+      "failures": [],
+      "cleanup_returncode": 0,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "worktree_status": [],
+      "containers_log_sha256": "554163d93bbd57f7d97aec1816b5d852ca92214f3d5d843aeb7379a8903ab662",
+      "installed_payload_matches_archive": true,
+      "native_progress": "{\"published\" : \"0/24F6A30\", \"replay_floor\" : \"0/24F6A30\", \"confirmed_flush\" : \"0/24F6A30\"}"
+    },
+    "outage-restart": {
+      "path": ".qualification/lake-push-probe-20261220-144620-1f299087/results.json",
+      "sha256": "acfe6e385f20bf5b404c8abc07b95e840d2314477f7a3f94d52aa79e7b2c08b4",
+      "status": "passed",
+      "check_count": 35,
+      "failures": [],
+      "cleanup_returncode": 0,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "worktree_status": [],
+      "containers_log_sha256": "be5aa4e422c398d244b444c0f663dc22f527b0ad90b7545df3f25a0ed03a165b",
+      "installed_payload_matches_archive": true,
+      "native_progress": "{\"published\" : \"0/277D678\", \"replay_floor\" : \"0/277D678\", \"confirmed_flush\" : \"0/277D678\"}"
+    },
+    "ordered-one-hour": {
+      "path": ".qualification/lake-push-probe-20261220-144914-4f92ad9c/results.json",
+      "sha256": "f6befeef9d382f84caa9a9b9ff7b172bdec58bac1f31819f6579508e400aaf98",
+      "status": "error",
+      "check_count": 8,
+      "failures": [],
+      "cleanup_returncode": 0,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "worktree_status": [],
+      "deadlock_retries": 173,
+      "maximum_retries_for_one_publication": 2,
+      "error": "mirror failed to drain within its bounded timeout",
+      "containers_log_sha256": "6a35f01fbca9adf60d359baa03e02c44b9315036f3b63f80cf206c249fa3cb37",
+      "installed_payload_matches_archive": true,
+      "reader_snapshot_runtime": {
+        "patchset": "lake-replication-local-catalog-v2",
+        "upstream_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+        "patch_sha256": "8d8327bed781859cba559cc834878b3f3f58058859372ad3ef3dc7f1c8208533",
+        "state": "after",
+        "manifest_sha256": "f88f089a73c68cdf74a42f9d45fdb24b5fcb7597373eb0580c7818c187e0f631",
+        "postgres_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2)",
+        "libraries": {
+          "pg_lake_iceberg": "607b796f36401b8cc0140b43bd194d38b6e32de6f0002b44fb5675e7ea3e9b0c",
+          "pg_lake_table": "eb6a2c526eb7a60fdb3bc6ca2ed7661d5ba5d3c45afdd686795af5f858016792"
+        }
+      },
+      "reader": {
+        "errors": [],
+        "queries": 726,
+        "median_seconds": 0.07792285352479666,
+        "maximum_seconds": 0.39843441697303206
+      },
+      "measurement": {
+        "application_commits": 28800,
+        "maximum_observed_backlog_transactions": 4781,
+        "last_resource_sample_seconds": 3688.6256755000213,
+        "failure_diagnostic": {
+          "heap_a_rows": 86402,
+          "heap_b_rows": 86402,
+          "journal_states": null,
+          "slots": [
+            {
+              "wal_status": "reserved",
+              "retained_wal_bytes": 690151456
+            }
+          ]
+        }
+      },
+      "sampled_oom_kills_at_last_observation": {
+        "postgres": 0,
+        "pgduck": 0
+      },
+      "warmup_native_progress": {
+        "published": "0/24D23A0",
+        "replay_floor": "0/24D23A0",
+        "confirmed_flush": "0/24D23A0"
+      },
+      "workload": {
+        "transactions": 28800,
+        "rows_per_table_per_transaction": 4,
+        "transaction_interval_seconds": 0.125,
+        "text_bytes": 256
+      },
+      "publication_bounds": {
+        "interval_ms": 1000,
+        "transactions": 32,
+        "rows": 4096,
+        "bytes": 8388608
+      },
+      "drain_deadline_seconds": 90,
+      "last_frontier": {
+        "monotonic_seconds": 589912.226379041,
+        "observed_source_commits": 28800,
+        "commits": 24607,
+        "publications": 780,
+        "confirmed_flush": "0/79324858",
+        "published": "0/79324858",
+        "replay_floor": "0/79324858",
+        "slot_sender": 323,
+        "retained_wal_bytes": 675487568,
+        "safe_feedback": true,
+        "files": {
+          "iceberg_mirror.b": 835,
+          "iceberg_mirror.a": 386
+        }
+      },
+      "frontier_sample_count": 1880,
+      "observer_snapshot_races": 0,
+      "retained_wal_peak_bytes": 675487568,
+      "maintenance_events": 222,
+      "last_observed_backlog_transactions": 4193,
+      "observed_resource_limits": {
+        "postgres": {
+          "cpu.max": "100000 100000",
+          "memory.max": "536870912",
+          "memory.swap.max": "0"
+        },
+        "pgduck": {
+          "cpu.max": "100000 100000",
+          "memory.max": "2147483648",
+          "memory.swap.max": "0"
+        }
+      },
+      "write_progress_windows": [
+        {
+          "start_minute": 0,
+          "sample_span_seconds": 598.9620431669755,
+          "offered_commits_per_second": 8.000506968125377,
+          "published_commits_per_second": 7.41115409672549,
+          "max_backlog_transactions": 363,
+          "peak_visible_files": 1286
+        },
+        {
+          "start_minute": 10,
+          "sample_span_seconds": 597.7328681659419,
+          "offered_commits_per_second": 8.00022929084172,
+          "published_commits_per_second": 6.638416943969038,
+          "max_backlog_transactions": 1202,
+          "peak_visible_files": 1285
+        },
+        {
+          "start_minute": 20,
+          "sample_span_seconds": 596.8794498749776,
+          "offered_commits_per_second": 7.9999403581412825,
+          "published_commits_per_second": 7.1840302106198575,
+          "max_backlog_transactions": 1701,
+          "peak_visible_files": 1221
+        },
+        {
+          "start_minute": 30,
+          "sample_span_seconds": 597.741763958009,
+          "offered_commits_per_second": 8.00011022876416,
+          "published_commits_per_second": 5.728226144560536,
+          "max_backlog_transactions": 3078,
+          "peak_visible_files": 1221
+        },
+        {
+          "start_minute": 40,
+          "sample_span_seconds": 598.1640871670097,
+          "offered_commits_per_second": 8.001149020274983,
+          "published_commits_per_second": 5.456696699159538,
+          "max_backlog_transactions": 4661,
+          "peak_visible_files": 1413
+        },
+        {
+          "start_minute": 50,
+          "sample_span_seconds": 596.325409708079,
+          "offered_commits_per_second": 8.000665278267386,
+          "published_commits_per_second": 7.780986562808775,
+          "max_backlog_transactions": 4780,
+          "peak_visible_files": 1541
+        }
+      ],
+      "maintenance_duration_by_table": {
+        "iceberg_mirror.a": {
+          "count": 111,
+          "longest_seconds": 11.435647,
+          "first_quarter_median_seconds": 4.539388,
+          "last_quarter_median_seconds": 5.7155
+        },
+        "iceberg_mirror.b": {
+          "count": 111,
+          "longest_seconds": 14.776949,
+          "first_quarter_median_seconds": 4.48482,
+          "last_quarter_median_seconds": 6.061951
+        }
+      },
+      "supervisor_log_sha256": "6eb1806e96d2e3104a0b9044e9071f83d3e76cf25e3f3269877b9b93b8ab93bd"
+    },
+    "managed_native_budget": {
+      "path": ".qualification/lake-push-probe-20261220-155912-4001d4ce/results.json",
+      "sha256": "db0d73fd67df1294d81f8daddbcd00319571ff12dfc3243484d6e51bad6c48a3",
+      "status": "passed",
+      "check_count": 16,
+      "failures": [],
+      "cleanup_returncode": 0,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "worktree_status": [],
+      "containers_log_sha256": "a6fb123b2ba9eb9aa84dfaaefef63598731bca79a2edb0ace4b1f636aeaad951",
+      "installed_payload_matches_archive": true
+    },
+    "managed_native_snapshot_budget": {
+      "path": ".qualification/lake-push-probe-20261220-155943-12b1eb65/results.json",
+      "sha256": "194d1c331528832be882020b9f77386a3cd9886b9f33d8d283942c7bfa1e22bf",
+      "status": "passed",
+      "check_count": 11,
+      "failures": [],
+      "cleanup_returncode": 0,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "worktree_status": [],
+      "containers_log_sha256": "88b75268a16394eb5559455d96d7607ff21217c56ae2ccf078c5d89fba877c6c",
+      "installed_payload_matches_archive": true,
+      "native_progress": "{\"published\" : \"0/2505080\", \"replay_floor\" : \"0/2505080\", \"confirmed_flush\" : \"0/2505080\"}"
+    },
+    "managed_native_concurrent_pressure": {
+      "path": ".qualification/lake-push-probe-20261220-160010-421968a1/results.json",
+      "sha256": "3c67d5185420ba81231ef4df41e4742fea60be3826d214642704d790f6b30448",
+      "status": "passed",
+      "check_count": 14,
+      "failures": [],
+      "cleanup_returncode": 0,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "worktree_status": [],
+      "containers_log_sha256": "5c9f965ecff7574ee8ea24f6126962b04a5641ae0b86d0b17cabdced7f0c6ae6",
+      "installed_payload_matches_archive": true,
+      "native_progress": "{\"published\" : \"0/263B310\", \"replay_floor\" : \"0/263B310\", \"confirmed_flush\" : \"0/263B310\"}"
+    },
+    "managed_native_wal_pressure": {
+      "path": ".qualification/lake-push-probe-20261220-160052-29721934/results.json",
+      "sha256": "e9bc7fa7f07a5770e731e4887c94e9576610ca0f57dbf338edf54589be6daf28",
+      "status": "passed",
+      "check_count": 20,
+      "failures": [],
+      "cleanup_returncode": 0,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "worktree_status": [],
+      "containers_log_sha256": "949cdb159d2aa573c8fdbe19a22023cdcbb78afe1c26dc9a7a0b5335f1c13ea3",
+      "installed_payload_matches_archive": true,
+      "native_progress": "{\"published\" : \"0/24FC078\", \"replay_floor\" : \"0/24FC078\", \"confirmed_flush\" : \"0/24FC078\"}"
+    },
+    "managed_native_safety": {
+      "path": ".qualification/lake-push-probe-20261220-160120-78a16db9/results.json",
+      "sha256": "ca3103176e09b706e9e5619474f483fa2107a7de888b4ed9fe9cefed86b5810c",
+      "status": "passed",
+      "check_count": 15,
+      "failures": [],
+      "cleanup_returncode": 0,
+      "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "worktree_status": [],
+      "containers_log_sha256": "6540baf5e7e9b42e5a7bed511c18b137e8a102519a8ab219505bf5deba505027",
+      "installed_payload_matches_archive": true,
+      "native_progress": "{\"published\" : \"0/24F57A8\", \"replay_floor\" : \"0/24F57A8\", \"confirmed_flush\" : \"0/24F57A8\"}"
+    },
+    "journaled-remote": {
+      "status": "passed",
+      "passed": true,
+      "architecture": "arm64",
+      "source_revision": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "storage_fixtures": {
+        "storage": {
+          "architecture": "arm64",
+          "image": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+          "image_id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+          "origin": "explicit_override",
+          "recipe_sha256": null,
+          "source_revision": null
+        },
+        "storage-init": {
+          "architecture": "arm64",
+          "image": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+          "image_id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+          "origin": "explicit_override",
+          "recipe_sha256": null,
+          "source_revision": null
+        }
+      },
+      "runtime_images": {
+        "lake-local-iceberg:direct-default-v2": {
+          "architecture": "arm64",
+          "digests": [
+            "lake-local-iceberg@sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de"
+          ],
+          "id": "sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de"
+        },
+        "lake-replication-qualification-destination:qualification_20261220_155142": {
+          "architecture": "arm64",
+          "digests": [
+            "lake-replication-qualification-destination@sha256:c169382341ac9e76cf5cd488f5dbaabee85c7a54e3282226d2b53b01936ae33b"
+          ],
+          "id": "sha256:c169382341ac9e76cf5cd488f5dbaabee85c7a54e3282226d2b53b01936ae33b"
+        },
+        "lake-replication-qualification-source:qualification_20261220_155142": {
+          "architecture": "arm64",
+          "digests": [
+            "lake-replication-qualification-source@sha256:cf99975ae3e53879f7927dd029ad7308672d2cbbbb9e7aadf4e169e1979101e1"
+          ],
+          "id": "sha256:cf99975ae3e53879f7927dd029ad7308672d2cbbbb9e7aadf4e169e1979101e1"
+        }
+      },
+      "installed_payload_sha256": {
+        "lake-replication-direct": "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918",
+        "lake-replication-direct-init": "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5",
+        "lake-replication-initial-sync": "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846",
+        "lake-replication-publisher": "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3",
+        "lake-replication-receiver": "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5",
+        "lake-replication-supervisor": "ff9e20766a7600102219207fcf97df5b3280c51415eba0ef119e18584a42e8f1",
+        "lake_replication.so": "6c674c112419e48775391fdfcd762f8fce65649677b358a7af1b301b4a1c4762"
+      },
+      "cleanup_returncode": 0,
+      "private_resources_remaining": {
+        "containers": [],
+        "networks": [],
+        "volumes": []
+      },
+      "path": ".qualification/qualification_20261220_155142/results.json",
+      "sha256": "289ff298ced217fab33c04c29b0f92c5f4c2b389473679e4e5bbc624ff969f2a",
+      "check_count": 56,
+      "failures": [],
+      "compose_log_sha256": "4d1ac9c1f8d8ab5fb8190825ded806e32baeb4257f45c0e8d4203dbc9bb746f3"
+    }
+  },
+  "retained_failures": {
+    "startup-guard-before-correction": {
+      "path": ".qualification/lake-push-probe-20261220-143504-56337a0e/results.json",
+      "sha256": "3e35073925c2b601cb499e3499cde953c68ba7c8bf5a502331aa28ac42fec88f",
+      "status": "error",
+      "check_count": 8,
+      "failures": [],
+      "cleanup_returncode": 0,
+      "source_commit": "eb7cbfc3fbb709475b7c770d450e540c51d75b5e",
+      "archive_sha256": "32be1cf7be2c46550763dccd1dadf760140261ddafb6a63c840119530874cabd",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "worktree_status": [],
+      "error": "local mirror timed out: 'f' != 't'",
+      "failing_step": "park a failed native startup",
+      "containers_log_sha256": "3cf5e5fa09d442bd35a2fd1ae8708a2004b7da15fa4d87c0a7973ca49b6e7c8b",
+      "installed_payload_matches_archive": false,
+      "native_progress": "{\"published\" : \"0/24F4BE0\", \"replay_floor\" : \"0/24F4BE0\", \"confirmed_flush\" : \"0/24F4BE0\"}"
+    },
+    "dirty-reader-smoke": {
+      "path": ".qualification/lake-push-probe-20261220-143334-83a150b2/results.json",
+      "sha256": "703e4524f38b7661a7cf6e8693bb9a924618e8211eeec5309a0064bb59692e52",
+      "status": "error",
+      "check_count": 1,
+      "failures": [
+        {
+          "name": "installed archive source revision matches fixture source",
+          "actual": "1e656cc11f731996ad42c4c8e0f22d21822f0879-dirty",
+          "expected": "1e656cc11f731996ad42c4c8e0f22d21822f0879",
+          "passed": false
+        }
+      ],
+      "cleanup_returncode": 0,
+      "source_commit": "1e656cc11f731996ad42c4c8e0f22d21822f0879",
+      "archive_sha256": "7b231a95e8648a204e4370fad88017ad2f9cf14a768895a53a092647e4f73264",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "worktree_status": [
+        " M .github/workflows/lifecycle-qualification.yml",
+        " M AGENTS.md",
+        " M README.md",
+        " M deploy/install/COMPATIBILITY.md",
+        " M deploy/install/Dockerfile",
+        " M deploy/install/README.md",
+        " M deploy/install/build-bundle.sh",
+        " M deploy/install/build-release.sh",
+        " M deploy/install/install.sh",
+        " M deploy/pg_lake/Dockerfile",
+        " M deploy/pg_lake/NOTICE",
+        " M deploy/pg_lake/README.md",
+        " M deploy/pg_lake/patchset.json",
+        " M deploy/pg_lake/patchset.py",
+        " M deploy/poc/webui/public/app.js",
+        " M docs/README.md",
+        " M docs/design/direct-publication.md",
+        " M docs/guides/README.md",
+        " M docs/guides/local-iceberg.md",
+        " M docs/guides/native-pressure.md",
+        " M docs/roadmap/native-direct.md",
+        " M docs/roadmap/release.md",
+        " M docs/roadmap/replication.md",
+        " M extensions/lake_replication/build-native-control.py",
+        " M extensions/lake_replication/lake_replication.c",
+        " M extensions/lake_replication/native-snapshot.sql",
+        " M migrations/0036_native_ownership.sql",
+        " M tests/admission/beta5_cases.py",
+        " M tests/admission/budget_operations.py",
+        " M tests/admission/copy_chunk_bounds.py",
+        " M tests/admission/managed_cases.py",
+        " M tests/admission/probe.py",
+        " M tests/admission/receiver_operations.py",
+        " M tests/admission/staging_gate_operations.py",
+        " M tests/lifecycle/cases.py",
+        " M tests/lifecycle/faults.py",
+        " M tests/lifecycle/probe.py",
+        " M tests/local_iceberg/direct_managed_admission.py",
+        " M tests/local_iceberg/logical_regressions.py",
+        " M tests/local_iceberg/managed_native.py",
+        " M tests/local_iceberg/managed_native_outage.py",
+        " M tests/local_iceberg/managed_native_safety.py",
+        " M tests/local_iceberg/managed_reader_soak.py",
+        " M tests/local_iceberg/probe.py",
+        " M tests/local_iceberg/pull_compare.py",
+        " M tests/performance/update_compare.py",
+        " M tests/performance/update_filter_probe.py",
+        " M tests/postgres_integration/probe.py",
+        " M tests/push_capture/logical_compatibility.py",
+        " M tests/push_capture/managed.py",
+        " M tests/qualification/probe.py",
+        " M tests/qualification/recovery.py",
+        " M tests/qualification/slot_cleanup.py",
+        " M tests/qualification/test_patchset.py",
+        " M tests/qualification/tls.py",
+        " M tests/security/probe_tls.py",
+        " M tests/security/worker_grants_probe.py",
+        " M tests/security/worker_identity_probe.py",
+        " M tests/soak/probe.py",
+        " M tests/streaming/empty_filtered.py",
+        " M tests/support/admission_cases.py",
+        " M tests/support/admission_measure.py",
+        " M tests/support/scale.py",
+        "?? deploy/pg_lake/patches/local-catalog-runtime.patch",
+        "?? docs/guides/managed-direct.md"
+      ],
+      "error": "installed archive source revision matches fixture source: '1e656cc11f731996ad42c4c8e0f22d21822f0879-dirty' != '1e656cc11f731996ad42c4c8e0f22d21822f0879'",
+      "containers_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "offline_checks": {
+    "check.log": "c986d71f954d89070a5154acfb12e3f7b134b69b24c0bee708b84f81b0cbb37a",
+    "rust.log": "8a12fa0d479653da202b101ceb64560fc6f2068855753df2b4a5c1239586209a"
+  },
+  "prior_archive": {
+    "revision": "d70fa63108f912c076f5f38524710ee0d4233e07",
+    "sha256": "14a3803afe3cca99f36514a3e878e6be72214f72c55d0ba0c07eba41147c5ab0",
+    "payload_sha256": {
+      "lake-replication-direct": "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918",
+      "lake-replication-direct-init": "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5",
+      "lake-replication-initial-sync": "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846",
+      "lake-replication-publisher": "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3",
+      "lake-replication-receiver": "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5",
+      "lake-replication-supervisor": "ff9e20766a7600102219207fcf97df5b3280c51415eba0ef119e18584a42e8f1",
+      "lake_replication.so": "6c674c112419e48775391fdfcd762f8fce65649677b358a7af1b301b4a1c4762"
+    },
+    "fixtures": {
+      "budget": {
+        "path": ".qualification/lake-push-probe-20261220-143727-e70d6b85/results.json",
+        "sha256": "a767ebb741d90570eb8a081ee448becf06233e390c9bc87e925a133701f87f3b",
+        "status": "passed",
+        "check_count": 16,
+        "failures": [],
+        "cleanup_returncode": 0,
+        "source_commit": "d70fa63108f912c076f5f38524710ee0d4233e07",
+        "archive_sha256": "14a3803afe3cca99f36514a3e878e6be72214f72c55d0ba0c07eba41147c5ab0",
+        "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+        "worktree_status": [],
+        "containers_log_sha256": "43facb89090813f885b0a0bdf6beefe0adfcecca5cd98be1e4566eb4d08dcab9",
+        "installed_payload_matches_archive": true,
+        "images": {
+          "PUSH_PG_LAKE_IMAGE": {
+            "reference": "lake-local-iceberg:direct-default-v2",
+            "id": "sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de",
+            "architecture": "arm64",
+            "digests": [
+              "lake-local-iceberg@sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de"
+            ]
+          },
+          "PUSH_STORAGE_IMAGE": {
+            "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+            "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+            "architecture": "arm64",
+            "digests": [
+              "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+            ]
+          },
+          "PUSH_STORAGE_INIT_IMAGE": {
+            "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+            "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+            "architecture": "arm64",
+            "digests": [
+              "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+            ]
+          }
+        }
+      },
+      "snapshot_budget": {
+        "path": ".qualification/lake-push-probe-20261220-143757-fb1cb015/results.json",
+        "sha256": "1c614f77b33413a942c2d9378fadc6b3a21b39d727454d37c86af5f98816d2cf",
+        "status": "passed",
+        "check_count": 11,
+        "failures": [],
+        "cleanup_returncode": 0,
+        "source_commit": "d70fa63108f912c076f5f38524710ee0d4233e07",
+        "archive_sha256": "14a3803afe3cca99f36514a3e878e6be72214f72c55d0ba0c07eba41147c5ab0",
+        "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+        "worktree_status": [],
+        "containers_log_sha256": "8ce365f67b37e7a3130bb8c9a7282c77cf1fb26b0e9c78d605c01a4f33764f85",
+        "installed_payload_matches_archive": true,
+        "native_progress": "{\"published\" : \"0/2504A08\", \"replay_floor\" : \"0/2504A08\", \"confirmed_flush\" : \"0/2504A08\"}",
+        "images": {
+          "PUSH_PG_LAKE_IMAGE": {
+            "reference": "lake-local-iceberg:direct-default-v2",
+            "id": "sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de",
+            "architecture": "arm64",
+            "digests": [
+              "lake-local-iceberg@sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de"
+            ]
+          },
+          "PUSH_STORAGE_IMAGE": {
+            "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+            "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+            "architecture": "arm64",
+            "digests": [
+              "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+            ]
+          },
+          "PUSH_STORAGE_INIT_IMAGE": {
+            "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+            "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+            "architecture": "arm64",
+            "digests": [
+              "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+            ]
+          }
+        }
+      },
+      "concurrent_pressure": {
+        "path": ".qualification/lake-push-probe-20261220-143823-2e6c2091/results.json",
+        "sha256": "41dcf848fd65e49edc068a746285839bac4c687fd11f77d15d22cb3126b04134",
+        "status": "passed",
+        "check_count": 14,
+        "failures": [],
+        "cleanup_returncode": 0,
+        "source_commit": "d70fa63108f912c076f5f38524710ee0d4233e07",
+        "archive_sha256": "14a3803afe3cca99f36514a3e878e6be72214f72c55d0ba0c07eba41147c5ab0",
+        "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+        "worktree_status": [],
+        "containers_log_sha256": "578818d8b37b3a5368f642ba6d425eb6abad98104e2d4405419d2d3a83c45552",
+        "installed_payload_matches_archive": true,
+        "native_progress": "{\"published\" : \"0/2636990\", \"replay_floor\" : \"0/2636990\", \"confirmed_flush\" : \"0/2636990\"}",
+        "images": {
+          "PUSH_PG_LAKE_IMAGE": {
+            "reference": "lake-local-iceberg:direct-default-v2",
+            "id": "sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de",
+            "architecture": "arm64",
+            "digests": [
+              "lake-local-iceberg@sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de"
+            ]
+          },
+          "PUSH_STORAGE_IMAGE": {
+            "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+            "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+            "architecture": "arm64",
+            "digests": [
+              "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+            ]
+          },
+          "PUSH_STORAGE_INIT_IMAGE": {
+            "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+            "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+            "architecture": "arm64",
+            "digests": [
+              "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+            ]
+          }
+        }
+      },
+      "wal_pressure": {
+        "path": ".qualification/lake-push-probe-20261220-143859-36d7efd3/results.json",
+        "sha256": "d6a23a8112b1032addde98df6fc8629c5a6cb2b438cc0b1d4669edb4a707372d",
+        "status": "passed",
+        "check_count": 20,
+        "failures": [],
+        "cleanup_returncode": 0,
+        "source_commit": "d70fa63108f912c076f5f38524710ee0d4233e07",
+        "archive_sha256": "14a3803afe3cca99f36514a3e878e6be72214f72c55d0ba0c07eba41147c5ab0",
+        "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+        "worktree_status": [
+          " M tests/local_iceberg/managed_native.py"
+        ],
+        "containers_log_sha256": "267fd8e9fea55af59298bc5291ba56a20aa3bbf807d20db3237681a5287e4612",
+        "installed_payload_matches_archive": true,
+        "native_progress": "{\"published\" : \"0/24F65D0\", \"replay_floor\" : \"0/24F65D0\", \"confirmed_flush\" : \"0/24F65D0\"}",
+        "images": {
+          "PUSH_PG_LAKE_IMAGE": {
+            "reference": "lake-local-iceberg:direct-default-v2",
+            "id": "sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de",
+            "architecture": "arm64",
+            "digests": [
+              "lake-local-iceberg@sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de"
+            ]
+          },
+          "PUSH_STORAGE_IMAGE": {
+            "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+            "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+            "architecture": "arm64",
+            "digests": [
+              "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+            ]
+          },
+          "PUSH_STORAGE_INIT_IMAGE": {
+            "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+            "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+            "architecture": "arm64",
+            "digests": [
+              "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+            ]
+          }
+        }
+      },
+      "safety": {
+        "path": ".qualification/lake-push-probe-20261220-143931-9ae86c7c/results.json",
+        "sha256": "305fe33cb34fdc75869c6b829faa8807e0f24e212b631e94118fe48540b57e19",
+        "status": "passed",
+        "check_count": 15,
+        "failures": [],
+        "cleanup_returncode": 0,
+        "source_commit": "f21f48e0c3f876e34159935b8793042199ccef57",
+        "archive_sha256": "14a3803afe3cca99f36514a3e878e6be72214f72c55d0ba0c07eba41147c5ab0",
+        "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+        "worktree_status": [],
+        "containers_log_sha256": "c802f87aba6c737544469270787976833e361254ff586a8fbc09a8189046a486",
+        "installed_payload_matches_archive": true,
+        "native_progress": "{\"published\" : \"0/24F06E0\", \"replay_floor\" : \"0/24F06E0\", \"confirmed_flush\" : \"0/24F06E0\"}",
+        "images": {
+          "PUSH_PG_LAKE_IMAGE": {
+            "reference": "lake-local-iceberg:direct-default-v2",
+            "id": "sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de",
+            "architecture": "arm64",
+            "digests": [
+              "lake-local-iceberg@sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de"
+            ]
+          },
+          "PUSH_STORAGE_IMAGE": {
+            "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+            "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+            "architecture": "arm64",
+            "digests": [
+              "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+            ]
+          },
+          "PUSH_STORAGE_INIT_IMAGE": {
+            "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+            "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+            "architecture": "arm64",
+            "digests": [
+              "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "followup_postgresql_only": {
+    "version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit",
+    "fixtures": {
+      "copy-reservation": {
+        "status": "passed",
+        "log_sha256": "e2ed680bb45124c01fb362b1c33025a999012f93f1afb490b4d55432860d18e1"
+      },
+      "copy-exporter": {
+        "status": "passed",
+        "log_sha256": "3758c098257cab4efb74a85265e323b39113ad8a80260c5beaef04f56b0ffc29"
+      },
+      "copy-chunks": {
+        "status": "passed",
+        "log_sha256": "1f7ab2abbdb926f1fd0dd4f58a0efd15b00a5b3e9a990e7053367a6e5ee5a27b"
+      },
+      "schema-boundary": {
+        "status": "passed",
+        "log_sha256": "b8c5a635b1b27f928eefdd14c88df98ccd7b62a540275f79143b8b8639190a2a"
+      },
+      "copy-keeper": {
+        "status": "passed",
+        "log_sha256": "1a8e34829c85326e16ed23fa42bfe6f8c026c7d1e61a169f7d4e9bbe71b8f6e0",
+        "runner_log_sha256": "3766802aa476a26492a4bd38b15f22506aa2bfafbaf8afdc367bd48acedff802",
+        "detached_worktree": "/private/tmp/lake-direct-copy-53a21f7",
+        "inputs_sha256": {
+          "native_snapshot_chunks.py": "d47ff0647f24e135a0164fcf56d27105e0d2983cfd9f5619944e7d02fce30e55",
+          "native_snapshot_chunks.sql": "5b90e17b7d592355ee34e32b0c020616ece19f7d5c9a5152df2158a7fc5a16ff",
+          "native_snapshot_exporter.py": "52b6e3e8b3a67fe1ae289f5ada5947ec834345cb5187be28d934e6bcd3c379ad",
+          "native_snapshot_keeper.py": "843381a6fa9d3644e7f71d83adf785d923c53cd48ce1dd014703909f2257a378",
+          "native_snapshot_keeper.sql": "2031aa4b2a9a5254330eb63a7c9b44c5fdfefc77693475c3e112fd6429a13378",
+          "native_snapshot_reservation.py": "94ad23138c7a82e4dc0bddb9f8c3826e094f298336fb9b0d84664702f414df7b"
+        }
+      },
+      "copy-activation": {
+        "status": "passed",
+        "log_sha256": "75662fdd43d260f2faef2e3993ca0608fe478b393b07b5f5e3d331ab4b863399",
+        "runner_log_sha256": "075d1841ecef0254fb64f21fb4a7f6d86f4f3061a019e2c679ccd4eb26a566b8",
+        "fixture_path": "tests/direct_management/native_snapshot_activation.py",
+        "inputs_sha256": {
+          "native_snapshot_activation.py": "d4b14f012f87f918464a3d6bc6d15aa92963a5e002521ae942d6aea05f0612c7",
+          "native_snapshot_activation.sql": "88a17373ab5d07bcb9353e7de51d0cac259a01776a080142faa75da38a7e073b",
+          "native_snapshot_chunks.py": "d47ff0647f24e135a0164fcf56d27105e0d2983cfd9f5619944e7d02fce30e55",
+          "native_snapshot_chunks.sql": "5b90e17b7d592355ee34e32b0c020616ece19f7d5c9a5152df2158a7fc5a16ff",
+          "native_snapshot_exporter.py": "52b6e3e8b3a67fe1ae289f5ada5947ec834345cb5187be28d934e6bcd3c379ad",
+          "native_snapshot_keeper.py": "843381a6fa9d3644e7f71d83adf785d923c53cd48ce1dd014703909f2257a378",
+          "native_snapshot_keeper.sql": "2031aa4b2a9a5254330eb63a7c9b44c5fdfefc77693475c3e112fd6429a13378"
+        }
+      }
+    },
+    "runner_log_sha256": "5148e44fe915fa107c3a325f04c64e03b517567c1a08f8973f527af99980bf97",
+    "retained_exporter_failure": {
+      "observed_sqlstate": "42704",
+      "initial_expected_sqlstate": "22023",
+      "initial_log_sha256": "be39910921a9d0601bae37f9586fa46c4e81b7f405dab4ba0ffdd21d13534f96",
+      "diagnostic_log_sha256": "6363fa0a1db40202064017a7080adb781b6b16ea8f10d0853b346701e7383138"
+    }
+  },
+  "pilot_rehearsal": {
+    "status": "passed",
+    "raw_result": "/private/tmp/lake-direct-spill-53a21f7/.qualification/lake-push-probe-20261220-160439-ee0d8214/results.json",
+    "result_sha256": "56e2b74f63183bae276a8f8126bce70846806ab43c5fa9d89d462022cc13d067",
+    "container_log_sha256": "185418e5c52becd5a544def7e1ab26add06eb8b16b88cc5d5228a44e31c4544e",
+    "fixture_path": "tests/local_iceberg/managed_pilot_rehearsal.py",
+    "fixture_sha256": "441847defbb06f50183639a621f2de7e0244ba8df37579552b186957881d19cf",
+    "worktree_status": [
+      " M worker/src/lib.rs",
+      "?? tests/local_iceberg/managed_pilot_rehearsal.py",
+      "?? worker/src/managed_spill.rs",
+      "?? worker/tests/managed_spill_lifecycle.rs"
+    ],
+    "installed_payload_matches_archive": true,
+    "check_count": 35,
+    "cleanup_returncode": 0,
+    "reader_routes": [
+      {
+        "phase": "original_direct_reader",
+        "pid": 459,
+        "role": "pilot_reader",
+        "schema": "native_mirror",
+        "read_only": "on",
+        "statement_snapshot": "on"
+      },
+      {
+        "phase": "cutover_to_journaled",
+        "pid": 473,
+        "role": "pilot_reader",
+        "schema": "iceberg_mirror",
+        "read_only": "on",
+        "statement_snapshot": "on"
+      },
+      {
+        "phase": "existing_session_keeps_original_route",
+        "pid": 459,
+        "role": "pilot_reader",
+        "schema": "native_mirror",
+        "read_only": "on",
+        "statement_snapshot": "on"
+      },
+      {
+        "phase": "journaled_reader_during_direct_stop",
+        "pid": 473,
+        "role": "pilot_reader",
+        "schema": "iceberg_mirror",
+        "read_only": "on",
+        "statement_snapshot": "on"
+      },
+      {
+        "phase": "rollback_to_original_direct",
+        "pid": 710,
+        "role": "pilot_reader",
+        "schema": "native_mirror",
+        "read_only": "on",
+        "statement_snapshot": "on"
+      },
+      {
+        "phase": "old_journaled_session_survives_reader_rollback",
+        "pid": 473,
+        "role": "pilot_reader",
+        "schema": "iceberg_mirror",
+        "read_only": "on",
+        "statement_snapshot": "on"
+      },
+      {
+        "phase": "journaled_mirror_preserved_after_drop",
+        "pid": 473,
+        "role": "pilot_reader",
+        "schema": "iceberg_mirror",
+        "read_only": "on",
+        "statement_snapshot": "on"
+      },
+      {
+        "phase": "direct_mirror_preserved_after_drop",
+        "pid": 710,
+        "role": "pilot_reader",
+        "schema": "native_mirror",
+        "read_only": "on",
+        "statement_snapshot": "on"
+      }
+    ],
+    "slots": {
+      "direct_stopped": {
+        "local_iceberg": {
+          "active": true,
+          "wal_status": "reserved",
+          "restart_lsn": "0/24D59E8",
+          "confirmed_flush_lsn": "0/24E4760",
+          "invalidation_reason": null
+        },
+        "managed_native": {
+          "active": false,
+          "wal_status": "reserved",
+          "restart_lsn": "0/24C09B0",
+          "confirmed_flush_lsn": "0/24E4760",
+          "invalidation_reason": null
+        }
+      },
+      "after_journal_only_commit": {
+        "local_iceberg": {
+          "active": true,
+          "wal_status": "reserved",
+          "restart_lsn": "0/24D59E8",
+          "confirmed_flush_lsn": "0/24FFFA0",
+          "invalidation_reason": null
+        },
+        "managed_native": {
+          "active": false,
+          "wal_status": "reserved",
+          "restart_lsn": "0/24C09B0",
+          "confirmed_flush_lsn": "0/24E4760",
+          "invalidation_reason": null
+        }
+      },
+      "after_rollback": {
+        "local_iceberg": {
+          "active": true,
+          "wal_status": "reserved",
+          "restart_lsn": "0/24D59E8",
+          "confirmed_flush_lsn": "0/24FFFA0",
+          "invalidation_reason": null
+        },
+        "managed_native": {
+          "active": true,
+          "wal_status": "reserved",
+          "restart_lsn": "0/24D59E8",
+          "confirmed_flush_lsn": "0/24FFFA0",
+          "invalidation_reason": null
+        }
+      },
+      "after_journal_drop": {
+        "managed_native": {
+          "active": true,
+          "wal_status": "reserved",
+          "restart_lsn": "0/24D59E8",
+          "confirmed_flush_lsn": "0/24FFFA0",
+          "invalidation_reason": null
+        }
+      },
+      "after_final_drop": {}
+    },
+    "boundaries": {
+      "before_cutover": {
+        "xid": 873,
+        "native": {
+          "commits": 1,
+          "published": "0/24E4760",
+          "replay_floor": "0/24E4760",
+          "confirmed_flush": "0/24E4760"
+        },
+        "journal": {
+          "active": true,
+          "drained": true,
+          "end_lsn": "0/24E4760",
+          "staged_lsn": "0/24E4760",
+          "restart_lsn": "0/24D59E8",
+          "published_lsn": "0/24E4760",
+          "confirmed_flush_lsn": "0/24E4760"
+        },
+        "rows": [
+          [
+            [
+              1,
+              "before cutover"
+            ],
+            [
+              3,
+              "on both routes"
+            ]
+          ],
+          [
+            [
+              4,
+              null
+            ]
+          ]
+        ]
+      },
+      "before_rollback": {
+        "xid": 971,
+        "native": {
+          "commits": 2,
+          "published": "0/24FFFA0",
+          "replay_floor": "0/24FFFA0",
+          "confirmed_flush": "0/24FFFA0"
+        },
+        "journal": {
+          "active": true,
+          "drained": true,
+          "end_lsn": "0/24FFFA0",
+          "staged_lsn": "0/24FFFA0",
+          "restart_lsn": "0/24D59E8",
+          "published_lsn": "0/24FFFA0",
+          "confirmed_flush_lsn": "0/24FFFA0"
+        },
+        "rows": [
+          [
+            [
+              1,
+              "before cutover"
+            ],
+            [
+              3,
+              null
+            ]
+          ],
+          [
+            [
+              4,
+              null
+            ],
+            [
+              5,
+              "arrived during journal routing"
+            ]
+          ]
+        ]
+      }
+    }
+  }
+}

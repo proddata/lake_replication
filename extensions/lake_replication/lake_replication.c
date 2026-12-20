@@ -620,13 +620,14 @@ build_worker_env(int64 subscriptionId, const char *slotName,
 				 const char *destinationDatabase, const char *sourceAddress,
 				 const char *destinationAddress, const char *destinationSchema,
 				 const char *credentialFile, int64 configGeneration,
-				 bool createSlot)
+				 bool createSlot, const char *publicationMode)
 {
-	char	  **envp = palloc(18 * sizeof(char *));
+	char	  **envp = palloc(19 * sizeof(char *));
 	int			i = 0;
 
 	envp[i++] = psprintf("LAKE_SLOT=%s", slotName);
 	envp[i++] = psprintf("LAKE_CREATE_SLOT=%d", createSlot ? 1 : 0);
+	envp[i++] = psprintf("LAKE_PUBLICATION_MODE=%s", publicationMode);
 	envp[i++] = psprintf("LAKE_PUBLICATION=%s", publicationName);
 	envp[i++] = psprintf("LAKE_SUBSCRIPTION_ID=%lld", (long long) subscriptionId);
 	envp[i++] = pstrdup("LAKE_LOAD_SOURCE_CREDENTIALS=1");
@@ -650,7 +651,7 @@ build_worker_env(int64 subscriptionId, const char *slotName,
 	if (credentialFile != NULL && credentialFile[0] != '\0')
 		envp[i++] = psprintf("LAKE_CREDENTIAL_FILE=%s", credentialFile);
 	envp[i++] = NULL;
-	Assert(i <= 18);
+	Assert(i <= 19);
 	return envp;
 }
 
@@ -673,6 +674,21 @@ build_worker_env(int64 subscriptionId, const char *slotName,
  * triggers the same automatic restart as any other failure) rather than
  * being surfaced to any waiting SQL session.
  */
+static void
+park_native_startup_failure(int64 subscriptionId, int64 generation)
+{
+	StartTransactionCommand();
+	SPI_connect();
+	PushActiveSnapshot(GetTransactionSnapshot());
+	if (SPI_execute(psprintf(
+			"SELECT lake_replication.park_native_startup_failure(%lld,%lld)",
+			(long long) subscriptionId, (long long) generation), false, 0) != SPI_OK_SELECT)
+		elog(ERROR, "lake_replication: could not record native startup failure");
+	SPI_finish();
+	PopActiveSnapshot();
+	CommitTransactionCommand();
+}
+
 void
 lake_replication_worker_main(Datum main_arg)
 {
@@ -686,6 +702,7 @@ lake_replication_worker_main(Datum main_arg)
 	char	   *destinationAddress = NULL;
 	char	   *destinationSchema = NULL;
 	char	   *credentialFile = NULL;
+	char	   *publicationMode = NULL;
 	int64		configGeneration = 0;
 	bool		createSlot = true;
 	char	  **envp;
@@ -712,11 +729,16 @@ lake_replication_worker_main(Datum main_arg)
 	if (SPI_execute(psprintf(
 			"SELECT slot_name, publication_name, source_database, "
 			"destination_database, source_address, destination_address, "
-			"destination_schema, credential_file, config_generation, create_slot "
-			"FROM lake_replication.worker_launch_config "
-			"WHERE subscription_id = %lld AND lake_replication.worker_binding_matches(subscription_id)", (long long) subscriptionId),
+			"destination_schema, credential_file, config_generation, create_slot, "
+			"coalesce(to_jsonb(config)->>'publication_mode', 'journaled') "
+			"FROM lake_replication.worker_launch_config config "
+			"WHERE subscription_id = %lld AND desired_state='running' "
+            "AND to_jsonb(config)->>'native_failure' IS NULL "
+            "AND lake_replication.worker_binding_matches(subscription_id)", (long long) subscriptionId),
 			true, 1) == SPI_OK_SELECT && SPI_processed == 1)
 	{
+		publicationMode = MemoryContextStrdup(TopMemoryContext,
+			SPI_getvalue(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 11));
 		/* Copied into TopMemoryContext: SPI_finish() below frees SPI's own context. */
 		slotName = MemoryContextStrdup(TopMemoryContext,
 			SPI_getvalue(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1));
@@ -773,13 +795,76 @@ lake_replication_worker_main(Datum main_arg)
 			 "for subscription_id=%lld; exiting", (long long) subscriptionId);
 		proc_exit(0);
 	}
+	if (strcmp(publicationMode, "native") == 0)
+	{
+		PG_TRY();
+		{
+			bool provision;
+
+			StartTransactionCommand();
+			SPI_connect();
+			PushActiveSnapshot(GetTransactionSnapshot());
+			if (SPI_execute(psprintf(
+					"UPDATE lake_replication.native_registration SET slot_state='provisioning' "
+					"WHERE subscription_id=%lld AND generation=%lld AND running AND slot_state='pending' "
+					"AND NOT pg_is_in_recovery() "
+					"AND timeline=(pg_control_checkpoint()).timeline_id "
+					"AND system_identifier=(pg_control_system()).system_identifier::numeric "
+					"AND database_oid=(SELECT oid FROM pg_database WHERE datname=current_database()) "
+					"AND NOT EXISTS (SELECT FROM pg_replication_slots WHERE slot_name=%s)",
+					(long long) subscriptionId, (long long) configGeneration,
+					quote_literal_cstr(slotName)), false, 0) != SPI_OK_UPDATE)
+				elog(ERROR, "lake_replication: could not reserve native slot provisioning");
+			provision = SPI_processed == 1;
+			SPI_finish();
+			PopActiveSnapshot();
+			CommitTransactionCommand();
+
+			if (provision)
+			{
+				/* Logical slot creation cannot share a transaction with catalog writes. */
+				StartTransactionCommand();
+				SPI_connect();
+				PushActiveSnapshot(GetTransactionSnapshot());
+				if (SPI_execute(psprintf(
+						"SELECT pg_create_logical_replication_slot(%s,'pgoutput')",
+						quote_literal_cstr(slotName)), false, 0) != SPI_OK_SELECT || SPI_processed != 1)
+					elog(ERROR, "lake_replication: could not create native logical slot");
+				SPI_finish();
+				PopActiveSnapshot();
+				CommitTransactionCommand();
+
+				StartTransactionCommand();
+				SPI_connect();
+				PushActiveSnapshot(GetTransactionSnapshot());
+				if (SPI_execute(psprintf(
+						"UPDATE lake_replication.native_registration SET slot_state='ready' "
+						"WHERE subscription_id=%lld AND slot_state='provisioning'",
+						(long long) subscriptionId), false, 0) != SPI_OK_UPDATE || SPI_processed != 1)
+					elog(ERROR, "lake_replication: could not confirm native slot provisioning");
+				SPI_finish();
+				PopActiveSnapshot();
+				CommitTransactionCommand();
+			}
+		}
+		PG_CATCH();
+		{
+			EmitErrorReport();
+			FlushErrorState();
+			AbortCurrentTransaction();
+			if (!LauncherWorkerTerminated)
+				park_native_startup_failure(subscriptionId, configGeneration);
+			proc_exit(0);
+		}
+		PG_END_TRY();
+	}
 	if (credentialFile == NULL && CredentialFile != NULL && CredentialFile[0] != '\0')
 		credentialFile = CredentialFile;
 
 	envp = build_worker_env(subscriptionId, slotName, publicationName,
 							sourceDatabase, destinationDatabase, sourceAddress,
 							destinationAddress, destinationSchema, credentialFile,
-							configGeneration, createSlot);
+							configGeneration, createSlot, publicationMode);
 	supervisorPath = pstrdup(WORKER_BIN_DIR "/lake-replication-supervisor");
 	supervisorArgv[0] = supervisorPath;
 	supervisorArgv[1] = NULL;
@@ -788,6 +873,8 @@ lake_replication_worker_main(Datum main_arg)
 	if (LogDirectory[0] == '\0' && mkdir(logDirectory, 0700) < 0 && errno != EEXIST)
 	{
 		elog(WARNING, "lake_replication: could not create private log directory: %m");
+		if (strcmp(publicationMode, "native") == 0)
+			park_native_startup_failure(subscriptionId, configGeneration);
 		proc_exit(0);
 	}
 	supervisorLog = psprintf("lake_replication_db%u_%lld_supervisor.log",
@@ -798,6 +885,8 @@ lake_replication_worker_main(Datum main_arg)
 		elog(WARNING, "lake_replication: could not safely open worker log in %s: %m; "
 			 "use a PostgreSQL-owned directory with mode 0700 and regular logs with mode 0600",
 			 logDirectory);
+		if (strcmp(publicationMode, "native") == 0)
+			park_native_startup_failure(subscriptionId, configGeneration);
 		proc_exit(0);
 	}
 
@@ -876,9 +965,13 @@ lake_replication_worker_main(Datum main_arg)
 					 "subscription_id=%lld terminated by signal %d",
 					 (long long) subscriptionId, WTERMSIG(status));
 			else if (WIFEXITED(status) && WEXITSTATUS(status) != 0)
+			{
 				elog(WARNING, "lake_replication worker: supervisor for "
 					 "subscription_id=%lld exited with status %d",
 					 (long long) subscriptionId, WEXITSTATUS(status));
+				if (!LauncherWorkerTerminated && strcmp(publicationMode, "native") == 0)
+					park_native_startup_failure(subscriptionId, configGeneration);
+			}
 		}
 	}
 
@@ -973,7 +1066,9 @@ lake_replication_launcher_main(Datum main_arg)
 			ret = SPI_execute(
 				"SELECT subscription_id, destination_database, desired_state, "
 				"config_generation "
-				"FROM lake_replication.worker_launch_config", true, 0);
+				"FROM lake_replication.worker_launch_config config "
+                /* Older journal-only schemas have no native failure column. */
+                "WHERE to_jsonb(config)->>'native_failure' IS NULL", true, 0);
 
 			if (ret == SPI_OK_SELECT)
 			{
@@ -1435,6 +1530,21 @@ record_worker_launch_config(int64 subscriptionId, const char *slotName,
 }
 
 static void
+require_native_source_policy(const char *conninfo)
+{
+	LakeSourceTls policy;
+	const char *error = lake_source_tls_policy(conninfo, &policy);
+	bool supported = error == NULL && strcmp(policy.host, "127.0.0.1") == 0 &&
+		strcmp(policy.mode, "disable") == 0;
+
+	PQconninfoFree(policy.options);
+	if (!supported)
+		ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+				 errmsg("lake_replication: native mode requires TCP 127.0.0.1 with sslmode=disable")));
+}
+
+static void
 handle_create_subscription(CreateSubscriptionStmt *stmt)
 {
 	StringInfoData buf;
@@ -1451,6 +1561,8 @@ handle_create_subscription(CreateSubscriptionStmt *stmt)
 	char	   *destinationSchema;
 	char	   *credentialFile;
 	char	   *slotName;
+	char	   *publicationMode;
+	char	   *nativeWorker;
 	bool		createSlot;
 	int64		subscriptionId;
 
@@ -1462,6 +1574,8 @@ handle_create_subscription(CreateSubscriptionStmt *stmt)
 		DefElem *def = (DefElem *) lfirst(lc);
 
 		if (strcmp(def->defname, "lake_target") != 0 &&
+			strcmp(def->defname, "lake_publication_mode") != 0 &&
+			strcmp(def->defname, "lake_native_worker") != 0 &&
 			strcmp(def->defname, "lake_target_schema") != 0 &&
 			strcmp(def->defname, "lake_credential_file") != 0 &&
 			strcmp(def->defname, "create_slot") != 0 &&
@@ -1481,7 +1595,26 @@ handle_create_subscription(CreateSubscriptionStmt *stmt)
 						"a single publication name by equality; see initial_sync.rs)",
 						stmt->subname, list_length(stmt->publication))));
 	pubname = strVal(linitial(stmt->publication));
+	publicationMode = get_string_option(stmt->options, "lake_publication_mode");
+	if (publicationMode == NULL)
+		publicationMode = "native";
+	nativeWorker = get_string_option(stmt->options, "lake_native_worker");
+	if (strcmp(publicationMode, "journaled") != 0 && strcmp(publicationMode, "native") != 0)
+		elog(ERROR, "lake_replication: invalid publication mode");
+	if (strcmp(publicationMode, "native") == 0)
+	{
+		if (nativeWorker == NULL || nativeWorker[0] == '\0' || strlen(nativeWorker) >= NAMEDATALEN)
+			ereport(ERROR,
+					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+					 errmsg("lake_replication: native mode requires a valid lake_native_worker login"),
+					 errhint("Set lake_publication_mode = 'journaled' to use journaled publication.")));
+		require_native_source_policy(stmt->conninfo);
+	}
+	else if (nativeWorker != NULL)
+		elog(ERROR, "lake_replication: lake_native_worker requires native publication mode");
 	createSlot = get_bool_option(stmt->options, "create_slot", true);
+	if (!createSlot && strcmp(publicationMode, "native") == 0)
+		elog(ERROR, "lake_replication: native mode requires controller-owned slot creation");
 	slotName = get_string_option(stmt->options, "slot_name");
 	if (slotName == NULL)
 		slotName = stmt->subname;
@@ -1490,6 +1623,11 @@ handle_create_subscription(CreateSubscriptionStmt *stmt)
 				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
 				 errmsg("lake_replication: slot_name = NONE is not supported for Iceberg subscriptions")));
 	destinationSchema = get_string_option(stmt->options, "lake_target_schema");
+	if (strcmp(publicationMode, "native") == 0 &&
+		(destinationSchema == NULL || destinationSchema[0] == '\0'))
+		ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+				 errmsg("lake_replication: native mode requires an explicit lake_target_schema")));
 	if (destinationSchema == NULL)
 		destinationSchema = "public";
 	credentialFile = get_string_option(stmt->options, "lake_credential_file");
@@ -1536,6 +1674,14 @@ handle_create_subscription(CreateSubscriptionStmt *stmt)
 	record_worker_launch_config(subscriptionId, slotName, pubname, sourceDatabase,
 								destinationDatabase, sourceAddress, destinationAddress,
 								destinationSchema, credentialFile, createSlot);
+	if (strcmp(publicationMode, "native") == 0)
+	{
+		int result = SPI_execute(psprintf(
+			"SELECT lake_replication.reserve_native_subscription(%lld, %s::name)",
+			(long long) subscriptionId, quote_literal_cstr(nativeWorker)), false, 0);
+		if (result != SPI_OK_SELECT || SPI_processed != 1)
+			elog(ERROR, "lake_replication: could not reserve native subscription");
+	}
 
 	ereport(NOTICE,
 			(errmsg("lake_replication: recorded launch configuration for "
@@ -1547,9 +1693,11 @@ handle_create_subscription(CreateSubscriptionStmt *stmt)
 }
 
 static void
-handle_drop_subscription(DropSubscriptionStmt *stmt, int64 subscriptionId)
+handle_drop_subscription(DropSubscriptionStmt *stmt, int64 subscriptionId,
+						 ProcessUtilityContext context)
 {
 	StringInfoData buf;
+	bool native = false;
 
 	RequireAuthorized("DROP SUBSCRIPTION");
 
@@ -1569,6 +1717,18 @@ handle_drop_subscription(DropSubscriptionStmt *stmt, int64 subscriptionId)
             (long long) subscriptionId), true, 1) != SPI_OK_SELECT || SPI_processed != 1)
         ereport(ERROR,
                 (errmsg("lake_replication: inherited destination binding cannot authorize source slot cleanup")));
+	if (SPI_execute(psprintf(
+			"SELECT coalesce(to_jsonb(config)->>'publication_mode', 'journaled') = 'native' "
+			"FROM lake_replication.worker_launch_config config WHERE subscription_id=%lld",
+			(long long) subscriptionId), true, 1) == SPI_OK_SELECT && SPI_processed == 1)
+	{
+		bool isnull;
+
+		native = DatumGetBool(SPI_getbinval(SPI_tuptable->vals[0],
+											 SPI_tuptable->tupdesc, 1, &isnull));
+	}
+	if (native)
+		PreventInTransactionBlock(context == PROCESS_UTILITY_TOPLEVEL, "DROP native lake subscription");
 
 
 	/*
@@ -1594,7 +1754,18 @@ handle_drop_subscription(DropSubscriptionStmt *stmt, int64 subscriptionId)
 		"DELETE FROM lake_replication.worker_launch_config "
 		"WHERE subscription_id = %lld", (long long) subscriptionId), false, 0);
 
-	drop_source_slot(subscriptionId);
+	if (native)
+	{
+		if (SPI_execute(psprintf("SELECT lake_replication.drop_native_slot(%lld)",
+								 (long long) subscriptionId), false, 0) != SPI_OK_SELECT)
+			elog(ERROR, "lake_replication: could not clean up native slot");
+		SPI_execute(psprintf(
+			"DELETE FROM lake_replication.pending_cleanup WHERE subscription_id=%lld; "
+			"DELETE FROM lake_replication.source_connections WHERE subscription_id=%lld",
+			(long long) subscriptionId, (long long) subscriptionId), false, 0);
+	}
+	else
+		drop_source_slot(subscriptionId);
 
 	initStringInfo(&buf);
 	appendStringInfo(&buf,
@@ -1693,6 +1864,16 @@ handle_connection_update(const char *subname, int64 subscriptionId,
 	char *sourceDatabase;
 	char *sourceAddress;
 	char *sourceUser;
+	bool native = false;
+
+	if (SPI_execute(psprintf(
+			"SELECT 1 FROM lake_replication.worker_launch_config config "
+			"WHERE subscription_id=%lld AND to_jsonb(config)->>'publication_mode'='native'",
+			(long long) subscriptionId), true, 1) != SPI_OK_SELECT)
+		elog(ERROR, "lake_replication: could not read the subscription mode");
+	native = SPI_processed == 1;
+	if (native)
+		require_native_source_policy(conninfo);
 
 	discover_source_identity(conninfo, &systemIdentifier, &databaseOid,
 							 &timeline, &sourceDatabase, &sourceAddress,
@@ -1709,6 +1890,17 @@ handle_connection_update(const char *subname, int64 subscriptionId,
 				(errmsg("lake_replication: ALTER SUBSCRIPTION CONNECTION for \"%s\" "
 						"must point to the original source cluster and database",
 						subname)));
+	if (native && (SPI_execute(psprintf(
+			"SELECT 1 FROM lake_replication.native_registration n "
+			"JOIN lake_replication.worker_launch_config config USING (subscription_id) "
+			"WHERE n.subscription_id=%lld AND n.timeline=%s::bigint "
+			"AND n.timeline=(pg_control_checkpoint()).timeline_id AND NOT pg_is_in_recovery() "
+			"AND config.destination_database=%s AND config.destination_address=%s",
+			(long long) subscriptionId, timeline, quote_literal_cstr(sourceDatabase),
+			quote_literal_cstr(sourceAddress)), true, 1) != SPI_OK_SELECT || SPI_processed != 1))
+		ereport(ERROR,
+				(errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
+				 errmsg("lake_replication: native source must remain the original local primary and database")));
 
 	SPI_execute(psprintf("SELECT lake_replication.request_service_stop(%lld)",
 							  (long long) subscriptionId), false, 0);
@@ -1829,7 +2021,7 @@ lake_ProcessUtility(PlannedStmt *pstmt, const char *queryString,
 
 		if (subscriptionId >= 0)
 		{
-			handle_drop_subscription(stmt, subscriptionId);
+			handle_drop_subscription(stmt, subscriptionId, context);
 			return;
 		}
 	}

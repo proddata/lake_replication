@@ -30,6 +30,19 @@ print(json.dumps(dict(cpu_usec=int(cpu['usage_usec']),memory_bytes=int(Path('/sy
 def percentile(values,fraction):return sorted(values)[int(fraction*(len(values)-1))] if values else None
 
 
+def application_measurement(latencies, writes_finished):
+    result = dict(application_commits=len(latencies))
+    if latencies:
+        result.update(application_commit_median_seconds=statistics.median(latencies),
+                      application_commit_p95_seconds=percentile(latencies, .95),
+                      application_commit_p99_seconds=percentile(latencies, .99),
+                      application_commit_max_seconds=max(latencies))
+    if writes_finished is not None:
+        result.update(write_phase_seconds=writes_finished,
+                      application_transactions_per_second=len(latencies) / writes_finished)
+    return result
+
+
 class LocalBenchmark(LocalIcebergProbe):
     def __init__(self,mirror,transactions,rows,interval,publish_interval_ms=0,group_inserts=False,journal_transactions=None):
         super().__init__();self.mirror=mirror;self.initial_rows=0;self.transactions=transactions;self.rows=rows;self.interval=interval;self.publish_interval_ms=publish_interval_ms;self.application_xids=[];self.group_inserts=group_inserts;self.journal_transactions=journal_transactions
@@ -74,7 +87,7 @@ class LocalBenchmark(LocalIcebergProbe):
             self.wait_initial_copy()
             if self.journal_transactions:self.sql(f'UPDATE lake_replication.journal_limits SET max_transactions={self.journal_transactions}')
         trace=ObjectTrace(self,'local' if self.mirror else 'baseline');application=None;sampler=None;stop=threading.Event()
-        samples=[];errors=[];commits=[];latencies=[];started=None
+        samples=[];errors=[];commits=[];latencies=[];started=None;writes_finished=None
         def sample():
             while not stop.wait(2):
                 try:
@@ -110,14 +123,12 @@ class LocalBenchmark(LocalIcebergProbe):
             observations=sorted([(s['elapsed_seconds'],s['published_application_commits']) for s in samples]+[(published_at,self.transactions)])
             lag=[max(0,next(observed for observed,count in observations if count>=i+1)-committed) for i,committed in enumerate(commits)]
             cpu={service:(after[service]['cpu_usec']-before[service]['cpu_usec'])/1e6 for service in before}
-            record=dict(status='passed',before=before,after=after,samples=samples,application_commits=self.transactions,
-                application_commit_median_seconds=statistics.median(latencies),application_commit_p95_seconds=percentile(latencies,.95),
-                application_commit_p99_seconds=percentile(latencies,.99),write_phase_seconds=writes_finished,end_to_end_seconds=published_at,
+            record=dict(status='passed',before=before,after=after,samples=samples,end_to_end_seconds=published_at,
+                **application_measurement(latencies,writes_finished),
                 cpu_seconds=cpu,total_database_and_engine_cpu_seconds=sum(cpu.values()),
                 database_bytes_delta=after_db['database_bytes']-before_db['database_bytes'],
                 wal_bytes=int(self.value(f"SELECT pg_wal_lsn_diff('{after_db['wal_lsn']}','{before_db['wal_lsn']}')")),
                 object_operations=operations,
-                application_transactions_per_second=self.transactions/writes_finished,
                 publication_transactions_per_second=self.transactions/published_at,
                 post_write_drain_seconds=max(0,published_at-writes_finished),
                 maximum_observed_backlog_transactions=max([max(0,s['observed_application_commits']-s['published_application_commits']) for s in samples]+[0]))
@@ -130,7 +141,8 @@ class LocalBenchmark(LocalIcebergProbe):
                 self.check('trace observes final Iceberg writes',operations['categories'].get('local_mirror',{}).get('api:s3.PutObject',0)>0,True)
             else:self.check('application-only baseline writes no Iceberg objects',operations['categories'].get('local_mirror',{}).get('api:s3.PutObject',0),0)
         except Exception as error:
-            self.evidence['measurement'].update(status='error',error=str(error),application_commits=len(commits),application_xids=list(self.application_xids))
+            self.evidence['measurement'].update(status='error',error=str(error),
+                application_xids=list(self.application_xids),**application_measurement(latencies,writes_finished))
             diagnostic=self.sql("SELECT json_build_object('heap_a_rows',(SELECT count(*) FROM a),'heap_b_rows',(SELECT count(*) FROM b),'journal_states',(SELECT jsonb_object_agg(state,n) FROM (SELECT state,count(*) AS n FROM lake_replication.transactions GROUP BY state) t),'slots',(SELECT jsonb_agg(jsonb_build_object('wal_status',wal_status,'retained_wal_bytes',pg_wal_lsn_diff(pg_current_wal_lsn(),restart_lsn))) FROM pg_replication_slots WHERE database=current_database()))",required=False)
             self.evidence['measurement']['failure_diagnostic']=diagnostic.stdout.strip() if diagnostic.returncode==0 else diagnostic.stderr[-1000:]
             raise

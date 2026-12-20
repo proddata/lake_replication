@@ -1,0 +1,104 @@
+[
+  {
+    "project": "lake-push-probe-20261219-151705-3b3ce7a1",
+    "source_commit": "54ab84d0d632c59dff65261705b897ea72fb12ad",
+    "images": {
+      "PUSH_PG_LAKE_IMAGE": {
+        "reference": "lake-local-iceberg:direct-scoped",
+        "id": "sha256:3743f60d6d4d29725d8bd968f1bab5c6bc49f26efddaa7cd12eff6c4670fbc97",
+        "architecture": "arm64",
+        "digests": [
+          "lake-local-iceberg@sha256:3743f60d6d4d29725d8bd968f1bab5c6bc49f26efddaa7cd12eff6c4670fbc97"
+        ]
+      },
+      "PUSH_STORAGE_IMAGE": {
+        "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "architecture": "arm64",
+        "digests": [
+          "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+        ]
+      },
+      "PUSH_STORAGE_INIT_IMAGE": {
+        "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+        "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+        "architecture": "arm64",
+        "digests": [
+          "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+        ]
+      }
+    },
+    "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+    "checks": 14,
+    "results_sha256": "61914879e08d4e0c85597e336636d9c834f1418ceed1fdd953e758dd450b6eea",
+    "worker_source_sha256": "bb7439da97635ea65bbbcb91056574df8f783ecf58913bc1aa3b4e89eff18fe0"
+  },
+  {
+    "project": "lake-push-probe-20261219-151736-0c04fb24",
+    "source_commit": "54ab84d0d632c59dff65261705b897ea72fb12ad",
+    "images": {
+      "PUSH_PG_LAKE_IMAGE": {
+        "reference": "lake-local-iceberg:direct-scoped",
+        "id": "sha256:3743f60d6d4d29725d8bd968f1bab5c6bc49f26efddaa7cd12eff6c4670fbc97",
+        "architecture": "arm64",
+        "digests": [
+          "lake-local-iceberg@sha256:3743f60d6d4d29725d8bd968f1bab5c6bc49f26efddaa7cd12eff6c4670fbc97"
+        ]
+      },
+      "PUSH_STORAGE_IMAGE": {
+        "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "architecture": "arm64",
+        "digests": [
+          "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+        ]
+      },
+      "PUSH_STORAGE_INIT_IMAGE": {
+        "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+        "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+        "architecture": "arm64",
+        "digests": [
+          "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+        ]
+      }
+    },
+    "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+    "checks": 26,
+    "results_sha256": "96dc8ec013971debbf53e6458b182298edb723c44298627beb839ff0e54d7838",
+    "worker_source_sha256": "bb7439da97635ea65bbbcb91056574df8f783ecf58913bc1aa3b4e89eff18fe0"
+  },
+  {
+    "project": "lake-push-probe-20261219-151758-3629ee65",
+    "source_commit": "54ab84d0d632c59dff65261705b897ea72fb12ad",
+    "images": {
+      "PUSH_PG_LAKE_IMAGE": {
+        "reference": "lake-local-iceberg:direct-scoped",
+        "id": "sha256:3743f60d6d4d29725d8bd968f1bab5c6bc49f26efddaa7cd12eff6c4670fbc97",
+        "architecture": "arm64",
+        "digests": [
+          "lake-local-iceberg@sha256:3743f60d6d4d29725d8bd968f1bab5c6bc49f26efddaa7cd12eff6c4670fbc97"
+        ]
+      },
+      "PUSH_STORAGE_IMAGE": {
+        "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "architecture": "arm64",
+        "digests": [
+          "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+        ]
+      },
+      "PUSH_STORAGE_INIT_IMAGE": {
+        "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+        "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+        "architecture": "arm64",
+        "digests": [
+          "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+        ]
+      }
+    },
+    "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+    "checks": 23,
+    "results_sha256": "f05b89468b3eacb44229c66c195b75a816be3683d5cb0bf63a5f4a27afb1f85e",
+    "worker_source_sha256": "bb7439da97635ea65bbbcb91056574df8f783ecf58913bc1aa3b4e89eff18fe0"
+  }
+]

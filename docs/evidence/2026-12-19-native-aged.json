@@ -1,0 +1,262 @@
+{
+  "scope": "Private arm64 experiments. Local .qualification/<project>/results.json. Synthetic aging and short runs only.",
+  "images": {
+    "lake-local-iceberg:wave1-read_snapshot": "sha256:0c6bf754fb46a7a374088ab675ccda018c0797f790a759c43d2dacf0b72165cd",
+    "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+    "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+    "lake-local-iceberg:wave2-guard": "sha256:c7d390b285fb10fe8c2de725c67487eac64c9e160829ead9bafdba7221841954",
+    "lake-local-iceberg:wave2-batch": "sha256:7498944952c1247949981c12e697f252769e93f91a7ee4701412ea9110f2b844"
+  },
+  "inputs": {
+    "tests/local_iceberg/wal_direct_read_snapshot_journal.py": "75ea2f56a50a9cb01819e5e892686f4551ad3e3b440f6919428ee19afb05525c",
+    "tests/local_iceberg/wal_direct_selective_repeat.py": "a0fec389a35ad132a76fd61caeebcab35c5f9daae9d3051ce644061f063cad1d",
+    "experiments/wal_direct/install.sql": "4688aaed37414ebfc51f5f4f1e61bfaef529a726eeab2e30fa066c71a8391860",
+    "experiments/wal_direct/prelock/install.sql": "ec953ea14f5e5b38ea8bc9b1e161b5bbdd9e316668da21f8579136b95666db07",
+    "experiments/wal_direct/batch_capacity/publication.py": "c6dfd8559bf86e863c3b414587444beea22ead17fec0ac54f3a79682f83497d0",
+    "experiments/wal_direct/consolidation/wal_check.py": "f8a8b5199f89dd68e108ca5062c8c007e7c171554bb12d47f1b7427186d1db18",
+    "experiments/wal_direct/consolidation/net_changes.py": "048bc42d492b0cef47a9848f29f4643ba7e4b3005db316749afc61b88870233f",
+    "experiments/wal_direct/consolidation/check.py": "03033998235c5c9ba140ef6f9d9b0cf60229778376ea6f153bfb67c19648e94e",
+    "experiments/wal_direct/consolidation/publish.sql": "49f2688c1bf32b1108aeb1a96e6b80e1cf9893992303ed60944a3d8b1e699dc5",
+    "experiments/wal_direct/consolidation/retry.sql": "e817d1722ff65c54a8a28d07e7035fca7ec31a46f9987084be0151bdf89e1304",
+    "experiments/wal_direct/consolidation/aged.py": "5ff23a2e744141c678cbeacc85a7a215a2ab9200e782997a95f20b7131916fe6",
+    "experiments/wal_direct/consolidation/guard_check.py": "8d228eacbabbf7845868c453693366ccc142612c9e2b5963bf1934a8c8a08d30",
+    "experiments/wal_direct/consolidation/fold.sql": "75d0b98e1e9d1b6c96746fd13564f996d95c1b70242daa20bb0c6595b7d0eb92",
+    "experiments/wal_direct/consolidation/cap_check.py": "a553c2eca2b34c0db0304dd27dcbe16e6770ead851e284b617520d88c9768e36"
+  },
+  "runs": [
+    {
+      "project": "lake-push-probe-20261219-133749-229ca9fc",
+      "scope": "Fixed aged mirrors with paced WAL, a concurrent reader and scheduled native VACUUM.",
+      "mode": "grouped",
+      "status": "passed",
+      "direct_binary_sha256": "139f9fdd8b71996fc1d438e7303c5ef8e1eaf56f8d82f154b2c61196c945abff",
+      "fresh_fold_ms": [
+        10.9,
+        5.449,
+        5.38,
+        5.22
+      ],
+      "aged_fold_ms": [
+        85.425,
+        57.852,
+        58.145,
+        56.485
+      ],
+      "vacuum": [
+        [
+          "a",
+          5.005109166959301,
+          0.3886983750271611
+        ],
+        [
+          "b",
+          5.393811791960616,
+          0.36808095802553
+        ]
+      ],
+      "files_before": 258,
+      "files_after": 26,
+      "client_p99_ms": 19.205458054784685,
+      "source_seconds": 15.881077291967813,
+      "drain_seconds": 0.234623417025432,
+      "read_count": 92,
+      "split_reads": 0,
+      "published_lsn": "0/5039780",
+      "feedback_lsn": "0/5039780",
+      "results_sha256": "c56b98a151992c18996ba9abf5f221f7a6e9a6641118efa69d98d70c28ee886f",
+      "image": "lake-local-iceberg:wave1-read_snapshot",
+      "passed": 13,
+      "checks": 13
+    },
+    {
+      "project": "lake-push-probe-20261219-133858-2184be81",
+      "scope": "Fixed aged mirrors with paced WAL, a concurrent reader and scheduled native VACUUM.",
+      "mode": "ordered",
+      "status": "passed",
+      "direct_binary_sha256": "139f9fdd8b71996fc1d438e7303c5ef8e1eaf56f8d82f154b2c61196c945abff",
+      "fresh_fold_ms": [
+        9.658,
+        6.76,
+        5.793,
+        5.161
+      ],
+      "aged_fold_ms": [
+        87.579,
+        67.613,
+        67.228,
+        56.521
+      ],
+      "vacuum": [
+        [
+          "a",
+          5.004331292002462,
+          2.1054600829957053
+        ],
+        [
+          "b",
+          7.10979395895265,
+          0.414251875015907
+        ]
+      ],
+      "files_before": 258,
+      "files_after": 390,
+      "client_p99_ms": 4.279958026017994,
+      "source_seconds": 15.877073999959975,
+      "drain_seconds": 2.8886587920133024,
+      "read_count": 106,
+      "split_reads": 0,
+      "published_lsn": "0/5791C28",
+      "feedback_lsn": "0/5791C28",
+      "results_sha256": "cee50c377124285e7863e0bae333e5c601136dbed24f6b391e0d7f5a3a1aba9f",
+      "image": "lake-local-iceberg:wave1-read_snapshot",
+      "passed": 12,
+      "checks": 12
+    },
+    {
+      "project": "lake-push-probe-20261219-133953-89ddca73",
+      "scope": "Fixed aged mirrors with paced WAL, a concurrent reader and scheduled native VACUUM.",
+      "mode": "ordered",
+      "status": "passed",
+      "direct_binary_sha256": "139f9fdd8b71996fc1d438e7303c5ef8e1eaf56f8d82f154b2c61196c945abff",
+      "fresh_fold_ms": [
+        11.435,
+        6.368,
+        5.577,
+        5.594
+      ],
+      "aged_fold_ms": [
+        91.388,
+        73.237,
+        59.567,
+        57.636
+      ],
+      "vacuum": [
+        [
+          "a",
+          5.000924875028431,
+          2.0171499169664457
+        ],
+        [
+          "b",
+          7.018075375002809,
+          0.4287402090267278
+        ]
+      ],
+      "files_before": 258,
+      "files_after": 390,
+      "client_p99_ms": 6.153750000521541,
+      "source_seconds": 15.878199958999176,
+      "drain_seconds": 2.883034208032768,
+      "read_count": 105,
+      "split_reads": 0,
+      "published_lsn": "0/5788618",
+      "feedback_lsn": "0/5788618",
+      "results_sha256": "546cdcf01949abc2e11a430e51de2f7daa055403856d0ed665df157ba751565a",
+      "image": "lake-local-iceberg:wave1-read_snapshot",
+      "passed": 12,
+      "checks": 12
+    },
+    {
+      "project": "lake-push-probe-20261219-134053-7f54dcad",
+      "scope": "Fixed aged mirrors with paced WAL, a concurrent reader and scheduled native VACUUM.",
+      "mode": "grouped",
+      "status": "passed",
+      "direct_binary_sha256": "139f9fdd8b71996fc1d438e7303c5ef8e1eaf56f8d82f154b2c61196c945abff",
+      "fresh_fold_ms": [
+        12.214,
+        7.092,
+        7.637,
+        6.375
+      ],
+      "aged_fold_ms": [
+        85.293,
+        58.785,
+        69.104,
+        65.294
+      ],
+      "vacuum": [
+        [
+          "a",
+          5.000534667051397,
+          0.38499433296965435
+        ],
+        [
+          "b",
+          5.385529583028983,
+          0.3443227090174332
+        ]
+      ],
+      "files_before": 258,
+      "files_after": 26,
+      "client_p99_ms": 5.0507920095697045,
+      "source_seconds": 15.884973708016332,
+      "drain_seconds": 0.29268845898332074,
+      "read_count": 93,
+      "split_reads": 0,
+      "published_lsn": "0/5039810",
+      "feedback_lsn": "0/5039810",
+      "results_sha256": "8fc22f3f24a1ec9dcab27c418d399ad065fb8788c0a9ac763dcc499ef4cc08df",
+      "image": "lake-local-iceberg:wave1-read_snapshot",
+      "passed": 13,
+      "checks": 13
+    },
+    {
+      "project": "lake-push-probe-20261219-134146-079ec577",
+      "scope": "Reject unsafe grouped WAL windows on a disposable mirror, then replay retained WAL.",
+      "mode": "grouped",
+      "status": "passed",
+      "direct_binary_sha256": "139f9fdd8b71996fc1d438e7303c5ef8e1eaf56f8d82f154b2c61196c945abff",
+      "results_sha256": "3c495f0c904c84de53cc4c3e63d91a050149c42ae83834b9c1287d5eb93e14aa",
+      "image": "lake-local-iceberg:wave2-guard",
+      "passed": 36,
+      "checks": 36
+    },
+    {
+      "project": "lake-push-probe-20261219-134212-01abe151",
+      "scope": "Compare grouped replay of 128 prequeued mixed commits in fresh private mirrors.",
+      "mode": "grouped",
+      "status": "passed",
+      "direct_binary_sha256": "f037c1bb6015a86c0d4540ce84708175a49e579d99cb378da46b36f1a12cb098",
+      "publication_sql_sha256": "91bf8c3a4c03b83a72b56389ef46addef657e9091ca87fce643e13aa4d1b2950",
+      "transaction_cap": 32,
+      "files_before": 2,
+      "files_after": 30,
+      "worker_wall_seconds": 0.6198547079693526,
+      "published_lsn": "0/20EA388",
+      "feedback_lsn": "0/20EA388",
+      "results_sha256": "dea20750632b8f059d45a7b31fc563cfb9f7c94e5cd7fee5c2c728263d266f10",
+      "image": "lake-local-iceberg:wave2-batch",
+      "passed": 14,
+      "checks": 14
+    },
+    {
+      "project": "lake-push-probe-20261219-134234-4063e80a",
+      "scope": "Compare grouped replay of 128 prequeued mixed commits in fresh private mirrors.",
+      "mode": "grouped",
+      "status": "passed",
+      "direct_binary_sha256": "f037c1bb6015a86c0d4540ce84708175a49e579d99cb378da46b36f1a12cb098",
+      "publication_sql_sha256": "91bf8c3a4c03b83a72b56389ef46addef657e9091ca87fce643e13aa4d1b2950",
+      "transaction_cap": 128,
+      "files_before": 2,
+      "files_after": 6,
+      "worker_wall_seconds": 0.2985999580123462,
+      "published_lsn": "0/20EA388",
+      "feedback_lsn": "0/20EA388",
+      "results_sha256": "467e2b740ff95626d36931f12d083be89cb7317a3bbf358aca4a0af8c9a716a4",
+      "image": "lake-local-iceberg:wave2-batch",
+      "passed": 24,
+      "checks": 24
+    },
+    {
+      "project": "lake-push-probe-20261219-134251-b9e3d814",
+      "scope": "one PostgreSQL instance and database: local WAL -> local journal -> final Iceberg tables",
+      "status": "passed",
+      "results_sha256": "33cfcd6f10d61f5b56eb44755c64419a77cafe182e92be5b16d3e79cd37b43d2",
+      "image": "lake-local-iceberg:wave1-read_snapshot",
+      "passed": 21,
+      "checks": 21
+    }
+  ],
+  "source_commit": "5ab98c32227d5631fea3b2cfbe332ab072262b46",
+  "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e"
+}

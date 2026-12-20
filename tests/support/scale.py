@@ -63,7 +63,7 @@ def scale_case(databases, subscriptions, budget, image, text, directory):
                 f"INSERT INTO scale_items_{i} VALUES(1,'initial'); CREATE PUBLICATION scale_pub_{i} FOR TABLE scale_items_{i}; "
                 f'GRANT SELECT ON scale_items_{i} TO lake_source')
             q.sql('destination', names[i % databases], f"CREATE SUBSCRIPTION scale_sub_{i} CONNECTION '{connection}' PUBLICATION scale_pub_{i} "
-                "WITH (lake_target='iceberg',lake_credential_file='/credentials/destination-only.env')")
+                "WITH (lake_target='iceberg', lake_publication_mode = 'journaled',lake_credential_file='/credentials/destination-only.env')")
         for i in range(subscriptions):
             db = names[i % databases]
             q.check(f'{db}/scale_sub_{i} initial copy', q.wait_for('destination', db,

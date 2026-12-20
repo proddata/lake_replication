@@ -1,6 +1,6 @@
 # Potential improvements to the direct Iceberg write path
 
-Status: proposal, 16 November 2026. These are experiments to evaluate, not implemented interfaces or measured performance gains. This proposal is separate from the active native maintenance lock-order experiment.
+Status: experiment plan, updated 22 November 2026. The existing-path metadata experiment below has an opt-in prototype and bounded measurements. Typed/columnar interfaces remain proposals. This follows the bounded native lock-order experiment and its diagnostic profiling; it does not select a new write interface.
 
 ## Goal and current flow
 
@@ -75,6 +75,10 @@ Every candidate must preserve these properties:
 
 ### 1. Measure where conversion time goes
 
+Initial measurements on the coordinated runtime are now available in the [native CPU profile](../performance/wal-direct-native-stages.md). Three rotated repetitions find file-catalog loading at about 54.5% of publishing-backend CPU before compaction and 22.4% afterward. Measured PostgreSQL-side CSV callbacks and `jsonb_populate_record` together are around 0.6–1.0% in this narrow mixed workload. The native process-CPU denominator excludes engine CPU and other PostgreSQL processes; these are not percentages of total sustained-run CPU.
+
+This establishes a concrete metadata target. Engine-side CSV parsing versus Parquet encoding/upload, broader JSON processing and wide/bulk workloads remain unseparated. Continue the following measurements where coverage is missing; do not repeat the already-completed backend attribution as if nothing were known.
+
 Use the existing native SQL path as the control. Add opt-in diagnostic instrumentation around the actual hot branches:
 
 - Worker decoding, JSON serialization and request preparation.
@@ -89,7 +93,9 @@ Retain an uninstrumented control to quantify instrumentation overhead. No result
 
 ### 2. Prototype the smallest replacement
 
-Start with Option B for the existing supported scalar INSERT subset, or a restricted INSERT-only slice of Option C if that is the practical integration boundary. Keep the original path selectable. Use the native writer/publication APIs for metadata and commit; do not introduce a custom Iceberg commit implementation in the first prototype.
+Current measurements favor Option A’s repeated metadata work first. Choose Option B for a supported scalar INSERT subset, or a restricted INSERT-only slice of Option C, only if additional engine/bulk profiling demonstrates a material conversion cost. Keep the original path selectable. Use the native writer/publication APIs for metadata and commit; do not introduce a custom Iceberg commit implementation in the first prototype.
+
+The [selective-statistics experiment](../performance/wal-direct-selective-stats.md) now tests a small Option A change: project mutation catalog statistics to the native pruner's referenced columns while retaining fresh reads and the original file locks. Three paired fixed-batch comparisons show a modest saving before compaction and near-flat results afterward. Sustained maintenance qualification is recorded in that report; this does not implement a typed handoff or metadata cache.
 
 First check that the replacement really bypasses CSV on the intended branch, using counters or tracing. A typed interface that eventually serializes back to the same CSV path has not demonstrated the intended removal. Also verify that it does not replace bounded temporary files with unbounded memory buffering.
 
@@ -123,8 +129,91 @@ If Option D is attempted, explicitly test worker-generated files uploaded before
 
 Only after functional/recovery checks and short matched measurements justify the candidate, repeat the same sequential 15-minute workloads at 6 and 8 transactions/second, with fresh volumes, the existing CPU/memory/no-swap limits, and maintenance enabled. Retain failed envelopes and compare backlog trajectories as well as final drain. Follow with longer soaks and broader contention before making production capacity claims.
 
+## Efficient investigation of late-run slowdown
+
+The [reader/load qualification](../performance/wal-direct-selective-repeat.md)
+owns the observed failures. Investigate the late slowdown with bounded,
+automated experiments rather than interactive log polling:
+
+1. **Reuse existing telemetry first.** Run
+   `tools/analyze_late_publication.py RESULT --output ANALYSIS.json` once.
+   It writes JSON and a six-row Markdown report covering publication rate,
+   backlog, per-service CPU deltas, process PSS, file cache, memory-limit events,
+   file counts and sampled waits. The existing hour shows roughly 8 TX/s early
+   and 6.7 TX/s late, alongside engine memory-limit/reclaim events. Mean CPU
+   remains below either one-core quota; bursts/throttling remain unmeasured.
+   This is correlation, not a proven cause or a completed-workload CPU total.
+2. **Run one decisive control.** Use the corrected v17 runtime for one hour at
+   8 TX/s with readers off. Keep source data, maintenance, CPU/RAM/no-swap caps,
+   telemetry and the 90-second drain deadline unchanged. The unattended runner
+   checks all seven executable harness hashes and image/native identities
+   against the previous reader run before comparing outcomes.
+3. **Choose the next experiment from that result.** If similar late growth
+   persists without readers, focus on catalog/maintenance and memory behavior.
+   If it disappears, isolate reader/session memory with one controlled reader
+   lifecycle experiment. Add CPU-throttle, I/O or memory-stall counters only
+   when existing data cannot distinguish the remaining hypotheses, and use
+   identical collectors in subsequent comparisons. Use short early/late native
+   profiling windows only if attribution still needs them.
+   Small or ambiguous differences require one reversed-order confirmation
+   before treating them as an optimization target.
+4. **Keep agent involvement bounded.** Logs stay on disk. The job writes
+   `status.json` at start, every ten minutes and exit, then automatically emits
+   `analysis.json`, `analysis.md` and the same analysis for its baseline. Review
+   startup validity and the final summary; inspect raw logs only on an invalid
+   run or a specific unresolved question. No periodic model-driven log tails.
+
+Run `tests/local_iceberg/wal_direct_late_job.py --baseline RESULT --readers off`
+with the same three pinned image environment variables as the qualification.
+On macOS, wrap it with `caffeinate -i`. `--smoke` uses 300 transactions to check
+the runner before spending an hour. Each job has a 70-minute wall budget,
+normal failure cleanup and a distinct `passed`, `drain_timeout` or `invalid`
+outcome. A timeout remains a failed load envelope; counters from its observed
+windows must not become a completed-workload CPU comparison.
+
+The 22 November no-reader control also misses its deadline (28,297/28,800
+published), with late throughput about 7.26 TX/s. Readers therefore contribute
+to the observed pressure but are not necessary for the late slowdown.
+
+The next single-factor control uses that no-reader run as its baseline and
+raises only the engine container ceiling from 2 to 3 GiB:
+`wal_direct_late_job.py --baseline RESULT --readers off --engine-memory-mib 3072`.
+The engine's 1536-MB internal query limit, both one-core quotas, PostgreSQL's
+512-MiB cap, no-swap policy, maintenance and deadline remain unchanged. A generated
+Compose overlay and its hash are retained; the inherited post-run memory-cap
+assertion checks the declared new ceiling, while telemetry remains unmodified.
+The controller's experiment policy is versioned separately from the frozen
+measurement dependencies.
+
+If memory-max events disappear and late throughput recovers, confirm the
+memory-pressure hypothesis before selecting a cache/resource change. If events
+disappear but throughput still falls, target maintenance/catalog work next.
+If process memory simply grows into the new ceiling, investigate retention or
+cache lifetime rather than treating more RAM as a fix. The runner emits one
+`comparison.md` alongside the individual reports and updates final published
+counts in `status.json`; no live log review is needed.
+
+The 3 GiB control recorded zero engine memory-limit events, yet averaged
+7.07 TX/s in the last ten minutes (2 GiB: 7.26) and missed the drain deadline
+at 27,993 of 28,800 transactions. Offline analysis found that median native
+vacuum elapsed time rose from 0.27 to 9.22 seconds on mirror A and from 2.42
+to 7.93 seconds on mirror B, comparing each table's first and last quarters
+of completed vacuum events. Both tables show a similar increase in the 2 GiB
+run. The peak summed file count at 3 GiB reached 1,285 during minutes 20–30
+and stayed at 1,157 in each subsequent ten-minute window. These are local
+observations. Vacuum wall time includes waiting, and file peaks do not measure
+how many catalog entries each mutation examines.
+
+Collect short publishing-backend CPU samples before and after the slowdown
+on the same selective-statistics and snapshot-repair runtime. Measure catalog
+CPU seconds and entries examined per published transaction alongside vacuum
+elapsed time and lock waits. The existing fixed-batch stage fixture disables
+autovacuum, so reuse its counters in the offered-load fixture for this
+comparison. Retain the 3 GiB result locally under SHA-256
+`5e9b3d4771719eaafbb6b32fb4e20ec4363b7d374bec5e47c67957b76247799b`.
+
 ## Decision
 
 First measure conversion costs alongside metadata and maintenance, then select the smallest change supported by those measurements. Prefer a shared native typed handoff if CSV accounts for a material cost and the replacement preserves bounded resources and existing native commit semantics. Consider a broader change-batch API only if JSON/per-operation execution remains expensive enough to justify its additional correctness surface. Worker-owned Parquet generation is a later option with a substantially larger integration burden.
 
-No implementation is selected here. Existing performance evidence does not yet quantify the fraction attributable to CSV, or establish a speedup from any proposed typed interface.
+No replacement write interface is selected here. The profile bounds measured PostgreSQL-side CSV formatting cost in one narrow mixed workload. It does not isolate engine-side CSV parsing or establish a speedup from any proposed typed interface. The selective-statistics prototype evaluates the existing native path separately.

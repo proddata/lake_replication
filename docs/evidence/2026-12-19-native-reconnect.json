@@ -1,0 +1,121 @@
+[
+  {
+    "project": "lake-push-probe-20261219-150305-58b03c01",
+    "checks": 13,
+    "results_sha256": "89fdfb306e1342bf0486113236e0d2353f255651fa22fda211f6a7e40ec9d7df",
+    "source_commit": "832aeda4f10edc74bebc823629c782342e17be00",
+    "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+    "images": {
+      "PUSH_PG_LAKE_IMAGE": {
+        "reference": "lake-local-iceberg:direct-reconnect",
+        "id": "sha256:a8ccc46bfc346390ef445b2b76b09c05d59d913101d7bf5c6c793c48a717646c",
+        "architecture": "arm64",
+        "digests": [
+          "lake-local-iceberg@sha256:a8ccc46bfc346390ef445b2b76b09c05d59d913101d7bf5c6c793c48a717646c"
+        ]
+      },
+      "PUSH_STORAGE_IMAGE": {
+        "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "architecture": "arm64",
+        "digests": [
+          "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+        ]
+      },
+      "PUSH_STORAGE_INIT_IMAGE": {
+        "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+        "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+        "architecture": "arm64",
+        "digests": [
+          "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+        ]
+      }
+    },
+    "inputs": {
+      "tests/local_iceberg/direct_reconnect.py": "42b6909acca3258d29d5aac04fc9ff62f7f28bf47342b8e3ab9b7dabb1f87a32",
+      "worker/src/direct_writer.rs": "6848fc00ebff404317b27da1adae3b0fe3a2bab663c45016bcad2c90dbe61479",
+      "worker/src/direct.rs": "dc93441faadb9786cfc216226040a6bb14661d90041daa2c2a08c283e0a9899d",
+      "worker/src/wire.rs": "bd8fae2350465e5aa02d76d6cbe1da530a0521b1fe65e06d1ea1830a764053ac",
+      "experiments/wal_direct/consolidation/combined_check.py": "3fec9d5b466c47c3a1f2733822c568869986fdf5bade6a5251a463ff0b85fa04"
+    }
+  },
+  {
+    "project": "lake-push-probe-20261219-150236-ca852cc0",
+    "checks": 33,
+    "results_sha256": "85f34b0fe4e2933ea8a6fe9831fc606212683ff8d89a8e54a4013ba3adef7296",
+    "source_commit": "832aeda4f10edc74bebc823629c782342e17be00",
+    "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+    "images": {
+      "PUSH_PG_LAKE_IMAGE": {
+        "reference": "lake-local-iceberg:direct-reconnect",
+        "id": "sha256:a8ccc46bfc346390ef445b2b76b09c05d59d913101d7bf5c6c793c48a717646c",
+        "architecture": "arm64",
+        "digests": [
+          "lake-local-iceberg@sha256:a8ccc46bfc346390ef445b2b76b09c05d59d913101d7bf5c6c793c48a717646c"
+        ]
+      },
+      "PUSH_STORAGE_IMAGE": {
+        "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "architecture": "arm64",
+        "digests": [
+          "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+        ]
+      },
+      "PUSH_STORAGE_INIT_IMAGE": {
+        "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+        "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+        "architecture": "arm64",
+        "digests": [
+          "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+        ]
+      }
+    },
+    "inputs": {
+      "tests/local_iceberg/direct_reconnect.py": "42b6909acca3258d29d5aac04fc9ff62f7f28bf47342b8e3ab9b7dabb1f87a32",
+      "worker/src/direct_writer.rs": "6848fc00ebff404317b27da1adae3b0fe3a2bab663c45016bcad2c90dbe61479",
+      "worker/src/direct.rs": "dc93441faadb9786cfc216226040a6bb14661d90041daa2c2a08c283e0a9899d",
+      "worker/src/wire.rs": "bd8fae2350465e5aa02d76d6cbe1da530a0521b1fe65e06d1ea1830a764053ac",
+      "experiments/wal_direct/consolidation/combined_check.py": "3fec9d5b466c47c3a1f2733822c568869986fdf5bade6a5251a463ff0b85fa04"
+    }
+  },
+  {
+    "project": "lake-push-probe-20261219-150254-12776d0d",
+    "checks": 23,
+    "results_sha256": "654982946bbef6350f57d68f044ac742c46987cfaeace09a1d574684609692ed",
+    "source_commit": "832aeda4f10edc74bebc823629c782342e17be00",
+    "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+    "images": {
+      "PUSH_PG_LAKE_IMAGE": {
+        "reference": "lake-local-iceberg:direct-reconnect",
+        "id": "sha256:a8ccc46bfc346390ef445b2b76b09c05d59d913101d7bf5c6c793c48a717646c",
+        "architecture": "arm64",
+        "digests": [
+          "lake-local-iceberg@sha256:a8ccc46bfc346390ef445b2b76b09c05d59d913101d7bf5c6c793c48a717646c"
+        ]
+      },
+      "PUSH_STORAGE_IMAGE": {
+        "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "architecture": "arm64",
+        "digests": [
+          "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+        ]
+      },
+      "PUSH_STORAGE_INIT_IMAGE": {
+        "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+        "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+        "architecture": "arm64",
+        "digests": [
+          "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+        ]
+      }
+    },
+    "inputs": {
+      "tests/local_iceberg/direct_reconnect.py": "42b6909acca3258d29d5aac04fc9ff62f7f28bf47342b8e3ab9b7dabb1f87a32",
+      "worker/src/direct_writer.rs": "6848fc00ebff404317b27da1adae3b0fe3a2bab663c45016bcad2c90dbe61479",
+      "worker/src/direct.rs": "dc93441faadb9786cfc216226040a6bb14661d90041daa2c2a08c283e0a9899d",
+      "worker/src/wire.rs": "bd8fae2350465e5aa02d76d6cbe1da530a0521b1fe65e06d1ea1830a764053ac"
+    }
+  }
+]

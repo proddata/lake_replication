@@ -56,11 +56,19 @@ impl Settings {
             destination_password,
             destination_tls,
         )?;
-        let rows = destination.simple_query(&format!(
-            "SELECT source_user, source_password, tls[1], tls[2], tls[3] \
-             FROM lake_replication.source_credentials({subscription_id}) \
-             CROSS JOIN (SELECT lake_replication.source_tls_settings({subscription_id}) AS tls) AS policy"
-        ))?;
+        let native = env::var("LAKE_PUBLICATION_MODE").as_deref() == Ok("native");
+        let rows = if native {
+            let generation: i64 = env::var("LAKE_CONFIG_GENERATION")?.parse()?;
+            destination.simple_query(&format!(
+                "SELECT * FROM lake_replication.native_source_credentials({subscription_id},{generation})"
+            ))?
+        } else {
+            destination.simple_query(&format!(
+                "SELECT source_user, source_password, tls[1], tls[2], tls[3] \
+                 FROM lake_replication.source_credentials({subscription_id}) \
+                 CROSS JOIN (SELECT lake_replication.source_tls_settings({subscription_id}) AS tls) AS policy"
+            ))?
+        };
         let row = rows
             .first()
             .ok_or("subscription source credentials are unavailable")?;
@@ -68,6 +76,19 @@ impl Settings {
             return Err("subscription source credentials have an invalid shape".into());
         }
         self.apply_source_tls_policy(&row[2..])?;
+        if native {
+            let user = row[0]
+                .as_deref()
+                .filter(|value| !value.is_empty())
+                .ok_or("native source credentials require a source login")?;
+            self.managed_values
+                .insert("LAKE_SOURCE_USER".into(), user.into());
+            self.managed_values.insert(
+                "LAKE_SOURCE_PASSWORD".into(),
+                row[1].clone().unwrap_or_default(),
+            );
+            return Ok(());
+        }
         // Rows created before migration 0019 have no parsed source auth yet.
         // Keep their existing file-based credentials until CONNECTION is reset.
         let Some(user) = row[0].as_deref().filter(|value| !value.is_empty()) else {

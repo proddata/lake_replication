@@ -21,7 +21,7 @@ def command(args, **kwargs):
 
 def inspect(source):
     manifest = json.loads((HERE / 'patchset.json').read_text())
-    patch = HERE / 'patches/skip-clean-manifests.patch'
+    patch = HERE / manifest['patch']
     if digest(patch) != manifest['patch_sha256']:
         raise ValueError('patch checksum differs from manifest')
     revision = command(['git', '-C', str(source), 'rev-parse', 'HEAD'], capture_output=True).stdout.strip()
@@ -43,9 +43,9 @@ def inspect(source):
 
 
 def apply(source):
-    _, report = inspect(source)
+    manifest, report = inspect(source)
     if report['state'] == 'before':
-        patch = str(HERE / 'patches/skip-clean-manifests.patch')
+        patch = str(HERE / manifest['patch'])
         command(['git', '-C', str(source), 'apply', '--check', patch])
         command(['git', '-C', str(source), 'apply', patch])
     _, report = inspect(source)

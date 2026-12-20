@@ -26,7 +26,7 @@ class PatchsetTests(unittest.TestCase):
         self.patch = self.here / 'patches/skip-clean-manifests.patch'
         self.patch.write_text('--- a/manifest.c\n+++ b/manifest.c\n@@ -1 +1 @@\n-before\n+after\n')
         (self.source / 'manifest.c').write_text('before\n')
-        manifest = dict(patchset='fixture', upstream_revisions=['a' * 40],
+        manifest = dict(patchset='fixture', patch='patches/skip-clean-manifests.patch', upstream_revisions=['a' * 40],
                         patch_sha256=p.digest(self.patch), files={'manifest.c': {
                             state + '_sha256': hashlib.sha256((state + '\n').encode()).hexdigest()
                             for state in ('before', 'after')}})

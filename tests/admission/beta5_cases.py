@@ -9,7 +9,6 @@ def run(q,c):
     spec=importlib.util.spec_from_file_location('checkpoint_operations',Path(__file__).with_name('checkpoint_split_operations.py'))
     checks=importlib.util.module_from_spec(spec);spec.loader.exec_module(checks)
     checks.run(q,c)
-    upgrade_and_restore(q,c)
     leases(q,c)
     spec=importlib.util.spec_from_file_location('copy_bounds',Path(__file__).with_name('copy_chunk_bounds.py'))
     bounds=importlib.util.module_from_spec(spec);spec.loader.exec_module(bounds)
@@ -140,7 +139,7 @@ def leases(q,c):
         q.check('read-only role cannot occupy initial-copy capacity',r.returncode!=0 and 'permission denied' in r.stderr,True)
         q.sql('source','application','CREATE TABLE lease_src(id bigint PRIMARY KEY); INSERT INTO lease_src VALUES(1),(2),(3); CREATE PUBLICATION lease_pub FOR TABLE lease_src; GRANT SELECT ON lease_src TO lake_source')
         connection=f"postgresql://lake_source:{quote(q.SOURCE_PASSWORD,safe='')}@source:5432/application?sslmode=disable"
-        q.sql('destination',native,f"CREATE SUBSCRIPTION lease_sub CONNECTION '{connection}' PUBLICATION lease_pub WITH(lake_target='iceberg',lake_credential_file='/credentials/destination-only.env')")
+        q.sql('destination',native,f"CREATE SUBSCRIPTION lease_sub CONNECTION '{connection}' PUBLICATION lease_pub WITH(lake_target='iceberg', lake_publication_mode = 'journaled',lake_credential_file='/credentials/destination-only.env')")
         waiting="SELECT count(*) FROM lake_replication.initial_copy_admission WHERE database_name='lease_native' AND admission_state='waiting_for_initial_copy'"
         q.check('native initial copy waits before source snapshot admission',q.wait_for('destination','analytics',waiting,'1'),'1')
         q.check('queued native copy has not created a source slot',q.sql('source','application',"SELECT count(*) FROM pg_replication_slots WHERE slot_name='lease_sub'"),'0')

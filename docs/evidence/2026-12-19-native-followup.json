@@ -1,0 +1,1745 @@
+{
+  "images": {
+    "lake-local-iceberg:wave1-durable": "sha256:9423fb5f862a4095237f465ec69cac9c0821487a6861eb3af7a7a835bae58c89",
+    "lake-local-iceberg:wave1-read_snapshot": "sha256:0c6bf754fb46a7a374088ab675ccda018c0797f790a759c43d2dacf0b72165cd",
+    "lake-local-iceberg:wave1-stage_profile": "sha256:21ee5770ed2a1b787a4b800eff65d32f09af0ae48b6809014cf6cafd84127fa9",
+    "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+    "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+  },
+  "inputs": {
+    "experiments/wal_direct/consolidation/check.py": "03033998235c5c9ba140ef6f9d9b0cf60229778376ea6f153bfb67c19648e94e",
+    "experiments/wal_direct/consolidation/net_changes.py": "048bc42d492b0cef47a9848f29f4643ba7e4b3005db316749afc61b88870233f",
+    "experiments/wal_direct/loader_probe/check.py": "60cbd0528ce45f5d0937c8d1cfe9d02f061acea030cb79e1c9376b432feb04a3",
+    "experiments/wal_direct/loader_probe/loader.sql": "d8539315c6968e8db02ffef7b3c8be6f8ac88d3e8fbcedfe6f173657920bb2e7",
+    "experiments/wal_direct/loader_probe/plans.py": "d2d9dafa8e560fc8a821e099cd0d7f523110c50934542267f8a1aa41f0bf005c",
+    "experiments/wal_direct/stage_profile/compaction_pair.py": "5d97b85c8dea8a8f0129be89b33ff47e965deedc9127c120601e19683ea6f0d1",
+    "tests/direct_management/lifecycle.py": "165e817ad03a848cea2d915b119b0b620d4ff0346e6ac69935c3855cf5f93370",
+    "tests/direct_management/lifecycle.sql": "4613820069ed7718992f98a4452ff3336c9f5fc11a99dbd7baf412df1d468d87",
+    "tests/direct_management/ownership.sql": "863e9f6727138cde9b9bdaac74c43dc99141cce5a511705e7bbb73f18bc1d412",
+    "tests/local_iceberg/wal_direct_compaction_pair.py": "69f027cbd294927ee10ae6c7ccafa357653ec8f8ef30d83dc285404696d8b273"
+  },
+  "lifecycle": {
+    "image": "sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35",
+    "passed": [
+      "cross-subscription login denied",
+      "worker cannot control lifecycle",
+      "worker cannot edit progress",
+      "stop waits on the exact publishing backend",
+      "in-flight effects invisible",
+      "independent stream remains writable",
+      "stop fences generation",
+      "stop preserves pinned floor",
+      "stopped worker denied",
+      "stale restart denied",
+      "restart increments generation",
+      "locked service fails fast",
+      "old generation denied",
+      "wrong stream denied",
+      "invalid replay floor denied",
+      "aborted effect absent",
+      "stale replay floor denied",
+      "new generation advances both positions",
+      "no stale or floor-only effects"
+    ],
+    "sha256": "87108c8e5cc63bc82a76102a0c675a313e1ea494ce311485afc88b5e21b0791f"
+  },
+  "pg_lake": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+  "profile_libraries": {
+    "pg_lake_engine": "314f002f0666d6f1769f50333889286c1305fe98c214e45ffa268cf113ff51d5",
+    "pg_lake_table": "37daa1d7c40fffe02c7c92e001ca17f4c38c1b8ea509d120d3b2d8cc68294773"
+  },
+  "runs": {
+    "lake-push-probe-20261219-123534-dbbb8ac3": {
+      "catalog_cpu_ms_by_batch": [
+        216.83,
+        264.39,
+        225.32,
+        226.78,
+        252.85,
+        269.28
+      ],
+      "checks": 12,
+      "cleanup": 0,
+      "compact": false,
+      "fixture_inputs": {},
+      "growth_windows": 4,
+      "replay": {
+        "all_requests": 5228,
+        "catalog_cpu_ms_per_tx": 7.580451421875,
+        "cpu_us_per_entry": 4.165226235447646,
+        "cumulative_worker_and_vacuum_s": [
+          3.0179001680226065,
+          5.96954075206304,
+          9.073977044026833,
+          11.995760877034627,
+          15.104756919085048,
+          18.194086544099264
+        ],
+        "entries_per_load": 447.9846153846154,
+        "files_after": 510,
+        "files_before": 510,
+        "files_final": 1278,
+        "intervention_s": 8.33999365568161e-07,
+        "loads_equal_four_per_tx_plus_two": 6,
+        "loads_per_tx": 4.0625,
+        "publications": 6,
+        "replay_cpu_s": 15.695134,
+        "replay_requests": 3138,
+        "transactions": 192,
+        "wall_ms_per_tx": {
+          "catalog_load": 7.582989505208334,
+          "engine_wait": 41.35903208333334,
+          "native_table_lock": 0.005158447916666666,
+          "publication": 89.98693385416668
+        },
+        "worker_s": 18.1940857100999
+      },
+      "replay_windows": 6,
+      "runtime": "lake-local-iceberg:wave1-stage_profile",
+      "sha256": "438e22bff3ad3282ef11d2d672fadd85fbc8e7d2b414f70e22a30626387333f7",
+      "status": "passed"
+    },
+    "lake-push-probe-20261219-123647-506edd1f": {
+      "catalog_cpu_ms_by_batch": [
+        42.08,
+        91.4,
+        219.9,
+        394.9,
+        621.85,
+        908.15
+      ],
+      "checks": 13,
+      "cleanup": 0,
+      "compact": true,
+      "fixture_inputs": {},
+      "growth_windows": 4,
+      "replay": {
+        "all_requests": 5258,
+        "catalog_cpu_ms_per_tx": 11.866064682291665,
+        "cpu_us_per_entry": 15.054875498903073,
+        "cumulative_net_savings_s": [
+          -0.3767268739757128,
+          -0.2970584569266066,
+          -0.29826203995617107,
+          -0.6490062910015695,
+          -1.0994639159180224,
+          -1.902964707929641
+        ],
+        "cumulative_worker_and_vacuum_s": [
+          3.3946270419983193,
+          6.266599208989646,
+          9.372239083983004,
+          12.644767168036196,
+          16.20422083500307,
+          20.097051252028905
+        ],
+        "entries_per_load": 194.01538461538462,
+        "files_after": 2,
+        "files_before": 510,
+        "files_final": 774,
+        "intervention_s": 0.6473784580011852,
+        "loads_equal_four_per_tx_plus_two": 6,
+        "loads_per_tx": 4.0625,
+        "paired_control": "lake-push-probe-20261219-123534-dbbb8ac3",
+        "publications": 6,
+        "replay_cpu_s": 16.906731,
+        "replay_requests": 3136,
+        "transactions": 192,
+        "wall_ms_per_tx": {
+          "catalog_load": 11.87941734375,
+          "engine_wait": 42.311385953125004,
+          "native_table_lock": 0.005546119791666666,
+          "publication": 96.39726263020833
+        },
+        "worker_s": 19.44967279402772
+      },
+      "replay_windows": 6,
+      "runtime": "lake-local-iceberg:wave1-stage_profile",
+      "sha256": "973ba80967fb6c44d94b5a3d82b94ffd28926629e95bcd3eb5a62c5506b3b7c7",
+      "status": "passed"
+    },
+    "lake-push-probe-20261219-123806-a30bc8a8": {
+      "catalog_cpu_ms_by_batch": [
+        41.78,
+        90.17,
+        220.92,
+        379.97,
+        641.81,
+        921.11
+      ],
+      "checks": 13,
+      "cleanup": 0,
+      "compact": true,
+      "fixture_inputs": {},
+      "growth_windows": 4,
+      "replay": {
+        "all_requests": 5258,
+        "catalog_cpu_ms_per_tx": 11.957111015624998,
+        "cpu_us_per_entry": 15.170389045277929,
+        "cumulative_net_savings_s": [
+          -0.5730300410068594,
+          -0.32936224999139085,
+          -0.11749516701092944,
+          -0.16578616702463478,
+          -0.6682947090594098,
+          -1.3887769600842148
+        ],
+        "cumulative_worker_and_vacuum_s": [
+          3.5889914999715984,
+          6.46571566700004,
+          9.381752417015377,
+          12.404443625011481,
+          15.99834525003098,
+          19.787611917068716
+        ],
+        "entries_per_load": 194.01538461538462,
+        "files_after": 2,
+        "files_before": 510,
+        "files_final": 774,
+        "intervention_s": 0.7092849999899045,
+        "loads_equal_four_per_tx_plus_two": 6,
+        "loads_per_tx": 4.0625,
+        "paired_control": "lake-push-probe-20261219-123921-542caabf",
+        "publications": 6,
+        "replay_cpu_s": 16.612521,
+        "replay_requests": 3136,
+        "transactions": 192,
+        "wall_ms_per_tx": {
+          "catalog_load": 11.967524036458334,
+          "engine_wait": 41.26773414583332,
+          "native_table_lock": 0.005263265625,
+          "publication": 94.43698636979167
+        },
+        "worker_s": 19.07832691707881
+      },
+      "replay_windows": 6,
+      "runtime": "lake-local-iceberg:wave1-stage_profile",
+      "sha256": "0111b0bbef7315a544d59a0a733077d4ba089ecea0c85fa18b51b2166ea8245f",
+      "status": "passed"
+    },
+    "lake-push-probe-20261219-123921-542caabf": {
+      "catalog_cpu_ms_by_batch": [
+        236.03,
+        287.16,
+        235.32,
+        231.36,
+        259.85,
+        273.08
+      ],
+      "checks": 12,
+      "cleanup": 0,
+      "compact": false,
+      "fixture_inputs": {},
+      "growth_windows": 4,
+      "replay": {
+        "all_requests": 5228,
+        "catalog_cpu_ms_per_tx": 7.931243197916667,
+        "cpu_us_per_entry": 4.357975588676351,
+        "cumulative_worker_and_vacuum_s": [
+          3.015961458964739,
+          6.13635341700865,
+          9.264257250004448,
+          12.238657457986847,
+          15.33005054097157,
+          18.3988349569845
+        ],
+        "entries_per_load": 447.9846153846154,
+        "files_after": 510,
+        "files_before": 510,
+        "files_final": 1278,
+        "intervention_s": 9.170034900307655e-07,
+        "loads_equal_four_per_tx_plus_two": 6,
+        "loads_per_tx": 4.0625,
+        "publications": 6,
+        "replay_cpu_s": 16.067042,
+        "replay_requests": 3138,
+        "transactions": 192,
+        "wall_ms_per_tx": {
+          "catalog_load": 7.9345396875,
+          "engine_wait": 41.37264069791667,
+          "native_table_lock": 0.00516540625,
+          "publication": 90.89200285937498
+        },
+        "worker_s": 18.39883403998101
+      },
+      "replay_windows": 6,
+      "runtime": "lake-local-iceberg:wave1-stage_profile",
+      "sha256": "ed93c56ba2505978b67eb361fc71b7f53af9f50856d64d9b9cb6df65f1e43e53",
+      "status": "passed"
+    },
+    "lake-push-probe-20261219-124042-55b7f2b3": {
+      "checks": 1,
+      "cleanup": 0,
+      "compact_after": null,
+      "error": "missing locked native loader plan in auto_explain output",
+      "fixture_inputs": {
+        "experiments/wal_direct/loader_probe/check.py": "2336f4995853579c2cd08d21d9eeb53c8e85a301f8b5606a497359dcb2c6c217",
+        "experiments/wal_direct/loader_probe/plans.py": "3b80eaa82c4f8efad643e311ae904916d8d1acafa95f3795fce93a256162f8c4"
+      },
+      "growth_windows": 4,
+      "runtime": "lake-local-iceberg:wave1-read_snapshot",
+      "samples": [],
+      "sha256": "63545361540a481aeda74738197fce3299d7b64294c46c606fd3cdcd0de955c9",
+      "status": "error"
+    },
+    "lake-push-probe-20261219-124059-19fead4b": {
+      "arms": {
+        "ordered": {
+          "changes": 384,
+          "files": 130
+        },
+        "reduced": {
+          "changes": 198,
+          "files": 130
+        }
+      },
+      "checks": 11,
+      "cleanup": 0,
+      "fixture_inputs": {
+        "experiments/wal_direct/consolidation/check.py": "536ee1a8b7779e77b41e7c171639d49416beb3c0457a9933f806c98389bf0616",
+        "experiments/wal_direct/consolidation/net_changes.py": "048bc42d492b0cef47a9848f29f4643ba7e4b3005db316749afc61b88870233f"
+      },
+      "runtime": "lake-local-iceberg:wave1-durable",
+      "sha256": "e26aa7229e16a031abcf22d1feac8e9165e48f82805d26f844d00a1417edc0a5",
+      "source_sha256": "eff5abb50baa3192df09562b0ec90b330d0585852234935c1e3eafc9d105151c",
+      "status": "passed"
+    },
+    "lake-push-probe-20261219-124127-b4da7004": {
+      "checks": 1,
+      "cleanup": 0,
+      "compact_after": null,
+      "error": "missing locked native loader plan in auto_explain output",
+      "fixture_inputs": {
+        "experiments/wal_direct/loader_probe/check.py": "087ba0bbf7f09ee7b1eba517795293d7e0b124537406701f87c4d1b71419d076",
+        "experiments/wal_direct/loader_probe/plans.py": "3b80eaa82c4f8efad643e311ae904916d8d1acafa95f3795fce93a256162f8c4"
+      },
+      "growth_windows": 4,
+      "runtime": "lake-local-iceberg:wave1-read_snapshot",
+      "samples": [],
+      "sha256": "ea321ad37afd1316234ef52be8ec3210200d1272aa86fdd1f94c0108b4804acc",
+      "status": "error"
+    },
+    "lake-push-probe-20261219-124157-a0ccca3d": {
+      "arms": {
+        "grouped": {
+          "changes": 198,
+          "files": 6
+        },
+        "ordered": {
+          "changes": 384,
+          "files": 130
+        },
+        "reduced": {
+          "changes": 198,
+          "files": 130
+        }
+      },
+      "checks": 17,
+      "cleanup": 0,
+      "fixture_inputs": {
+        "experiments/wal_direct/consolidation/check.py": "03033998235c5c9ba140ef6f9d9b0cf60229778376ea6f153bfb67c19648e94e",
+        "experiments/wal_direct/consolidation/net_changes.py": "048bc42d492b0cef47a9848f29f4643ba7e4b3005db316749afc61b88870233f"
+      },
+      "runtime": "lake-local-iceberg:wave1-durable",
+      "sha256": "50da1d4bfb449f2faa38fe8210113ba0d3f4e13d24adcc444163e4e562d73855",
+      "source_sha256": "eff5abb50baa3192df09562b0ec90b330d0585852234935c1e3eafc9d105151c",
+      "status": "passed"
+    },
+    "lake-push-probe-20261219-124218-04aca021": {
+      "checks": 1,
+      "cleanup": 0,
+      "compact_after": null,
+      "error": "missing locked native loader plan in auto_explain output",
+      "fixture_inputs": {
+        "experiments/wal_direct/loader_probe/check.py": "dba851cdcc44da208031e31252905cf72df0a0f4e4520e5ce0f226e4e3a651f4",
+        "experiments/wal_direct/loader_probe/plans.py": "3b80eaa82c4f8efad643e311ae904916d8d1acafa95f3795fce93a256162f8c4"
+      },
+      "growth_windows": 4,
+      "runtime": "lake-local-iceberg:wave1-read_snapshot",
+      "samples": [],
+      "sha256": "88a1a01caa1ce0c3abd14ea0c11002882e99a74520c4be3cd67e44b3d73e9827",
+      "status": "error"
+    },
+    "lake-push-probe-20261219-124306-c0a750fa": {
+      "checks": 13,
+      "cleanup": 0,
+      "compact_after": null,
+      "fixture_inputs": {
+        "experiments/wal_direct/loader_probe/check.py": "60cbd0528ce45f5d0937c8d1cfe9d02f061acea030cb79e1c9376b432feb04a3",
+        "experiments/wal_direct/loader_probe/loader.sql": "d8539315c6968e8db02ffef7b3c8be6f8ac88d3e8fbcedfe6f173657920bb2e7",
+        "experiments/wal_direct/loader_probe/plans.py": "3b80eaa82c4f8efad643e311ae904916d8d1acafa95f3795fce93a256162f8c4"
+      },
+      "growth_windows": 4,
+      "runtime": "lake-local-iceberg:wave1-read_snapshot",
+      "samples": [
+        {
+          "phase": 0,
+          "plans": [
+            {
+              "hits": 1148,
+              "joins": [
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 126.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 126.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 126.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 126.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 0.0,
+                  "removed": 0
+                }
+              ],
+              "output_rows": 126.0,
+              "reads": 0,
+              "scans": [
+                {
+                  "hits": 11,
+                  "index": null,
+                  "loops": 1,
+                  "operation": "Bitmap Heap Scan",
+                  "output": 63.0,
+                  "reads": 0,
+                  "relation": "files",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 189,
+                  "index": "data_file_column_stats_table_path_idx",
+                  "loops": 63,
+                  "operation": "Index Scan",
+                  "output": 126.0,
+                  "reads": 0,
+                  "relation": "data_file_column_stats",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 255,
+                  "index": "unique_attribute",
+                  "loops": 126,
+                  "operation": "Index Scan",
+                  "output": 126.0,
+                  "reads": 0,
+                  "relation": "field_id_mappings",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 378,
+                  "index": "pg_attribute_relid_attnum_index",
+                  "loops": 126,
+                  "operation": "Index Scan",
+                  "output": 126.0,
+                  "reads": 0,
+                  "relation": "pg_attribute",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 252,
+                  "index": "unique_partition_field_value",
+                  "loops": 126,
+                  "operation": "Index Scan",
+                  "output": 0.0,
+                  "reads": 0,
+                  "relation": "data_file_partition_values",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 0,
+                  "index": "unique_partition_field_id",
+                  "loops": 0,
+                  "operation": "Index Scan",
+                  "output": 0,
+                  "reads": 0,
+                  "relation": "partition_fields",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                }
+              ]
+            }
+          ],
+          "selective": false
+        },
+        {
+          "phase": 0,
+          "plans": [
+            {
+              "hits": 707,
+              "joins": [
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 63.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 63.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 63.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 63.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 0.0,
+                  "removed": 0
+                }
+              ],
+              "output_rows": 63.0,
+              "reads": 0,
+              "scans": [
+                {
+                  "hits": 11,
+                  "index": null,
+                  "loops": 1,
+                  "operation": "Bitmap Heap Scan",
+                  "output": 63.0,
+                  "reads": 0,
+                  "relation": "files",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 189,
+                  "index": "data_file_column_stats_table_path_idx",
+                  "loops": 63,
+                  "operation": "Index Scan",
+                  "output": 63.0,
+                  "reads": 0,
+                  "relation": "data_file_column_stats",
+                  "removed_filter": 63,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 129,
+                  "index": "unique_attribute",
+                  "loops": 63,
+                  "operation": "Index Scan",
+                  "output": 63.0,
+                  "reads": 0,
+                  "relation": "field_id_mappings",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 189,
+                  "index": "pg_attribute_relid_attnum_index",
+                  "loops": 63,
+                  "operation": "Index Scan",
+                  "output": 63.0,
+                  "reads": 0,
+                  "relation": "pg_attribute",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 126,
+                  "index": "unique_partition_field_value",
+                  "loops": 63,
+                  "operation": "Index Scan",
+                  "output": 0.0,
+                  "reads": 0,
+                  "relation": "data_file_partition_values",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 0,
+                  "index": "unique_partition_field_id",
+                  "loops": 0,
+                  "operation": "Index Scan",
+                  "output": 0,
+                  "reads": 0,
+                  "relation": "partition_fields",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                }
+              ]
+            }
+          ],
+          "selective": true
+        },
+        {
+          "phase": 3,
+          "plans": [
+            {
+              "hits": 2852,
+              "joins": [
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 255.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 255.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 255.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 255.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 0.0,
+                  "removed": 0
+                }
+              ],
+              "output_rows": 255.0,
+              "reads": 0,
+              "scans": [
+                {
+                  "hits": 36,
+                  "index": null,
+                  "loops": 1,
+                  "operation": "Bitmap Heap Scan",
+                  "output": 255.0,
+                  "reads": 0,
+                  "relation": "files",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 773,
+                  "index": "data_file_column_stats_table_path_idx",
+                  "loops": 255,
+                  "operation": "Index Scan",
+                  "output": 255.0,
+                  "reads": 0,
+                  "relation": "data_file_column_stats",
+                  "removed_filter": 255,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 513,
+                  "index": "unique_attribute",
+                  "loops": 255,
+                  "operation": "Index Scan",
+                  "output": 255.0,
+                  "reads": 0,
+                  "relation": "field_id_mappings",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 765,
+                  "index": "pg_attribute_relid_attnum_index",
+                  "loops": 255,
+                  "operation": "Index Scan",
+                  "output": 255.0,
+                  "reads": 0,
+                  "relation": "pg_attribute",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 510,
+                  "index": "unique_partition_field_value",
+                  "loops": 255,
+                  "operation": "Index Scan",
+                  "output": 0.0,
+                  "reads": 0,
+                  "relation": "data_file_partition_values",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 0,
+                  "index": "unique_partition_field_id",
+                  "loops": 0,
+                  "operation": "Index Scan",
+                  "output": 0,
+                  "reads": 0,
+                  "relation": "partition_fields",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                }
+              ]
+            }
+          ],
+          "selective": true
+        },
+        {
+          "phase": 3,
+          "plans": [
+            {
+              "hits": 4637,
+              "joins": [
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 510.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 510.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 510.0,
+                  "removed": 3315
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 510.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 0.0,
+                  "removed": 0
+                }
+              ],
+              "output_rows": 510.0,
+              "reads": 0,
+              "scans": [
+                {
+                  "hits": 36,
+                  "index": null,
+                  "loops": 1,
+                  "operation": "Bitmap Heap Scan",
+                  "output": 255.0,
+                  "reads": 0,
+                  "relation": "files",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 773,
+                  "index": "data_file_column_stats_table_path_idx",
+                  "loops": 255,
+                  "operation": "Index Scan",
+                  "output": 510.0,
+                  "reads": 0,
+                  "relation": "data_file_column_stats",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 1023,
+                  "index": "unique_attribute",
+                  "loops": 510,
+                  "operation": "Index Scan",
+                  "output": 510.0,
+                  "reads": 0,
+                  "relation": "field_id_mappings",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 1530,
+                  "index": "pg_attribute_relid_attnum_index",
+                  "loops": 510,
+                  "operation": "Index Scan",
+                  "output": 3825.0,
+                  "reads": 0,
+                  "relation": "pg_attribute",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 1020,
+                  "index": "unique_partition_field_value",
+                  "loops": 510,
+                  "operation": "Index Scan",
+                  "output": 0.0,
+                  "reads": 0,
+                  "relation": "data_file_partition_values",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 0,
+                  "index": "unique_partition_field_id",
+                  "loops": 0,
+                  "operation": "Index Scan",
+                  "output": 0,
+                  "reads": 0,
+                  "relation": "partition_fields",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                }
+              ]
+            }
+          ],
+          "selective": false
+        }
+      ],
+      "sha256": "fb556a5a2bad0c717203769900d428353f9ddd4435e3e67c08899d86b8156d25",
+      "status": "passed"
+    },
+    "lake-push-probe-20261219-124346-f9cf8344": {
+      "checks": 13,
+      "cleanup": 0,
+      "compact_after": null,
+      "fixture_inputs": {
+        "experiments/wal_direct/loader_probe/check.py": "60cbd0528ce45f5d0937c8d1cfe9d02f061acea030cb79e1c9376b432feb04a3",
+        "experiments/wal_direct/loader_probe/loader.sql": "d8539315c6968e8db02ffef7b3c8be6f8ac88d3e8fbcedfe6f173657920bb2e7",
+        "experiments/wal_direct/loader_probe/plans.py": "3b80eaa82c4f8efad643e311ae904916d8d1acafa95f3795fce93a256162f8c4"
+      },
+      "growth_windows": 10,
+      "runtime": "lake-local-iceberg:wave1-read_snapshot",
+      "samples": [
+        {
+          "phase": 0,
+          "plans": [
+            {
+              "hits": 1148,
+              "joins": [
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 126.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 126.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 126.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 126.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 0.0,
+                  "removed": 0
+                }
+              ],
+              "output_rows": 126.0,
+              "reads": 0,
+              "scans": [
+                {
+                  "hits": 11,
+                  "index": null,
+                  "loops": 1,
+                  "operation": "Bitmap Heap Scan",
+                  "output": 63.0,
+                  "reads": 0,
+                  "relation": "files",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 189,
+                  "index": "data_file_column_stats_table_path_idx",
+                  "loops": 63,
+                  "operation": "Index Scan",
+                  "output": 126.0,
+                  "reads": 0,
+                  "relation": "data_file_column_stats",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 255,
+                  "index": "unique_attribute",
+                  "loops": 126,
+                  "operation": "Index Scan",
+                  "output": 126.0,
+                  "reads": 0,
+                  "relation": "field_id_mappings",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 378,
+                  "index": "pg_attribute_relid_attnum_index",
+                  "loops": 126,
+                  "operation": "Index Scan",
+                  "output": 126.0,
+                  "reads": 0,
+                  "relation": "pg_attribute",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 252,
+                  "index": "unique_partition_field_value",
+                  "loops": 126,
+                  "operation": "Index Scan",
+                  "output": 0.0,
+                  "reads": 0,
+                  "relation": "data_file_partition_values",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 0,
+                  "index": "unique_partition_field_id",
+                  "loops": 0,
+                  "operation": "Index Scan",
+                  "output": 0,
+                  "reads": 0,
+                  "relation": "partition_fields",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                }
+              ]
+            }
+          ],
+          "selective": false
+        },
+        {
+          "phase": 0,
+          "plans": [
+            {
+              "hits": 707,
+              "joins": [
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 63.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 63.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 63.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 63.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 0.0,
+                  "removed": 0
+                }
+              ],
+              "output_rows": 63.0,
+              "reads": 0,
+              "scans": [
+                {
+                  "hits": 11,
+                  "index": null,
+                  "loops": 1,
+                  "operation": "Bitmap Heap Scan",
+                  "output": 63.0,
+                  "reads": 0,
+                  "relation": "files",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 189,
+                  "index": "data_file_column_stats_table_path_idx",
+                  "loops": 63,
+                  "operation": "Index Scan",
+                  "output": 63.0,
+                  "reads": 0,
+                  "relation": "data_file_column_stats",
+                  "removed_filter": 63,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 129,
+                  "index": "unique_attribute",
+                  "loops": 63,
+                  "operation": "Index Scan",
+                  "output": 63.0,
+                  "reads": 0,
+                  "relation": "field_id_mappings",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 189,
+                  "index": "pg_attribute_relid_attnum_index",
+                  "loops": 63,
+                  "operation": "Index Scan",
+                  "output": 63.0,
+                  "reads": 0,
+                  "relation": "pg_attribute",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 126,
+                  "index": "unique_partition_field_value",
+                  "loops": 63,
+                  "operation": "Index Scan",
+                  "output": 0.0,
+                  "reads": 0,
+                  "relation": "data_file_partition_values",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 0,
+                  "index": "unique_partition_field_id",
+                  "loops": 0,
+                  "operation": "Index Scan",
+                  "output": 0,
+                  "reads": 0,
+                  "relation": "partition_fields",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                }
+              ]
+            }
+          ],
+          "selective": true
+        },
+        {
+          "phase": 9,
+          "plans": [
+            {
+              "hits": 7789,
+              "joins": [
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 639.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 639.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 639.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 639.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 0.0,
+                  "removed": 0
+                }
+              ],
+              "output_rows": 639.0,
+              "reads": 0,
+              "scans": [
+                {
+                  "hits": 95,
+                  "index": null,
+                  "loops": 1,
+                  "operation": "Bitmap Heap Scan",
+                  "output": 639.0,
+                  "reads": 0,
+                  "relation": "files",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 2579,
+                  "index": "data_file_column_stats_table_path_idx",
+                  "loops": 639,
+                  "operation": "Index Scan",
+                  "output": 639.0,
+                  "reads": 0,
+                  "relation": "data_file_column_stats",
+                  "removed_filter": 639,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 1281,
+                  "index": "unique_attribute",
+                  "loops": 639,
+                  "operation": "Index Scan",
+                  "output": 639.0,
+                  "reads": 0,
+                  "relation": "field_id_mappings",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 1917,
+                  "index": "pg_attribute_relid_attnum_index",
+                  "loops": 639,
+                  "operation": "Index Scan",
+                  "output": 639.0,
+                  "reads": 0,
+                  "relation": "pg_attribute",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 1278,
+                  "index": "unique_partition_field_value",
+                  "loops": 639,
+                  "operation": "Index Scan",
+                  "output": 0.0,
+                  "reads": 0,
+                  "relation": "data_file_partition_values",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 0,
+                  "index": "unique_partition_field_id",
+                  "loops": 0,
+                  "operation": "Index Scan",
+                  "output": 0,
+                  "reads": 0,
+                  "relation": "partition_fields",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                }
+              ]
+            }
+          ],
+          "selective": true
+        },
+        {
+          "phase": 9,
+          "plans": [
+            {
+              "hits": 12262,
+              "joins": [
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 1278.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 1278.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 1278.0,
+                  "removed": 8307
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 1278.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 0.0,
+                  "removed": 0
+                }
+              ],
+              "output_rows": 1278.0,
+              "reads": 0,
+              "scans": [
+                {
+                  "hits": 95,
+                  "index": null,
+                  "loops": 1,
+                  "operation": "Bitmap Heap Scan",
+                  "output": 639.0,
+                  "reads": 0,
+                  "relation": "files",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 2579,
+                  "index": "data_file_column_stats_table_path_idx",
+                  "loops": 639,
+                  "operation": "Index Scan",
+                  "output": 1278.0,
+                  "reads": 0,
+                  "relation": "data_file_column_stats",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 2559,
+                  "index": "unique_attribute",
+                  "loops": 1278,
+                  "operation": "Index Scan",
+                  "output": 1278.0,
+                  "reads": 0,
+                  "relation": "field_id_mappings",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 3834,
+                  "index": "pg_attribute_relid_attnum_index",
+                  "loops": 1278,
+                  "operation": "Index Scan",
+                  "output": 9585.0,
+                  "reads": 0,
+                  "relation": "pg_attribute",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 2556,
+                  "index": "unique_partition_field_value",
+                  "loops": 1278,
+                  "operation": "Index Scan",
+                  "output": 0.0,
+                  "reads": 0,
+                  "relation": "data_file_partition_values",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 0,
+                  "index": "unique_partition_field_id",
+                  "loops": 0,
+                  "operation": "Index Scan",
+                  "output": 0,
+                  "reads": 0,
+                  "relation": "partition_fields",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                }
+              ]
+            }
+          ],
+          "selective": false
+        }
+      ],
+      "sha256": "a8aaf196826cb73b2f6adc4e030338843ec31fc4618d8df1f1c8042f05d93a8f",
+      "status": "passed"
+    },
+    "lake-push-probe-20261219-124437-5f7c951d": {
+      "checks": 16,
+      "cleanup": 0,
+      "compact_after": 4,
+      "fixture_inputs": {
+        "experiments/wal_direct/loader_probe/check.py": "60cbd0528ce45f5d0937c8d1cfe9d02f061acea030cb79e1c9376b432feb04a3",
+        "experiments/wal_direct/loader_probe/loader.sql": "d8539315c6968e8db02ffef7b3c8be6f8ac88d3e8fbcedfe6f173657920bb2e7",
+        "experiments/wal_direct/loader_probe/plans.py": "d2d9dafa8e560fc8a821e099cd0d7f523110c50934542267f8a1aa41f0bf005c"
+      },
+      "growth_windows": 10,
+      "runtime": "lake-local-iceberg:wave1-read_snapshot",
+      "samples": [
+        {
+          "phase": 0,
+          "plans": [
+            {
+              "hits": 1148,
+              "joins": [
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 126.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 126.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 126.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 126.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 0.0,
+                  "removed": 0
+                }
+              ],
+              "output_rows": 126.0,
+              "reads": 0,
+              "scans": [
+                {
+                  "hits": 11,
+                  "index": null,
+                  "loops": 1,
+                  "operation": "Bitmap Heap Scan",
+                  "output": 63.0,
+                  "reads": 0,
+                  "relation": "files",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 189,
+                  "index": "data_file_column_stats_table_path_idx",
+                  "loops": 63,
+                  "operation": "Index Scan",
+                  "output": 126.0,
+                  "reads": 0,
+                  "relation": "data_file_column_stats",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 255,
+                  "index": "unique_attribute",
+                  "loops": 126,
+                  "operation": "Index Scan",
+                  "output": 126.0,
+                  "reads": 0,
+                  "relation": "field_id_mappings",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 378,
+                  "index": "pg_attribute_relid_attnum_index",
+                  "loops": 126,
+                  "operation": "Index Scan",
+                  "output": 126.0,
+                  "reads": 0,
+                  "relation": "pg_attribute",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 252,
+                  "index": "unique_partition_field_value",
+                  "loops": 126,
+                  "operation": "Index Scan",
+                  "output": 0.0,
+                  "reads": 0,
+                  "relation": "data_file_partition_values",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 0,
+                  "index": "unique_partition_field_id",
+                  "loops": 0,
+                  "operation": "Index Scan",
+                  "output": 0,
+                  "reads": 0,
+                  "relation": "partition_fields",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                }
+              ]
+            }
+          ],
+          "selective": false
+        },
+        {
+          "phase": 0,
+          "plans": [
+            {
+              "hits": 707,
+              "joins": [
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 63.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 63.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 63.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 63.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 0.0,
+                  "removed": 0
+                }
+              ],
+              "output_rows": 63.0,
+              "reads": 0,
+              "scans": [
+                {
+                  "hits": 11,
+                  "index": null,
+                  "loops": 1,
+                  "operation": "Bitmap Heap Scan",
+                  "output": 63.0,
+                  "reads": 0,
+                  "relation": "files",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 189,
+                  "index": "data_file_column_stats_table_path_idx",
+                  "loops": 63,
+                  "operation": "Index Scan",
+                  "output": 63.0,
+                  "reads": 0,
+                  "relation": "data_file_column_stats",
+                  "removed_filter": 63,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 129,
+                  "index": "unique_attribute",
+                  "loops": 63,
+                  "operation": "Index Scan",
+                  "output": 63.0,
+                  "reads": 0,
+                  "relation": "field_id_mappings",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 189,
+                  "index": "pg_attribute_relid_attnum_index",
+                  "loops": 63,
+                  "operation": "Index Scan",
+                  "output": 63.0,
+                  "reads": 0,
+                  "relation": "pg_attribute",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 126,
+                  "index": "unique_partition_field_value",
+                  "loops": 63,
+                  "operation": "Index Scan",
+                  "output": 0.0,
+                  "reads": 0,
+                  "relation": "data_file_partition_values",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 0,
+                  "index": "unique_partition_field_id",
+                  "loops": 0,
+                  "operation": "Index Scan",
+                  "output": 0,
+                  "reads": 0,
+                  "relation": "partition_fields",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                }
+              ]
+            }
+          ],
+          "selective": true
+        },
+        {
+          "phase": 9,
+          "plans": [
+            {
+              "hits": 4731,
+              "joins": [
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 385.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 385.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 385.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 385.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 0.0,
+                  "removed": 0
+                }
+              ],
+              "output_rows": 385.0,
+              "reads": 0,
+              "scans": [
+                {
+                  "hits": 94,
+                  "index": null,
+                  "loops": 1,
+                  "operation": "Bitmap Heap Scan",
+                  "output": 385.0,
+                  "reads": 0,
+                  "relation": "files",
+                  "removed_filter": 2,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 1554,
+                  "index": "data_file_column_stats_table_path_idx",
+                  "loops": 385,
+                  "operation": "Index Scan",
+                  "output": 385.0,
+                  "reads": 0,
+                  "relation": "data_file_column_stats",
+                  "removed_filter": 385,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 773,
+                  "index": "unique_attribute",
+                  "loops": 385,
+                  "operation": "Index Scan",
+                  "output": 385.0,
+                  "reads": 0,
+                  "relation": "field_id_mappings",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 1155,
+                  "index": "pg_attribute_relid_attnum_index",
+                  "loops": 385,
+                  "operation": "Index Scan",
+                  "output": 385.0,
+                  "reads": 0,
+                  "relation": "pg_attribute",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 770,
+                  "index": "unique_partition_field_value",
+                  "loops": 385,
+                  "operation": "Index Scan",
+                  "output": 0.0,
+                  "reads": 0,
+                  "relation": "data_file_partition_values",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 0,
+                  "index": "unique_partition_field_id",
+                  "loops": 0,
+                  "operation": "Index Scan",
+                  "output": 0,
+                  "reads": 0,
+                  "relation": "partition_fields",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                }
+              ]
+            }
+          ],
+          "selective": true
+        },
+        {
+          "phase": 9,
+          "plans": [
+            {
+              "hits": 7426,
+              "joins": [
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 770.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Left",
+                  "operation": "Nested Loop",
+                  "output": 770.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 770.0,
+                  "removed": 5005
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 770.0,
+                  "removed": 0
+                },
+                {
+                  "kind": "Inner",
+                  "operation": "Nested Loop",
+                  "output": 0.0,
+                  "removed": 0
+                }
+              ],
+              "output_rows": 770.0,
+              "reads": 0,
+              "scans": [
+                {
+                  "hits": 94,
+                  "index": null,
+                  "loops": 1,
+                  "operation": "Bitmap Heap Scan",
+                  "output": 385.0,
+                  "reads": 0,
+                  "relation": "files",
+                  "removed_filter": 2,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 1554,
+                  "index": "data_file_column_stats_table_path_idx",
+                  "loops": 385,
+                  "operation": "Index Scan",
+                  "output": 770.0,
+                  "reads": 0,
+                  "relation": "data_file_column_stats",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 1543,
+                  "index": "unique_attribute",
+                  "loops": 770,
+                  "operation": "Index Scan",
+                  "output": 770.0,
+                  "reads": 0,
+                  "relation": "field_id_mappings",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 2310,
+                  "index": "pg_attribute_relid_attnum_index",
+                  "loops": 770,
+                  "operation": "Index Scan",
+                  "output": 5775.0,
+                  "reads": 0,
+                  "relation": "pg_attribute",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 1540,
+                  "index": "unique_partition_field_value",
+                  "loops": 770,
+                  "operation": "Index Scan",
+                  "output": 0.0,
+                  "reads": 0,
+                  "relation": "data_file_partition_values",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                },
+                {
+                  "hits": 0,
+                  "index": "unique_partition_field_id",
+                  "loops": 0,
+                  "operation": "Index Scan",
+                  "output": 0,
+                  "reads": 0,
+                  "relation": "partition_fields",
+                  "removed_filter": 0,
+                  "removed_recheck": 0
+                }
+              ]
+            }
+          ],
+          "selective": false
+        }
+      ],
+      "sha256": "721ea6c7c556f5ea244618163edc17c9ec9f59b703000a94b03523e4b276ee8a",
+      "status": "passed"
+    }
+  },
+  "source_checkout": "be15df57da7af95d1826b661da76ae6053b59a5d"
+}

@@ -39,7 +39,7 @@ the administrator's destination connection:
 CREATE SUBSCRIPTION orders_to_lake
   CONNECTION 'host=source.example dbname=application user=lake_source sslmode=verify-full sslrootcert=/etc/lake_replication/source-ca.crt'
   PUBLICATION orders_pub
-  WITH (lake_target='iceberg', lake_target_schema='replicated_data',
+  WITH (lake_target='iceberg', lake_publication_mode='journaled', lake_target_schema='replicated_data',
         lake_credential_file='/etc/lake_replication/lake_worker.env');
 ```
 

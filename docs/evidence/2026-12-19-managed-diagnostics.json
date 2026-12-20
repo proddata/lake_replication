@@ -1,0 +1,397 @@
+{
+  "_retention": {
+    "availability": "Local only. Outage under .qualification in the main checkout and latency under .qualification in lake-latency-b5da589. Each project contains results.json."
+  },
+  "archive_sha256": "4ec03eeec6fb1d14acb5539c8975a312b56e553b627eb14b5fb209ee22ce4e52",
+  "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+  "image_ids": {
+    "PUSH_PG_LAKE_IMAGE": "sha256:08fcf26c771d16dac420434856d231a08653b9b5ad1aa1e5a48537f40ef15d95",
+    "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+    "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+  },
+  "outage": {
+    "source": "a32576532b0a40eef4ec842250a36e3aef32599e",
+    "run": "lake-push-probe-20261219-223000-2b574243",
+    "sha256": "1b5207d70e76952cffed993ed565385bc1009d6d355ada4068dc7c4f15f2f3f1",
+    "status": "passed",
+    "checks": 18,
+    "storage_outage": {
+      "before": {
+        "generation": 2,
+        "supervisor_pid": 337,
+        "service_state": "running",
+        "total_failures": 1,
+        "slot_health": "ready",
+        "slot_active": true,
+        "native_failure": null,
+        "pressure_state": "normal",
+        "recovery_action": null,
+        "retained_wal_bytes": 96352,
+        "wal_critical_bytes": null,
+        "commits": 3,
+        "publications": 3,
+        "published_lsn": "0/24BC138",
+        "replay_floor": "0/24BC138",
+        "confirmed_flush_lsn": "0/24BC138",
+        "cdc_buffer_bytes": 8388608,
+        "reserved_cdc_buffer_bytes": 8388608
+      },
+      "unavailable": {
+        "generation": 2,
+        "supervisor_pid": 337,
+        "service_state": "backoff",
+        "total_failures": 2,
+        "slot_health": "ready",
+        "slot_active": false,
+        "native_failure": null,
+        "pressure_state": "critical",
+        "recovery_action": "restore publication and check WAL disk headroom immediately",
+        "retained_wal_bytes": 488952,
+        "wal_critical_bytes": 161888,
+        "commits": 3,
+        "publications": 3,
+        "published_lsn": "0/24BC138",
+        "replay_floor": "0/24BC138",
+        "confirmed_flush_lsn": "0/24BC138",
+        "cdc_buffer_bytes": 8388608,
+        "reserved_cdc_buffer_bytes": 8388608
+      },
+      "recovery_seconds": 1.7280087500112131,
+      "recovered": {
+        "generation": 2,
+        "supervisor_pid": 337,
+        "service_state": "running",
+        "total_failures": 2,
+        "slot_health": "ready",
+        "slot_active": true,
+        "native_failure": null,
+        "pressure_state": "critical",
+        "recovery_action": "restore publication and check WAL disk headroom immediately",
+        "retained_wal_bytes": 536712,
+        "wal_critical_bytes": 161888,
+        "commits": 8,
+        "publications": 8,
+        "published_lsn": "0/251E900",
+        "replay_floor": "0/251E900",
+        "confirmed_flush_lsn": "0/251E900",
+        "cdc_buffer_bytes": 8388608,
+        "reserved_cdc_buffer_bytes": 8388608
+      }
+    }
+  },
+  "latency": [
+    {
+      "run": "managed-latency-20261219-223034-dc52a5ca",
+      "sha256": "fb172a40693776043f9394bc0c909344426530e4c3f16ca6d1b5b83561c6a49d",
+      "settings": {
+        "transactions": 48,
+        "interval": 0.125,
+        "naptime": 5,
+        "single_request": false,
+        "order": [
+          "application",
+          "journaled",
+          "ordered",
+          "grouped"
+        ]
+      },
+      "runs": {
+        "application": {
+          "run": "lake-push-probe-20261219-223034-28c228d0",
+          "sha256": "3a794d2bd2e71449f7e705e5d0a42cc8ef99e5406e9c3fb6d28a3255a87614bd",
+          "checks": 15,
+          "latency": {
+            "client_ms": {
+              "median": 3.815729,
+              "p95": 6.2835,
+              "p99": 6.896459,
+              "maximum": 9.687167
+            },
+            "backend_window_ms": {
+              "median": 2.3315,
+              "p95": 3.392,
+              "p99": 3.688,
+              "maximum": 4.807
+            },
+            "outside_window_ms": {
+              "median": 1.5268125000000001,
+              "p95": 2.161458,
+              "p99": 3.208459,
+              "maximum": 6.080167
+            },
+            "start_lag_ms": {
+              "median": 3.7697705,
+              "p95": 5.042583,
+              "p99": 5.047,
+              "maximum": 5.066167
+            }
+          },
+          "status": "passed"
+        },
+        "journaled": {
+          "run": "lake-push-probe-20261219-223102-30a3536e",
+          "sha256": "35d4967b59cd8629dbafc510dfccf303fcdd511dc41344d3408e9dff720bf017",
+          "checks": 20,
+          "latency": {
+            "client_ms": {
+              "median": 1.6825625,
+              "p95": 4.121125,
+              "p99": 4.669417,
+              "maximum": 5.110958
+            },
+            "backend_window_ms": {
+              "median": 0.948,
+              "p95": 2.356,
+              "p99": 2.833,
+              "maximum": 3.599
+            },
+            "outside_window_ms": {
+              "median": 0.7338335,
+              "p95": 1.661583,
+              "p99": 1.836417,
+              "maximum": 1.856125
+            },
+            "start_lag_ms": {
+              "median": 3.6799375000000003,
+              "p95": 5.030458,
+              "p99": 5.036333,
+              "maximum": 5.037042
+            }
+          },
+          "status": "passed"
+        },
+        "ordered": {
+          "run": "lake-push-probe-20261219-223135-77d774e6",
+          "sha256": "6c55e2d29d476f6502c33ee5c7ef3e817e123c907df3d09320c8001cc453d6a5",
+          "checks": 27,
+          "latency": {
+            "client_ms": {
+              "median": 2.2862085,
+              "p95": 4.658791,
+              "p99": 4.713417,
+              "maximum": 5.04725
+            },
+            "backend_window_ms": {
+              "median": 1.3679999999999999,
+              "p95": 2.861,
+              "p99": 2.961,
+              "maximum": 3.315
+            },
+            "outside_window_ms": {
+              "median": 0.8835625,
+              "p95": 1.837833,
+              "p99": 2.177791,
+              "maximum": 2.31275
+            },
+            "start_lag_ms": {
+              "median": 4.9746035,
+              "p95": 5.040833,
+              "p99": 5.087458,
+              "maximum": 5.147041
+            }
+          },
+          "status": "passed"
+        },
+        "grouped": {
+          "run": "lake-push-probe-20261219-223211-3d92fc59",
+          "sha256": "c9d3517b895a06c0472d58685c0c82cb99c0a0159eb5fba7d2d7d8d6997c7b59",
+          "checks": 27,
+          "latency": {
+            "client_ms": {
+              "median": 2.8430835,
+              "p95": 4.443542,
+              "p99": 4.927208,
+              "maximum": 5.125458
+            },
+            "backend_window_ms": {
+              "median": 1.71,
+              "p95": 2.687,
+              "p99": 2.872,
+              "maximum": 2.965
+            },
+            "outside_window_ms": {
+              "median": 1.1330835,
+              "p95": 1.916125,
+              "p99": 1.962208,
+              "maximum": 2.840458
+            },
+            "start_lag_ms": {
+              "median": 4.058104,
+              "p95": 5.044167,
+              "p99": 5.048667,
+              "maximum": 6.805792
+            }
+          },
+          "status": "passed"
+        }
+      }
+    },
+    {
+      "run": "managed-latency-20261219-223250-991ad9e0",
+      "sha256": "8ab74f77c0d89be9d99435a0664f19c1e4899d1ef58bb2901daca8bdc943a607",
+      "settings": {
+        "transactions": 48,
+        "interval": 0.125,
+        "naptime": 5,
+        "single_request": true,
+        "order": [
+          "grouped",
+          "ordered",
+          "journaled",
+          "application"
+        ]
+      },
+      "runs": {
+        "grouped": {
+          "run": "lake-push-probe-20261219-223250-ec0c75d0",
+          "sha256": "676e76e4d92d9c0127bc74b4782866d80c1345771757f71554004e8896cb190c",
+          "checks": 27,
+          "latency": {
+            "client_ms": {
+              "median": 2.162875,
+              "p95": 4.306041,
+              "p99": 4.451458,
+              "maximum": 5.197875
+            },
+            "backend_window_ms": {
+              "median": 0.9704999999999999,
+              "p95": 2.26,
+              "p99": 2.526,
+              "maximum": 2.666
+            },
+            "outside_window_ms": {
+              "median": 1.1392085,
+              "p95": 2.264625,
+              "p99": 2.487041,
+              "maximum": 2.531875
+            },
+            "start_lag_ms": {
+              "median": 3.4573745000000002,
+              "p95": 5.0435,
+              "p99": 5.050416,
+              "maximum": 5.054666
+            }
+          },
+          "status": "passed"
+        },
+        "ordered": {
+          "run": "lake-push-probe-20261219-223318-19c59194",
+          "sha256": "435191e9c50bb01c68d46089ebd961fbd2b7104fd95aee9e668c50feeb748a63",
+          "checks": 27,
+          "latency": {
+            "client_ms": {
+              "median": 1.538792,
+              "p95": 3.818208,
+              "p99": 4.392333,
+              "maximum": 4.395541
+            },
+            "backend_window_ms": {
+              "median": 0.7155,
+              "p95": 1.928,
+              "p99": 2.244,
+              "maximum": 2.278
+            },
+            "outside_window_ms": {
+              "median": 0.899292,
+              "p95": 1.978,
+              "p99": 2.117541,
+              "maximum": 2.148333
+            },
+            "start_lag_ms": {
+              "median": 3.856625,
+              "p95": 5.039959,
+              "p99": 5.041209,
+              "maximum": 5.068334
+            }
+          },
+          "status": "passed"
+        },
+        "journaled": {
+          "run": "lake-push-probe-20261219-223353-44653d3d",
+          "sha256": "3ec1475bd17df6468ce5cdc82e3f35cafd2e79a112bd87322f0436ac9b2405e8",
+          "checks": 20,
+          "latency": {
+            "client_ms": {
+              "median": 1.5706665,
+              "p95": 4.077875,
+              "p99": 4.190708,
+              "maximum": 7.879334
+            },
+            "backend_window_ms": {
+              "median": 0.72,
+              "p95": 2.132,
+              "p99": 2.381,
+              "maximum": 7.228
+            },
+            "outside_window_ms": {
+              "median": 0.9027915,
+              "p95": 1.947875,
+              "p99": 1.999,
+              "maximum": 2.107375
+            },
+            "start_lag_ms": {
+              "median": 3.215834,
+              "p95": 5.0335,
+              "p99": 5.036334,
+              "maximum": 5.044667
+            }
+          },
+          "status": "passed"
+        },
+        "application": {
+          "run": "lake-push-probe-20261219-223427-0fbcb4ea",
+          "sha256": "563ae12cf2b58147e86e3487e16f5e872cb6f9c30a0a8660f1fb0d0fd6b2358c",
+          "checks": 15,
+          "latency": {
+            "client_ms": {
+              "median": 3.457,
+              "p95": 4.544833,
+              "p99": 4.890417,
+              "maximum": 4.910375
+            },
+            "backend_window_ms": {
+              "median": 1.7025000000000001,
+              "p95": 2.381,
+              "p99": 2.471,
+              "maximum": 3.277
+            },
+            "outside_window_ms": {
+              "median": 1.774187,
+              "p95": 2.444375,
+              "p99": 2.548833,
+              "maximum": 2.920417
+            },
+            "start_lag_ms": {
+              "median": 3.6594165,
+              "p95": 5.041541,
+              "p99": 5.042875,
+              "maximum": 5.045041
+            }
+          },
+          "status": "passed"
+        }
+      }
+    }
+  ],
+  "archive_source_revision": "b5da58927164a165791af9f4ed11014b65bb62e2",
+  "postgresql_version": "18.6 (Debian 18.6-1.pgdg12+2)",
+  "native_runtime_library_sha256": [
+    "a389330c196ff3e314bd0f2db73e65f435411cbf6ed36b4520974f5050cc38d4  /usr/lib/postgresql/18/lib/pg_lake.so",
+    "9978153e18af2d8f878ef25a120fee083d82e8680059feaa245f4939ba15c311  /usr/lib/postgresql/18/lib/pg_lake_copy.so",
+    "7c7b882c27c91382117bfc4bf4d43167878dfc7879a5f8846c38d75a34374380  /usr/lib/postgresql/18/lib/pg_lake_engine.so",
+    "9f50d2821ee197d3b8b275d9ed2376b024370ce051162682ddde72b945527ea4  /usr/lib/postgresql/18/lib/pg_lake_iceberg.so",
+    "3ee74ab3e71c025fd09715ea7f90d1656dc24f6080a321086a5d42d4de515fc8  /usr/lib/postgresql/18/lib/pg_lake_table.so"
+  ],
+  "installed_native_binary_sha256": [
+    "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct.real",
+    "ce80ad02b2e025dc70d00354a7b52570dd0ff50cbabb6ebc7369ccae0b556740  /usr/local/bin/lake-replication-direct-init"
+  ],
+  "final_rows_sha256": {
+    "a": "9ed72dcfacd191310b8659b70ee5dec684bc3aace6f389b971b580f80e7d9e5a",
+    "b": "3845c617a8c3ba0e216898a05afa6b402b2034c3fc6f8b4cbd123ba2e0a2eada"
+  },
+  "fixtures": {
+    "tests/local_iceberg/managed_latency.py": "af3a07c8b01a1f276ccecaef998685c12debec7ec7c594104879aa37553c3b27",
+    "tests/local_iceberg/managed_native_outage.py": "667289c7d2596e79e7648a159454814ef7552ad83a83d7b08db8456f5e0093b6"
+  }
+}

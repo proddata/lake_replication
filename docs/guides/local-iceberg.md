@@ -69,7 +69,7 @@ CREATE SUBSCRIPTION local_iceberg
 CONNECTION 'host=127.0.0.1 port=5432 dbname=application user=local_source sslmode=disable'
 PUBLICATION local_iceberg_pub
 WITH (
-    lake_target='iceberg',
+    lake_target='iceberg', lake_publication_mode='journaled',
     lake_target_schema='iceberg_mirror',
     lake_credential_file='/absolute/server/path/local-iceberg.env'
 );
@@ -116,6 +116,14 @@ with test-only credentials and no host PostgreSQL port exposure. Select cached
 `PUSH_PG_LAKE_IMAGE`, `PUSH_STORAGE_IMAGE` and `PUSH_STORAGE_INIT_IMAGE` images.
 The PostgreSQL image must contain the default qualified lake_replication bundle.
 The test needs neither optional capture nor optional push extension.
+
+The Docker fixtures use the PostgreSQL catalog and store Iceberg files in MinIO.
+They set `pg_lake_iceberg.enable_object_store_catalog=off` to stop the optional
+catalog exporter from retrying every second without a configured prefix.
+This leaves native vacuum and PostgreSQL warning levels unchanged. Recreate
+the PostgreSQL service to pick up changes to the Compose command. Deployments
+using `catalog=object_store` need the exporter enabled and a catalog location
+prefix configured separately from the data file prefix.
 
 Single-instance measurements must include PostgreSQL, its workers and its one
 pgduck engine. Earlier two-instance push benchmarks measured an intermediate

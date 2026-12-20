@@ -116,3 +116,55 @@ python3 tests/local_iceberg/wal_direct_maintenance.py --transactions 7200 --inte
 Fixtures retain the native marker and exact loaded harness inputs, and remove
 private volumes on completion. The environment flag selects private test SQL;
 it is not a production subscription setting.
+
+## Managed selective prelock
+
+The managed experiment uses the same native class-101 lock, scoped to a disposable managed subscription. The ordinary publisher authenticates the worker generation and validates the durable stream boundary before dispatching writes. The experimental wrapper checks the generation and frozen target ownership, then applies the existing local Iceberg relation guard. It takes class-101 locks in ascending target OID order for relations with UPDATE or DELETE effects in the bounded payload. The worker reaches the apply path through the regular SECURITY DEFINER publication entry point, whose owner can execute the private bridge. The original apply function, receipt and feedback path still run.
+
+The pinned source establishes the following lock orders for the local catalog.
+
+| Path | Order |
+| --- | --- |
+| INSERT | The foreign modify path writes the data file and applies file-catalog changes at the end of the statement. Tracking Iceberg metadata changes locks the catalog row for the target. The INSERT path can reach these steps without class 101. |
+| UPDATE and DELETE | The foreign scan acquires class 101 before the mutation scan selects files. The foreign modify path applies file-catalog changes and tracks Iceberg metadata changes afterward. |
+| TRUNCATE | PostgreSQL takes an access-exclusive relation lock before the foreign truncate hook removes file entries and tracks the metadata change. The experiment leaves a payload containing TRUNCATE on the ordinary path. |
+| Compaction | The compaction loop acquires class 101 before reading candidate files and applying file-catalog and Iceberg metadata changes. Metadata compaction also takes class 101 before recording expiry and manifest operations. |
+| Metadata publication | File-catalog changes occur during the write. The tracking function acquires the catalog-row lock while recording the change. The local Iceberg transaction callback consumes remaining tracked changes at pre-commit. |
+| Ordered batch | The publisher applies original change order in a single transaction. An early INSERT can acquire a metadata dependency before a later UPDATE or DELETE requests class 101. |
+| Grouped batch | The planner folds eligible effects before applying them in a single transaction. The wrapper selects locks from those effects, so an UPDATE folded into an INSERT need not take class 101. Original source commit accounting still uses the original payload. |
+
+The observed transaction-ID wait is consistent with a catalog-row or file-catalog dependency. The incident identifies the holder and the waiter. The specific object remains unknown. The source paths are in [foreign scan and modify](../../vendor/pg_lake/pg_lake_table/src/fdw/pg_lake_table.c), [file changes and compaction](../../vendor/pg_lake/pg_lake_table/src/fdw/writable_table.c), [metadata tracking](../../vendor/pg_lake/pg_lake_table/src/transaction/track_iceberg_metadata_changes.c) and [the transaction callback](../../vendor/pg_lake/pg_lake_table/src/transaction/transaction_hooks.c).
+
+Taking class 101 for all mapped targets also serializes insert-only work with compaction. The selective wrapper leaves pure INSERT batches on the ordinary path. The pinned native source also exports a nonblocking acquisition. Deferring on a busy lock would require releasing all earlier acquisitions and retrying from the same durable boundary without changing the receipt or acknowledging WAL. It needs a bounded delay policy and maintenance progress checks before a measured comparison.
+
+The installed deterministic fixture passed 16 checks with ordered publication. It held the higher target OID lock and observed the publisher holding the lower lock while waiting before writes. Cancellation released its locks and preserved the receipt and feedback. Replay produced exact rows and the original commit count. The fixture also checked worker privileges and rejection of the preceding generation after stop. The grouped behavior above is based on source inspection. The [M3 qualification](../qualification/native-m3-58523e2.md) records the installed candidate. The [managed experiment instructions](../../experiments/wal_direct/prelock/README.md#managed-selective-prelock) reproduce the fixture and the matched ordered comparison.
+
+### Sustained managed comparison
+
+Both pairs use the signed Linux ARM64 native archive and clean fixture checkout at 58523e2. All arms use the same pg_lake overlay image. Only the prelock arms install the subscription-scoped SQL wrapper. Each arm starts from fresh volumes and offers 7,200 mixed source transactions at 8/s to two tables. The publication bounds are one second and 32 transactions. PostgreSQL uses one CPU and 512 MiB, and pgduck uses one CPU and 2 GiB with swap disabled. Native maintenance runs every 20 seconds and the durable-feedback drain deadline is 90 seconds. The second pair reverses the order of the two arms.
+
+The observer samples class-101 locks near each progress sample. Elapsed waits are measured from the recorded wait start to the time of observation. One wait can appear in several samples, and a short wait can pass between samples. Counts include observed maintenance and publication backends. The sampled wait extrema therefore describe what the observer saw during the arm.
+
+All four arms passed 114 checks in total. Each published all 7,200 original commits, matched both source tables exactly and reached a common receipt, replay floor and confirmed flush position for that arm. Final row hashes matched across arms. No OOM events or kills occurred, and all four private projects cleaned up. The [compact evidence](../evidence/2026-12-20-managed-selective-prelock.json) records the installed payload and image identities, per-arm outcomes and raw result digests.
+
+| Measurement | Control 1 | Prelock 1 | Prelock 2 | Control 2 |
+| --- | ---: | ---: | ---: | ---: |
+| Actual application tx/s | 8.00 | 8.00 | 8.00 | 8.00 |
+| End-to-end publication tx/s including drain | 7.63 | 7.97 | 7.94 | 7.98 |
+| Client p50 / p95 / p99 (ms) | 1.41 / 4.12 / 6.03 | 1.22 / 3.51 / 5.32 | 1.20 / 3.30 / 4.93 | 1.54 / 4.41 / 6.54 |
+| Durable-feedback drain (s) | 43.14 | 3.58 | 6.39 | 2.69 |
+| Maximum sampled backlog | 312 | 130 | 80 | 154 |
+| Deadlock retries | 13 | 0 | 0 | 8 |
+| Waiting class-101 lock observations | 166 | 85 | 113 | 38 |
+| Longest sampled elapsed class-101 wait (s) | 20.90 | 5.16 | 3.95 | 5.92 |
+| PostgreSQL / pgduck CPU (s) | 469.64 / 202.69 | 531.83 / 195.51 | 587.53 / 200.48 | 380.58 / 202.02 |
+| Combined CPU (s) | 672.33 | 727.33 | 788.01 | 582.60 |
+| PostgreSQL / pgduck peak cgroup memory (MiB) | 512 / 1,008 | 512 / 997 | 512 / 942 | 512 / 1,022 |
+| Peak retained WAL (MiB) | 51.5 | 40.8 | 35.6 | 44.6 |
+| Completed maintenance events | 74 | 66 | 62 | 80 |
+| Longest maintenance event (s) | 24.72 | 9.96 | 8.05 | 9.00 |
+| Peak / final sampled mirror files | 1,709 / 579 | 1,221 / 509 | 1,049 / 521 | 1,669 / 33 |
+
+Prelocking eliminated the observed deadlock retries. It reduced maximum sampled backlog, the longest sampled class-101 wait and application p99 in both pairs. Drain improved in the first pair and increased in the reverse pair. Combined CPU rose 8.2% and 35.3%, driven by PostgreSQL. Maintenance completed on both mirrors in every arm, with fewer completed events in both prelock arms. The final file count depended on when the last compaction finished relative to durable drain.
+
+Keep selective prelocking private and disabled by default. It sustained the measured rate and improved backlog, but the CPU cost and inconsistent drain effect leave adoption open. If ordered contention needs further work, first attribute cumulative wait time and PostgreSQL CPU by publisher and maintenance phase. That would help distinguish longer lock hold times from a change in how much compaction each arm completes. The results cover the bounded ordered workload and leave grouped containment, aged mirrors and other concurrent writers outside this experiment.

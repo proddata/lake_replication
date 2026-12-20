@@ -10,9 +10,11 @@ Use the [qualification reports](../qualification/README.md) and [performance rep
 | [Archive index](archive-index.json) | All 249 original records, their retention classification, byte lengths, SHA-256 hashes and pinned retrieval URLs |
 | [Signed archive tag](https://github.com/proddata/lake_replication/tree/evidence/raw-2026-11-16/docs/evidence) | Complete original JSON artifacts and matching repository snapshot |
 
-The original records totaled 49.8 MiB. The current checkout has 63 summaries plus the index, totaling about 2.4 MiB. The archived source-push and earlier investigation records remain linked from their authored reports using commit-pinned URLs.
+The 16 November cleanup reduced 249 original records totaling 49.8 MiB to 63 summaries plus the index, totaling about 2.4 MiB. New compact summaries may be added as work progresses; the index describes that archived snapshot. The archived source-push and earlier investigation records remain linked from their authored reports using commit-pinned URLs.
 
-Each summary starts with `_retention`, identifying its raw source commit, path, size and SHA-256. Fields marked `_omitted_detail` describe removed raw content and its canonical JSON hash; they are not the original raw values. Repeated source-file hashes, sampling timelines, full container inspections, large row/log dumps and successful assertion values are archived. Assertions retain counts and failed cases; profile windows retain numeric ranges grouped by phase. Reported aggregate metrics and unabridged scalar metadata remain unchanged. This compaction does not rerun or newly qualify an experiment.
+Summaries from the 16 November cleanup start with `_retention`, identifying their raw source commit, path, size and SHA-256. Fields marked `_omitted_detail` describe removed raw content and its canonical JSON hash; they are not the original raw values. Repeated source-file hashes, sampling timelines, full container inspections, large row/log dumps and successful assertion values are archived. Assertions retain counts and failed cases; profile windows retain numeric ranges grouped by phase. Reported aggregate metrics and unabridged scalar metadata remain unchanged. This compaction does not rerun or newly qualify an experiment.
+
+New experiment summaries instead identify their run archive and availability in `_retention`, with source/runtime identities and individual raw-result digests alongside the outcomes. A local-only archive is explicitly labeled; it must move to durable artifact storage before serving as externally reproducible release evidence. Expected failed load envelopes remain part of the record, with no completed-workload CPU total invented for an incomplete run.
 
 ## Retrieve an original
 

@@ -1,0 +1,959 @@
+{
+  "archives": {
+    "native": {
+      "sha256": "3dc9e0b9130a40f129f5274be0f13a87c533d5d678ab3b151893cbab6db5620a",
+      "source_revision": "58523e223db67b7d3f21d8074c540177497580a6",
+      "payload_sha256": {
+        "./payload/bin/lake-replication-direct": "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918",
+        "./payload/bin/lake-replication-direct-init": "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5",
+        "./payload/bin/lake-replication-initial-sync": "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846",
+        "./payload/bin/lake-replication-publisher": "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3",
+        "./payload/bin/lake-replication-receiver": "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5",
+        "./payload/bin/lake-replication-supervisor": "14f79e32841a6e396ab071c77b89b1566cf874b1d8544e0f4e13fe110767b777",
+        "./payload/lib/lake_replication.so": "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1"
+      }
+    },
+    "default": {
+      "sha256": "10b7d130b803ef6ca0455a928579a02e51eda570fee7935c9992b929010d6103",
+      "source_revision": "58523e223db67b7d3f21d8074c540177497580a6",
+      "payload_sha256": {
+        "./payload/bin/lake-replication-initial-sync": "95f708a1d4ca0ca36fc8b795d350f22202647f52e46adb44ec79d27c6001db33",
+        "./payload/bin/lake-replication-publisher": "82469f211c9d1873ce2f4a86320629f7dc7967bc1b552e9d286db3d15b6c68c6",
+        "./payload/bin/lake-replication-receiver": "903add6e5425603f4bd2664548cfc401be62ddf7ab93fb8dff24cae753e65498",
+        "./payload/bin/lake-replication-supervisor": "e4c6c6496139d563b956b7f07a5e5305b1a6364f48db1cf2f49afe56d2f57e2a",
+        "./payload/lib/lake_replication.so": "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1"
+      }
+    }
+  },
+  "fixtures": {
+    "budget": {
+      "path": ".qualification/lake-push-probe-20261220-072107-393ff762/results.json",
+      "sha256": "96b2e777a6c0f59aa39c03c122ebed2784f0b4ed43e2f3e90c31ebcf2cf9ffd4",
+      "status": "passed",
+      "checks": 16,
+      "failures": [],
+      "cleanup": 0,
+      "source_commit": "58523e223db67b7d3f21d8074c540177497580a6",
+      "worktree_status": [],
+      "archive_sha256": "3dc9e0b9130a40f129f5274be0f13a87c533d5d678ab3b151893cbab6db5620a",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "installed_archive_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init",
+        "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "14f79e32841a6e396ab071c77b89b1566cf874b1d8544e0f4e13fe110767b777  /usr/local/bin/lake-replication-supervisor",
+        "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ],
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:51ffcb8e397dfb4defa3aed008408d86d93e3d8ab2d2ec5c84e7569332e2ad73",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      }
+    },
+    "concurrent-pressure": {
+      "path": ".qualification/lake-push-probe-20261220-072004-fe2547fb/results.json",
+      "sha256": "f1555ac896c6f95809041e1e97c92c2d06f94b8a02abf2819d212a95b3049acb",
+      "status": "passed",
+      "checks": 14,
+      "failures": [],
+      "cleanup": 0,
+      "source_commit": "58523e223db67b7d3f21d8074c540177497580a6",
+      "worktree_status": [],
+      "archive_sha256": "3dc9e0b9130a40f129f5274be0f13a87c533d5d678ab3b151893cbab6db5620a",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "installed_archive_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init",
+        "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "14f79e32841a6e396ab071c77b89b1566cf874b1d8544e0f4e13fe110767b777  /usr/local/bin/lake-replication-supervisor",
+        "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ],
+      "native_progress": "{\"published\" : \"0/27C52C0\", \"replay_floor\" : \"0/27C52C0\", \"confirmed_flush\" : \"0/27C52C0\"}",
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:51ffcb8e397dfb4defa3aed008408d86d93e3d8ab2d2ec5c84e7569332e2ad73",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      }
+    },
+    "default-upgrade": {
+      "path": ".qualification/lake-push-probe-20261220-072829-3fad2854/results.json",
+      "sha256": "c87ed72f244baec17d569c421f27624c2079ee6051e1106a5f72df26a1e57362",
+      "status": "passed",
+      "checks": 7,
+      "failures": [],
+      "cleanup": 0,
+      "source_commit": "58523e223db67b7d3f21d8074c540177497580a6",
+      "worktree_status": [],
+      "archive_sha256": "10b7d130b803ef6ca0455a928579a02e51eda570fee7935c9992b929010d6103",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "installed_archive_binary_sha256": [
+        "95f708a1d4ca0ca36fc8b795d350f22202647f52e46adb44ec79d27c6001db33  /usr/local/bin/lake-replication-initial-sync",
+        "82469f211c9d1873ce2f4a86320629f7dc7967bc1b552e9d286db3d15b6c68c6  /usr/local/bin/lake-replication-publisher",
+        "903add6e5425603f4bd2664548cfc401be62ddf7ab93fb8dff24cae753e65498  /usr/local/bin/lake-replication-receiver",
+        "e4c6c6496139d563b956b7f07a5e5305b1a6364f48db1cf2f49afe56d2f57e2a  /usr/local/bin/lake-replication-supervisor",
+        "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ],
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:51ffcb8e397dfb4defa3aed008408d86d93e3d8ab2d2ec5c84e7569332e2ad73",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      }
+    },
+    "grouped-crash": {
+      "path": ".qualification/lake-push-probe-20261220-072419-a9aa8362/results.json",
+      "sha256": "41395200b76c013978d539e19e8d22ca05dbb32580d67d2dbe63af4424244db7",
+      "status": "passed",
+      "checks": 5,
+      "failures": [],
+      "cleanup": 0,
+      "source_commit": "58523e223db67b7d3f21d8074c540177497580a6",
+      "worktree_status": [],
+      "archive_sha256": "3dc9e0b9130a40f129f5274be0f13a87c533d5d678ab3b151893cbab6db5620a",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "installed_archive_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init",
+        "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "14f79e32841a6e396ab071c77b89b1566cf874b1d8544e0f4e13fe110767b777  /usr/local/bin/lake-replication-supervisor",
+        "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ],
+      "native_progress": "{\"published\" : \"0/2506CD8\", \"replay_floor\" : \"0/2506CD8\", \"confirmed_flush\" : \"0/2506CD8\"}",
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:51ffcb8e397dfb4defa3aed008408d86d93e3d8ab2d2ec5c84e7569332e2ad73",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      }
+    },
+    "invalidated-rebuild": {
+      "path": ".qualification/lake-push-probe-20261220-072315-37fbde4d/results.json",
+      "sha256": "8d0b240eb8d3d08a58b147678103f88694ecefd1d222a22b1aaaab05d8773d22",
+      "status": "passed",
+      "checks": 19,
+      "failures": [],
+      "cleanup": 0,
+      "source_commit": "58523e223db67b7d3f21d8074c540177497580a6",
+      "worktree_status": [],
+      "archive_sha256": "3dc9e0b9130a40f129f5274be0f13a87c533d5d678ab3b151893cbab6db5620a",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "installed_archive_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init",
+        "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "14f79e32841a6e396ab071c77b89b1566cf874b1d8544e0f4e13fe110767b777  /usr/local/bin/lake-replication-supervisor",
+        "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ],
+      "native_progress": "{\"published\" : \"0/25CBDF8\", \"replay_floor\" : \"0/25CBDF8\", \"confirmed_flush\" : \"0/25CBDF8\"}",
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:51ffcb8e397dfb4defa3aed008408d86d93e3d8ab2d2ec5c84e7569332e2ad73",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      }
+    },
+    "lifecycle": {
+      "path": ".qualification/lake-push-probe-20261220-071846-4e362bc7/results.json",
+      "sha256": "5a769a47adf56512a11d1081e7a4af486f827e60d24a0a04dbbbef02c6de0d6a",
+      "status": "passed",
+      "checks": 3,
+      "failures": [],
+      "cleanup": 0,
+      "source_commit": "58523e223db67b7d3f21d8074c540177497580a6",
+      "worktree_status": [],
+      "archive_sha256": "3dc9e0b9130a40f129f5274be0f13a87c533d5d678ab3b151893cbab6db5620a",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "installed_archive_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init",
+        "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "14f79e32841a6e396ab071c77b89b1566cf874b1d8544e0f4e13fe110767b777  /usr/local/bin/lake-replication-supervisor",
+        "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ],
+      "native_progress": "{\"published\" : \"0/24E6E68\", \"replay_floor\" : \"0/24E6E68\", \"confirmed_flush\" : \"0/24E6E68\"}",
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:51ffcb8e397dfb4defa3aed008408d86d93e3d8ab2d2ec5c84e7569332e2ad73",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      }
+    },
+    "missing-rebuild": {
+      "path": ".qualification/lake-push-probe-20261220-072236-81d9f8f7/results.json",
+      "sha256": "fa89c585eabf6d24c0397bd0d2527ffbc4ebb721c88b634a02d6b0fb7b40d8d4",
+      "status": "passed",
+      "checks": 19,
+      "failures": [],
+      "cleanup": 0,
+      "source_commit": "58523e223db67b7d3f21d8074c540177497580a6",
+      "worktree_status": [],
+      "archive_sha256": "3dc9e0b9130a40f129f5274be0f13a87c533d5d678ab3b151893cbab6db5620a",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "installed_archive_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init",
+        "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "14f79e32841a6e396ab071c77b89b1566cf874b1d8544e0f4e13fe110767b777  /usr/local/bin/lake-replication-supervisor",
+        "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ],
+      "native_progress": "{\"published\" : \"0/25BC0E8\", \"replay_floor\" : \"0/25BC0E8\", \"confirmed_flush\" : \"0/25BC0E8\"}",
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:51ffcb8e397dfb4defa3aed008408d86d93e3d8ab2d2ec5c84e7569332e2ad73",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      }
+    },
+    "ordered": {
+      "path": ".qualification/lake-push-probe-20261220-072354-54ede5eb/results.json",
+      "sha256": "d2deefcb10c47c9b8fa247f3462f928c3d69480229f219be2284975f85be04eb",
+      "status": "passed",
+      "checks": 4,
+      "failures": [],
+      "cleanup": 0,
+      "source_commit": "58523e223db67b7d3f21d8074c540177497580a6",
+      "worktree_status": [],
+      "archive_sha256": "3dc9e0b9130a40f129f5274be0f13a87c533d5d678ab3b151893cbab6db5620a",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "installed_archive_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init",
+        "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "14f79e32841a6e396ab071c77b89b1566cf874b1d8544e0f4e13fe110767b777  /usr/local/bin/lake-replication-supervisor",
+        "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ],
+      "native_progress": "{\"published\" : \"0/24FE4C8\", \"replay_floor\" : \"0/24FE4C8\", \"confirmed_flush\" : \"0/24FE4C8\"}",
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:51ffcb8e397dfb4defa3aed008408d86d93e3d8ab2d2ec5c84e7569332e2ad73",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      }
+    },
+    "outage-exhaustion": {
+      "path": ".qualification/lake-push-probe-20261220-072547-08bacdde/results.json",
+      "sha256": "d3e2e77db8e990286c763b9dc594df21b2058c8b0e451d5494a2ccda44f87d27",
+      "status": "passed",
+      "checks": 28,
+      "failures": [],
+      "cleanup": 0,
+      "source_commit": "58523e223db67b7d3f21d8074c540177497580a6",
+      "worktree_status": [],
+      "archive_sha256": "3dc9e0b9130a40f129f5274be0f13a87c533d5d678ab3b151893cbab6db5620a",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "installed_archive_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init",
+        "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "14f79e32841a6e396ab071c77b89b1566cf874b1d8544e0f4e13fe110767b777  /usr/local/bin/lake-replication-supervisor",
+        "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ],
+      "native_progress": "{\"published\" : \"0/2752000\", \"replay_floor\" : \"0/2752000\", \"confirmed_flush\" : \"0/2752000\"}",
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:51ffcb8e397dfb4defa3aed008408d86d93e3d8ab2d2ec5c84e7569332e2ad73",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      },
+      "outage": {
+        "before": {
+          "generation": 3,
+          "supervisor_pid": 480,
+          "service_state": "running",
+          "total_failures": 1,
+          "slot_health": "ready",
+          "slot_active": true,
+          "native_failure": null,
+          "pressure_state": "normal",
+          "recovery_action": null,
+          "retained_wal_bytes": 106144,
+          "wal_critical_bytes": null,
+          "commits": 3,
+          "publications": 3,
+          "published_lsn": "0/24E12F0",
+          "replay_floor": "0/24E12F0",
+          "confirmed_flush_lsn": "0/24E12F0",
+          "cdc_buffer_bytes": 8388608,
+          "reserved_cdc_buffer_bytes": 8388608
+        },
+        "unavailable": {
+          "generation": 3,
+          "supervisor_pid": null,
+          "service_state": "error",
+          "total_failures": 10,
+          "slot_health": "ready",
+          "slot_active": false,
+          "native_failure": "retry_exhausted",
+          "pressure_state": "critical",
+          "recovery_action": "restore the failed dependency, verify slot health, then disable and enable",
+          "retained_wal_bytes": 2585184,
+          "wal_critical_bytes": 171680,
+          "commits": 3,
+          "publications": 3,
+          "published_lsn": "0/24E12F0",
+          "replay_floor": "0/24E12F0",
+          "confirmed_flush_lsn": "0/24E12F0",
+          "cdc_buffer_bytes": 8388608,
+          "reserved_cdc_buffer_bytes": 8388608
+        },
+        "after_restore_before_enable": {
+          "generation": 3,
+          "supervisor_pid": null,
+          "service_state": "error",
+          "total_failures": 10,
+          "slot_health": "ready",
+          "slot_active": false,
+          "native_failure": "retry_exhausted",
+          "pressure_state": "critical",
+          "recovery_action": "restore the failed dependency, verify slot health, then disable and enable",
+          "retained_wal_bytes": 2590624,
+          "wal_critical_bytes": 171680,
+          "commits": 3,
+          "publications": 3,
+          "published_lsn": "0/24E12F0",
+          "replay_floor": "0/24E12F0",
+          "confirmed_flush_lsn": "0/24E12F0",
+          "cdc_buffer_bytes": 8388608,
+          "reserved_cdc_buffer_bytes": 8388608
+        },
+        "recovered": {
+          "generation": 4,
+          "supervisor_pid": 3521,
+          "service_state": "running",
+          "total_failures": 10,
+          "slot_health": "ready",
+          "slot_active": true,
+          "native_failure": null,
+          "pressure_state": "critical",
+          "recovery_action": "restore publication and check WAL disk headroom immediately",
+          "retained_wal_bytes": 2640328,
+          "wal_critical_bytes": 171680,
+          "commits": 8,
+          "publications": 8,
+          "published_lsn": "0/2545738",
+          "replay_floor": "0/2545738",
+          "confirmed_flush_lsn": "0/2545738",
+          "cdc_buffer_bytes": 8388608,
+          "reserved_cdc_buffer_bytes": 8388608
+        },
+        "recovery_seconds": 4.940731125068851
+      }
+    },
+    "outage": {
+      "path": ".qualification/lake-push-probe-20261220-072521-eae1962e/results.json",
+      "sha256": "598fc123ae965b9a90763e533cc88a41316e2630ea2b45be16f6b1b3e6b9288b",
+      "status": "passed",
+      "checks": 18,
+      "failures": [],
+      "cleanup": 0,
+      "source_commit": "58523e223db67b7d3f21d8074c540177497580a6",
+      "worktree_status": [],
+      "archive_sha256": "3dc9e0b9130a40f129f5274be0f13a87c533d5d678ab3b151893cbab6db5620a",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "installed_archive_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init",
+        "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "14f79e32841a6e396ab071c77b89b1566cf874b1d8544e0f4e13fe110767b777  /usr/local/bin/lake-replication-supervisor",
+        "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ],
+      "native_progress": "{\"published\" : \"0/25561C8\", \"replay_floor\" : \"0/25561C8\", \"confirmed_flush\" : \"0/25561C8\"}",
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:51ffcb8e397dfb4defa3aed008408d86d93e3d8ab2d2ec5c84e7569332e2ad73",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      },
+      "outage": {
+        "before": {
+          "generation": 2,
+          "supervisor_pid": 334,
+          "service_state": "running",
+          "total_failures": 1,
+          "slot_health": "ready",
+          "slot_active": true,
+          "native_failure": null,
+          "pressure_state": "normal",
+          "recovery_action": null,
+          "retained_wal_bytes": 100216,
+          "wal_critical_bytes": null,
+          "commits": 3,
+          "publications": 3,
+          "published_lsn": "0/24E6798",
+          "replay_floor": "0/24E6798",
+          "confirmed_flush_lsn": "0/24E6798",
+          "cdc_buffer_bytes": 8388608,
+          "reserved_cdc_buffer_bytes": 8388608
+        },
+        "unavailable": {
+          "generation": 2,
+          "supervisor_pid": 334,
+          "service_state": "backoff",
+          "total_failures": 2,
+          "slot_health": "ready",
+          "slot_active": false,
+          "native_failure": null,
+          "pressure_state": "critical",
+          "recovery_action": "restore publication and check WAL disk headroom immediately",
+          "retained_wal_bytes": 490232,
+          "wal_critical_bytes": 165752,
+          "commits": 3,
+          "publications": 3,
+          "published_lsn": "0/24E6798",
+          "replay_floor": "0/24E6798",
+          "confirmed_flush_lsn": "0/24E6798",
+          "cdc_buffer_bytes": 8388608,
+          "reserved_cdc_buffer_bytes": 8388608
+        },
+        "recovered": {
+          "generation": 2,
+          "supervisor_pid": 334,
+          "service_state": "running",
+          "total_failures": 2,
+          "slot_health": "ready",
+          "slot_active": true,
+          "native_failure": null,
+          "pressure_state": "critical",
+          "recovery_action": "restore publication and check WAL disk headroom immediately",
+          "retained_wal_bytes": 538696,
+          "wal_critical_bytes": 165752,
+          "commits": 8,
+          "publications": 8,
+          "published_lsn": "0/25490A8",
+          "replay_floor": "0/25490A8",
+          "confirmed_flush_lsn": "0/25490A8",
+          "cdc_buffer_bytes": 8388608,
+          "reserved_cdc_buffer_bytes": 8388608
+        },
+        "recovery_seconds": 1.7858916249824688
+      }
+    },
+    "prelock-contention": {
+      "path": ".qualification/lake-push-probe-20261220-072853-4fcfa3c8/results.json",
+      "sha256": "2b251115e0bfd3a833bf610f6f5e7d7b26b44ef07936a378d5e6d27b4b8a3a36",
+      "status": "passed",
+      "checks": 16,
+      "failures": [],
+      "cleanup": 0,
+      "source_commit": "58523e223db67b7d3f21d8074c540177497580a6",
+      "worktree_status": [],
+      "archive_sha256": "3dc9e0b9130a40f129f5274be0f13a87c533d5d678ab3b151893cbab6db5620a",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "native_prelock_runtime": {
+        "experimental": true,
+        "scope": "Private superuser-only SQL bridge to the existing transaction-scoped native table update lock",
+        "source_before_sha256": "45ac53c795bebd42907cbb3a5f553c81dd901c549fed423903db5752e343c09d",
+        "source_after_sha256": "3fc6400fa227eb069bff9bf86e9505439c0214523ce02ff9b27483685e6c1167",
+        "library_before_sha256": "3ee74ab3e71c025fd09715ea7f90d1656dc24f6080a321086a5d42d4de515fc8",
+        "library_after_sha256": "3e1b666e424141013bbfc1f63757c3f66db5ab29a04edbf3e722638be1f57065"
+      },
+      "installed_archive_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init",
+        "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "14f79e32841a6e396ab071c77b89b1566cf874b1d8544e0f4e13fe110767b777  /usr/local/bin/lake-replication-supervisor",
+        "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ],
+      "installed_native_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct.real",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init"
+      ],
+      "native_progress": "{\"published\" : \"0/24CA968\", \"replay_floor\" : \"0/24CA968\", \"confirmed_flush\" : \"0/24CA968\"}",
+      "final_rows_sha256": {
+        "a": "4767d26e6763d0e774db42578bb5876bdbbb912231bb60b500296c0b9fa0f457",
+        "b": "4767d26e6763d0e774db42578bb5876bdbbb912231bb60b500296c0b9fa0f457"
+      },
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:c2dea700693b2d6b16eda5125cb69acb6f2db3cbf18f0525ebc1af0760e60a20",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      },
+      "native_runtime_library_sha256": [
+        "a389330c196ff3e314bd0f2db73e65f435411cbf6ed36b4520974f5050cc38d4  /usr/lib/postgresql/18/lib/pg_lake.so",
+        "9978153e18af2d8f878ef25a120fee083d82e8680059feaa245f4939ba15c311  /usr/lib/postgresql/18/lib/pg_lake_copy.so",
+        "7c7b882c27c91382117bfc4bf4d43167878dfc7879a5f8846c38d75a34374380  /usr/lib/postgresql/18/lib/pg_lake_engine.so",
+        "9f50d2821ee197d3b8b275d9ed2376b024370ce051162682ddde72b945527ea4  /usr/lib/postgresql/18/lib/pg_lake_iceberg.so",
+        "3e1b666e424141013bbfc1f63757c3f66db5ab29a04edbf3e722638be1f57065  /usr/lib/postgresql/18/lib/pg_lake_table.so"
+      ]
+    },
+    "pressure": {
+      "path": ".qualification/lake-push-probe-20261220-072135-fb43b0cb/results.json",
+      "sha256": "7345cef4e163877d2bd2729eaefef0a761ebc1ee73327cdc2c4f16f747eb8c88",
+      "status": "passed",
+      "checks": 13,
+      "failures": [],
+      "cleanup": 0,
+      "source_commit": "58523e223db67b7d3f21d8074c540177497580a6",
+      "worktree_status": [],
+      "archive_sha256": "3dc9e0b9130a40f129f5274be0f13a87c533d5d678ab3b151893cbab6db5620a",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "installed_archive_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init",
+        "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "14f79e32841a6e396ab071c77b89b1566cf874b1d8544e0f4e13fe110767b777  /usr/local/bin/lake-replication-supervisor",
+        "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ],
+      "native_progress": "{\"published\" : \"0/24E7538\", \"replay_floor\" : \"0/24E7538\", \"confirmed_flush\" : \"0/24E7538\"}",
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:51ffcb8e397dfb4defa3aed008408d86d93e3d8ab2d2ec5c84e7569332e2ad73",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      }
+    },
+    "reader-original": {
+      "path": ".qualification/lake-push-probe-20261220-071719-bca7960e/results.json",
+      "sha256": "2981b9489e1125a7d355f921606612a636ffc5753fe1b8c74c5c55b43793db38",
+      "status": "passed",
+      "checks": 7,
+      "failures": [],
+      "cleanup": 0,
+      "source_commit": "58523e223db67b7d3f21d8074c540177497580a6",
+      "worktree_status": [],
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "reader_snapshot_runtime": {
+        "marker": {
+          "experimental": true,
+          "scope": "Opt-in read-only scan uses caller active statement snapshot; result-relation mutation scans retain fresh snapshots.",
+          "source": "pg_lake_table/src/fdw/snapshot.c",
+          "before_sha256": "39c2f3e4eadfa0b339cc871f8b57a489ae5f35ca5a0c3261c0fff95b77b5f080",
+          "after_sha256": "2aa9c1db46dc6c9b2d1f5ffc106951c6bef0b292146098cb780ba57ea0463db0",
+          "library_before_sha256": "3ee74ab3e71c025fd09715ea7f90d1656dc24f6080a321086a5d42d4de515fc8",
+          "library_after_sha256": "65b5285891511b490ced11f18679b6f49be388f38bd1e0a39a6c26db6c5d08ba"
+        },
+        "table_so_sha256": "65b5285891511b490ced11f18679b6f49be388f38bd1e0a39a6c26db6c5d08ba"
+      },
+      "statement_snapshot_observed": "on",
+      "reader_invariant_passed": true,
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:51ffcb8e397dfb4defa3aed008408d86d93e3d8ab2d2ec5c84e7569332e2ad73",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      }
+    },
+    "reader-smoke": {
+      "path": ".qualification/lake-push-probe-20261220-071736-a561ff28/results.json",
+      "sha256": "58e94382003ed0a42fdd6e7375045db037dba3138fe9b6f103a6fb307afd4680",
+      "status": "passed",
+      "checks": 35,
+      "failures": [],
+      "cleanup": 0,
+      "source_commit": "58523e223db67b7d3f21d8074c540177497580a6",
+      "worktree_status": [],
+      "archive_sha256": "3dc9e0b9130a40f129f5274be0f13a87c533d5d678ab3b151893cbab6db5620a",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "reader_snapshot_runtime": {
+        "experimental": true,
+        "scope": "Opt-in read-only scan uses caller active statement snapshot; result-relation mutation scans retain fresh snapshots.",
+        "source": "pg_lake_table/src/fdw/snapshot.c",
+        "before_sha256": "39c2f3e4eadfa0b339cc871f8b57a489ae5f35ca5a0c3261c0fff95b77b5f080",
+        "after_sha256": "2aa9c1db46dc6c9b2d1f5ffc106951c6bef0b292146098cb780ba57ea0463db0",
+        "library_before_sha256": "3ee74ab3e71c025fd09715ea7f90d1656dc24f6080a321086a5d42d4de515fc8",
+        "library_after_sha256": "65b5285891511b490ced11f18679b6f49be388f38bd1e0a39a6c26db6c5d08ba"
+      },
+      "installed_archive_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init",
+        "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "14f79e32841a6e396ab071c77b89b1566cf874b1d8544e0f4e13fe110767b777  /usr/local/bin/lake-replication-supervisor",
+        "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ],
+      "installed_native_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct.real",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init"
+      ],
+      "native_progress": "{\"published\" : \"0/2ABAF78\", \"replay_floor\" : \"0/2ABAF78\", \"confirmed_flush\" : \"0/2ABAF78\"}",
+      "final_rows_sha256": {
+        "a": "3692c62bc99fca63f6b9807441f9238b4232f2b26d2f355784b5eb3d37c89c35",
+        "b": "0c2fd9dcaab3bb8b2f8ec41335ee058a3f45fa043a4b48e6bba8eaa266a06626"
+      },
+      "deadlock_retries": 0,
+      "maximum_retries_for_one_publication": 0,
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:51ffcb8e397dfb4defa3aed008408d86d93e3d8ab2d2ec5c84e7569332e2ad73",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      },
+      "reader": {
+        "errors": [],
+        "maximum_gap_seconds": 5.00510495796334,
+        "queries": 8,
+        "median_seconds": 0.010156353993806988,
+        "maximum_seconds": 0.016686375020071864
+      },
+      "measurement": {
+        "application_commits": 320,
+        "application_commit_median_seconds": 0.0020143954316154122,
+        "application_commit_p95_seconds": 0.0037788329645991325,
+        "application_commit_p99_seconds": 0.004914458026178181,
+        "write_phase_seconds": 40.000245917006396,
+        "cpu_seconds": {
+          "postgres": 5.069949,
+          "pgduck": 3.238303
+        },
+        "total_database_and_engine_cpu_seconds": 8.308252,
+        "application_transactions_per_second": 7.999950816901094,
+        "post_write_drain_seconds": 0.4195806250208989,
+        "maximum_observed_backlog_transactions": 11,
+        "sampled_peak_pss_kib": {
+          "postgres": 88156,
+          "pgduck": 78736
+        }
+      },
+      "native_runtime_library_sha256": [
+        "a389330c196ff3e314bd0f2db73e65f435411cbf6ed36b4520974f5050cc38d4  /usr/lib/postgresql/18/lib/pg_lake.so",
+        "9978153e18af2d8f878ef25a120fee083d82e8680059feaa245f4939ba15c311  /usr/lib/postgresql/18/lib/pg_lake_copy.so",
+        "7c7b882c27c91382117bfc4bf4d43167878dfc7879a5f8846c38d75a34374380  /usr/lib/postgresql/18/lib/pg_lake_engine.so",
+        "9f50d2821ee197d3b8b275d9ed2376b024370ce051162682ddde72b945527ea4  /usr/lib/postgresql/18/lib/pg_lake_iceberg.so",
+        "65b5285891511b490ced11f18679b6f49be388f38bd1e0a39a6c26db6c5d08ba  /usr/lib/postgresql/18/lib/pg_lake_table.so"
+      ]
+    },
+    "safety": {
+      "path": ".qualification/lake-push-probe-20261220-072214-cc0c1e3f/results.json",
+      "sha256": "d18729240b220aceac4146aee87e9d2921d7f99d157be40e452d78f06818c0d8",
+      "status": "passed",
+      "checks": 8,
+      "failures": [],
+      "cleanup": 0,
+      "source_commit": "58523e223db67b7d3f21d8074c540177497580a6",
+      "worktree_status": [],
+      "archive_sha256": "3dc9e0b9130a40f129f5274be0f13a87c533d5d678ab3b151893cbab6db5620a",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "installed_archive_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init",
+        "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "14f79e32841a6e396ab071c77b89b1566cf874b1d8544e0f4e13fe110767b777  /usr/local/bin/lake-replication-supervisor",
+        "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ],
+      "native_progress": "{\"published\" : \"0/24E19B0\", \"replay_floor\" : \"0/24E19B0\", \"confirmed_flush\" : \"0/24E19B0\"}",
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:51ffcb8e397dfb4defa3aed008408d86d93e3d8ab2d2ec5c84e7569332e2ad73",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      }
+    },
+    "snapshot-budget": {
+      "path": ".qualification/lake-push-probe-20261220-071938-efa01dbf/results.json",
+      "sha256": "8c0873b2301fab7e37021470b6a3a08a203752f1826b189aceb01772d73ea2d2",
+      "status": "passed",
+      "checks": 11,
+      "failures": [],
+      "cleanup": 0,
+      "source_commit": "58523e223db67b7d3f21d8074c540177497580a6",
+      "worktree_status": [],
+      "archive_sha256": "3dc9e0b9130a40f129f5274be0f13a87c533d5d678ab3b151893cbab6db5620a",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "installed_archive_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init",
+        "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "14f79e32841a6e396ab071c77b89b1566cf874b1d8544e0f4e13fe110767b777  /usr/local/bin/lake-replication-supervisor",
+        "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ],
+      "native_progress": "{\"published\" : \"0/24F8240\", \"replay_floor\" : \"0/24F8240\", \"confirmed_flush\" : \"0/24F8240\"}",
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:51ffcb8e397dfb4defa3aed008408d86d93e3d8ab2d2ec5c84e7569332e2ad73",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      }
+    },
+    "wal-monitor": {
+      "path": ".qualification/lake-push-probe-20261220-071907-de7cddeb/results.json",
+      "sha256": "1e39f55fcf4d645c083bbaf1db2ae84798b7a12a1640b97c81627e845bd78887",
+      "status": "passed",
+      "checks": 13,
+      "failures": [],
+      "cleanup": 0,
+      "source_commit": "58523e223db67b7d3f21d8074c540177497580a6",
+      "worktree_status": [],
+      "archive_sha256": "3dc9e0b9130a40f129f5274be0f13a87c533d5d678ab3b151893cbab6db5620a",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "installed_archive_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init",
+        "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "14f79e32841a6e396ab071c77b89b1566cf874b1d8544e0f4e13fe110767b777  /usr/local/bin/lake-replication-supervisor",
+        "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ],
+      "native_progress": "{\"published\" : \"0/24E6C90\", \"replay_floor\" : \"0/24E6C90\", \"confirmed_flush\" : \"0/24E6C90\"}",
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:51ffcb8e397dfb4defa3aed008408d86d93e3d8ab2d2ec5c84e7569332e2ad73",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      }
+    },
+    "soak-repeat-interrupted": {
+      "path": ".qualification/lake-push-probe-20261220-082948-e8a38a80/results.json",
+      "sha256": "075a135cc14644bfe25a4c26388a5f079d6b6ee896d91ac3a048f618de3f3f92",
+      "status": "interrupted",
+      "checks": 7,
+      "failures": [],
+      "cleanup": 0,
+      "source_commit": "58523e223db67b7d3f21d8074c540177497580a6",
+      "worktree_status": [],
+      "archive_sha256": "3dc9e0b9130a40f129f5274be0f13a87c533d5d678ab3b151893cbab6db5620a",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "reader_snapshot_runtime": {
+        "experimental": true,
+        "scope": "Opt-in read-only scan uses caller active statement snapshot; result-relation mutation scans retain fresh snapshots.",
+        "source": "pg_lake_table/src/fdw/snapshot.c",
+        "before_sha256": "39c2f3e4eadfa0b339cc871f8b57a489ae5f35ca5a0c3261c0fff95b77b5f080",
+        "after_sha256": "2aa9c1db46dc6c9b2d1f5ffc106951c6bef0b292146098cb780ba57ea0463db0",
+        "library_before_sha256": "3ee74ab3e71c025fd09715ea7f90d1656dc24f6080a321086a5d42d4de515fc8",
+        "library_after_sha256": "65b5285891511b490ced11f18679b6f49be388f38bd1e0a39a6c26db6c5d08ba"
+      },
+      "installed_archive_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init",
+        "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "14f79e32841a6e396ab071c77b89b1566cf874b1d8544e0f4e13fe110767b777  /usr/local/bin/lake-replication-supervisor",
+        "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ],
+      "installed_native_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct.real",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init"
+      ],
+      "native_progress": "{\"published\" : \"0/24C1980\", \"replay_floor\" : \"0/24C1980\", \"confirmed_flush\" : \"0/24C1980\"}",
+      "deadlock_retries": 0,
+      "maximum_retries_for_one_publication": 0,
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:51ffcb8e397dfb4defa3aed008408d86d93e3d8ab2d2ec5c84e7569332e2ad73",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      },
+      "reader": {
+        "errors": [],
+        "queries": 12,
+        "median_seconds": 0.01428841648157686,
+        "maximum_seconds": 0.020435042097233236
+      },
+      "measurement": {},
+      "native_runtime_library_sha256": [
+        "a389330c196ff3e314bd0f2db73e65f435411cbf6ed36b4520974f5050cc38d4  /usr/lib/postgresql/18/lib/pg_lake.so",
+        "9978153e18af2d8f878ef25a120fee083d82e8680059feaa245f4939ba15c311  /usr/lib/postgresql/18/lib/pg_lake_copy.so",
+        "7c7b882c27c91382117bfc4bf4d43167878dfc7879a5f8846c38d75a34374380  /usr/lib/postgresql/18/lib/pg_lake_engine.so",
+        "9f50d2821ee197d3b8b275d9ed2376b024370ce051162682ddde72b945527ea4  /usr/lib/postgresql/18/lib/pg_lake_iceberg.so",
+        "65b5285891511b490ced11f18679b6f49be388f38bd1e0a39a6c26db6c5d08ba  /usr/lib/postgresql/18/lib/pg_lake_table.so"
+      ],
+      "reason": "Duplicate launch interrupted by the integrator before the latency arm."
+    },
+    "soak": {
+      "path": ".qualification/lake-push-probe-20261220-072919-9ed48785/results.json",
+      "sha256": "0b88bd3da80d756627972a9fd1d8300b55b6251cc885bf15e97c681c16088064",
+      "status": "passed",
+      "checks": 35,
+      "cleanup": 0,
+      "source_commit": "58523e223db67b7d3f21d8074c540177497580a6",
+      "archive_sha256": "3dc9e0b9130a40f129f5274be0f13a87c533d5d678ab3b151893cbab6db5620a",
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:51ffcb8e397dfb4defa3aed008408d86d93e3d8ab2d2ec5c84e7569332e2ad73",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      },
+      "reader_snapshot_runtime": {
+        "experimental": true,
+        "scope": "Opt-in read-only scan uses caller active statement snapshot; result-relation mutation scans retain fresh snapshots.",
+        "source": "pg_lake_table/src/fdw/snapshot.c",
+        "before_sha256": "39c2f3e4eadfa0b339cc871f8b57a489ae5f35ca5a0c3261c0fff95b77b5f080",
+        "after_sha256": "2aa9c1db46dc6c9b2d1f5ffc106951c6bef0b292146098cb780ba57ea0463db0",
+        "library_before_sha256": "3ee74ab3e71c025fd09715ea7f90d1656dc24f6080a321086a5d42d4de515fc8",
+        "library_after_sha256": "65b5285891511b490ced11f18679b6f49be388f38bd1e0a39a6c26db6c5d08ba"
+      },
+      "transaction_count": 28800,
+      "reader_queries": 717,
+      "reader_median_seconds": 0.017691500019282103,
+      "reader_maximum_seconds": 0.07326537498738617,
+      "reader_maximum_gap_seconds": 5.0101353749632835,
+      "write_seconds": 3600.000332833035,
+      "drain_seconds": 1.0662560829659924,
+      "maximum_observed_backlog_transactions": 58,
+      "combined_cpu_seconds": 1351.791089,
+      "client_median_seconds": 0.0022900630719959736,
+      "client_p99_seconds": 0.00698999990709126,
+      "wal_generated_bytes": 558304408,
+      "deadlock_retries": 0,
+      "maintenance_events": 300,
+      "oom_kills": {
+        "postgres": 0,
+        "pgduck": 0
+      },
+      "native_progress": {
+        "published": "0/23923BB8",
+        "replay_floor": "0/23923BB8",
+        "confirmed_flush": "0/23923BB8"
+      },
+      "final_rows_sha256": {
+        "a": "36710e062d97b4e3649b3c2bbbf9916630c884737f070fc8abf20dc45e65bcb2",
+        "b": "8748356acacf6b40e46d58e5c28387483408db94be7c5b8b3b9657747454597a"
+      }
+    }
+  },
+  "retained_failures": {
+    "initial_retry_exhaustion": {
+      "path": ".qualification/lake-push-probe-20261220-070126-5be1c848/results.json",
+      "sha256": "c7adb6bf9679c1e5c51b3aaebf1dc760129facec4d1ea51ea59fa91b2ca74f81",
+      "status": "error",
+      "checks": 14,
+      "failures": [
+        {
+          "name": "eight retries and the final failure are recorded",
+          "actual": 8,
+          "expected": 9,
+          "passed": false
+        }
+      ],
+      "cleanup": 0,
+      "source_commit": "0d5157a169ccccd680c59a213078990e5259e953",
+      "worktree_status": [],
+      "archive_sha256": "fa708c7d0b067afb6b6e6cd94196694a642504f2680ca70e0b95d31beef12e22",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "error": "eight retries and the final failure are recorded: 8 != 9",
+      "native_progress": "{\"published\" : \"0/24E5AF8\", \"replay_floor\" : \"0/24E5AF8\", \"confirmed_flush\" : \"0/24E5AF8\"}",
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:08fcf26c771d16dac420434856d231a08653b9b5ad1aa1e5a48537f40ef15d95",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      },
+      "outage": {
+        "before": {
+          "generation": 2,
+          "supervisor_pid": 357,
+          "service_state": "running",
+          "total_failures": 1,
+          "slot_health": "ready",
+          "slot_active": true,
+          "native_failure": null,
+          "pressure_state": "normal",
+          "recovery_action": null,
+          "retained_wal_bytes": 99888,
+          "wal_critical_bytes": null,
+          "commits": 3,
+          "publications": 3,
+          "published_lsn": "0/24E5AF8",
+          "replay_floor": "0/24E5AF8",
+          "confirmed_flush_lsn": "0/24E5AF8",
+          "cdc_buffer_bytes": 8388608,
+          "reserved_cdc_buffer_bytes": 8388608
+        },
+        "unavailable": {
+          "generation": 2,
+          "supervisor_pid": null,
+          "service_state": "error",
+          "total_failures": 9,
+          "slot_health": "ready",
+          "slot_active": false,
+          "native_failure": "retry_exhausted",
+          "pressure_state": "critical",
+          "recovery_action": "restore the failed dependency, verify slot health, then disable and enable",
+          "retained_wal_bytes": 2555536,
+          "wal_critical_bytes": 165424,
+          "commits": 3,
+          "publications": 3,
+          "published_lsn": "0/24E5AF8",
+          "replay_floor": "0/24E5AF8",
+          "confirmed_flush_lsn": "0/24E5AF8",
+          "cdc_buffer_bytes": 8388608,
+          "reserved_cdc_buffer_bytes": 8388608
+        }
+      }
+    },
+    "existing_schema_bootstrap": {
+      "path": ".qualification/lake-push-probe-20261220-071307-d6579f2f/results.json",
+      "sha256": "7782ab7c1905abecbe283a900a52ed0923cb765df2b5bb990b259443615ce422",
+      "status": "error",
+      "checks": 3,
+      "failures": [],
+      "cleanup": 0,
+      "source_commit": "9a6ac080a7eb6ce5a7cf929a5dc5031ca30c58f8",
+      "worktree_status": [],
+      "archive_sha256": "d13ac76c7207d36a572561b145fd92024d42f9609e15d7f433b9d53df4130813",
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "error": "local mirror timed out: 'f' != 't'",
+      "reader_snapshot_runtime": {
+        "experimental": true,
+        "scope": "Opt-in read-only scan uses caller active statement snapshot; result-relation mutation scans retain fresh snapshots.",
+        "source": "pg_lake_table/src/fdw/snapshot.c",
+        "before_sha256": "39c2f3e4eadfa0b339cc871f8b57a489ae5f35ca5a0c3261c0fff95b77b5f080",
+        "after_sha256": "2aa9c1db46dc6c9b2d1f5ffc106951c6bef0b292146098cb780ba57ea0463db0",
+        "library_before_sha256": "3ee74ab3e71c025fd09715ea7f90d1656dc24f6080a321086a5d42d4de515fc8",
+        "library_after_sha256": "65b5285891511b490ced11f18679b6f49be388f38bd1e0a39a6c26db6c5d08ba"
+      },
+      "installed_native_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct.real",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init"
+      ],
+      "deadlock_retries": 0,
+      "maximum_retries_for_one_publication": 0,
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": "sha256:105e72d6e4f421c0f5c3f155600d4900d724c97527c0109481be74be256b35a8",
+        "PUSH_STORAGE_IMAGE": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "PUSH_STORAGE_INIT_IMAGE": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      },
+      "reader": {
+        "errors": [],
+        "queries": 0
+      },
+      "native_runtime_library_sha256": [
+        "a389330c196ff3e314bd0f2db73e65f435411cbf6ed36b4520974f5050cc38d4  /usr/lib/postgresql/18/lib/pg_lake.so",
+        "9978153e18af2d8f878ef25a120fee083d82e8680059feaa245f4939ba15c311  /usr/lib/postgresql/18/lib/pg_lake_copy.so",
+        "7c7b882c27c91382117bfc4bf4d43167878dfc7879a5f8846c38d75a34374380  /usr/lib/postgresql/18/lib/pg_lake_engine.so",
+        "9f50d2821ee197d3b8b275d9ed2376b024370ce051162682ddde72b945527ea4  /usr/lib/postgresql/18/lib/pg_lake_iceberg.so",
+        "65b5285891511b490ced11f18679b6f49be388f38bd1e0a39a6c26db6c5d08ba  /usr/lib/postgresql/18/lib/pg_lake_table.so"
+      ]
+    },
+    "original_runtime_split_read": {
+      "path": ".qualification/lake-push-probe-20261219-224856-1cdb25b7/results.json",
+      "sha256": "5df79e6e91c491aead6ead8c51f5643b4781caf0e5a5bee9c3b213737e2145aa",
+      "source_commit": "1102ca035aecdc3b92f1e7c698b9a5bf36a69b68",
+      "reader_invariant_passed": false,
+      "fixture_status": "passed",
+      "reader_snapshot_runtime": {
+        "marker": null,
+        "table_so_sha256": "3ee74ab3e71c025fd09715ea7f90d1656dc24f6080a321086a5d42d4de515fc8"
+      },
+      "cleanup": 0
+    }
+  },
+  "installed_matrix": {
+    "fixtures": 17,
+    "assertions": 236
+  },
+  "offline_logs": {
+    "check": {
+      "path": "/private/tmp/lake-m3-58523e2/check.log",
+      "sha256": "db821e3e65e9fab2dbbf4772993233b99308ac42db0274c4f7c229794a33d8e9"
+    },
+    "rust": {
+      "path": "/private/tmp/lake-m3-58523e2/rust.log",
+      "sha256": "7f9400883d781112b94510f166549ac8e98ceaa5974c84d08b77099d1a4d6812"
+    }
+  },
+  "_retention": {
+    "availability": "Local only. Raw fixture projects live under the repository .qualification directory."
+  }
+}

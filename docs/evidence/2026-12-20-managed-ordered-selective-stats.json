@@ -1,0 +1,703 @@
+{
+  "_retention": {
+    "availability": "Local only",
+    "fixture_worktree": "/private/tmp/lake-direct-schema-53a21f7"
+  },
+  "scope": "Private selective statistics fixed 32-commit ordered replay",
+  "runtime": {
+    "source_commit": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+    "archive_source_revision": "53a21f76b94795ffa92c2ae159c9b15ed4ce07eb",
+    "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+    "postgresql_version": "18.6 (Debian 18.6-1.pgdg12+2)",
+    "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+    "images": {
+      "PUSH_PG_LAKE_IMAGE": {
+        "reference": "lake-local-iceberg:managed-ordered-selective-53a21f7",
+        "id": "sha256:9704012d3b1174d14dcd90a23d827829567b82ec0df8b1c97a89368399a8ae49",
+        "architecture": "arm64",
+        "digests": [
+          "lake-local-iceberg@sha256:9704012d3b1174d14dcd90a23d827829567b82ec0df8b1c97a89368399a8ae49"
+        ]
+      },
+      "PUSH_STORAGE_IMAGE": {
+        "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "architecture": "arm64",
+        "digests": [
+          "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+        ]
+      },
+      "PUSH_STORAGE_INIT_IMAGE": {
+        "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+        "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+        "architecture": "arm64",
+        "digests": [
+          "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+        ]
+      }
+    },
+    "installed_archive_binary_sha256": [
+      "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+      "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init",
+      "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+      "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+      "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+      "ff9e20766a7600102219207fcf97df5b3280c51415eba0ef119e18584a42e8f1  /usr/local/bin/lake-replication-supervisor",
+      "6c674c112419e48775391fdfcd762f8fce65649677b358a7af1b301b4a1c4762  /usr/lib/postgresql/18/lib/lake_replication.so"
+    ],
+    "native_runtime_library_sha256": [
+      "a389330c196ff3e314bd0f2db73e65f435411cbf6ed36b4520974f5050cc38d4  /usr/lib/postgresql/18/lib/pg_lake.so",
+      "9978153e18af2d8f878ef25a120fee083d82e8680059feaa245f4939ba15c311  /usr/lib/postgresql/18/lib/pg_lake_copy.so",
+      "a5e01e9615517f98f04a1d2eef87fb1c59ee7a559b6ea1b2c910be6c164bb81f  /usr/lib/postgresql/18/lib/pg_lake_engine.so",
+      "607b796f36401b8cc0140b43bd194d38b6e32de6f0002b44fb5675e7ea3e9b0c  /usr/lib/postgresql/18/lib/pg_lake_iceberg.so",
+      "f70b16fe71109e39f13cf77ce47667a255e735377b9332aff1af38c1af3e79a2  /usr/lib/postgresql/18/lib/pg_lake_table.so"
+    ],
+    "files_sha256": {
+      "tests/local_iceberg/managed_ordered_selective_stats.py": "5f6f5ea36077bb0091c61e3e1d38cf0c7d089608b47dfdd9845faaf3e24f28f4",
+      "tests/local_iceberg/managed_ordered_replay.py": "525e8d41f0282303f046b7a51c9394005b9182336093f6497ab174f5fbb3a481",
+      "experiments/wal_direct/managed_selective_stats/Dockerfile": "7b737332d0ed90552d3327c4dbc6218fcef013be2c36cb8009832316dd4932fc",
+      "experiments/wal_direct/managed_selective_stats/README.md": "334fdf65b0f52e36eeebabc34ee628ac9245534b5ccdfa3d69201a8a0a1fcae2",
+      "experiments/wal_direct/managed_selective_stats/check_source.py": "f9aa7f9bd9aa145fba1983ca33033d091dcc78e3b18961d3353e0516fc5a4e46",
+      "experiments/wal_direct/managed_selective_stats/compare_selection.py": "2dfd5eb28530e16c4f9eaceb2bd14114f4146ed3898e51b26cbd04f5e44cf7b5",
+      "experiments/wal_direct/managed_selective_stats/port.py": "a77308379797fefe27084d0463d31b49d79c77f0f3edbb830aea651ac1786a72"
+    },
+    "stage_runtime": {
+      "upstream": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "base_libraries": {
+        "pg_lake_engine": "7c7b882c27c91382117bfc4bf4d43167878dfc7879a5f8846c38d75a34374380",
+        "pg_lake_table": "eb6a2c526eb7a60fdb3bc6ca2ed7661d5ba5d3c45afdd686795af5f858016792",
+        "pg_lake_iceberg": "607b796f36401b8cc0140b43bd194d38b6e32de6f0002b44fb5675e7ea3e9b0c"
+      },
+      "patchset": {
+        "patchset": "lake-replication-local-catalog-v2",
+        "upstream_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+        "patch_sha256": "8d8327bed781859cba559cc834878b3f3f58058859372ad3ef3dc7f1c8208533",
+        "state": "after",
+        "manifest_sha256": "f88f089a73c68cdf74a42f9d45fdb24b5fcb7597373eb0580c7818c187e0f631",
+        "postgres_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2)",
+        "libraries": {
+          "pg_lake_iceberg": "607b796f36401b8cc0140b43bd194d38b6e32de6f0002b44fb5675e7ea3e9b0c",
+          "pg_lake_table": "eb6a2c526eb7a60fdb3bc6ca2ed7661d5ba5d3c45afdd686795af5f858016792"
+        }
+      },
+      "libraries": {
+        "pg_lake_engine": "a5e01e9615517f98f04a1d2eef87fb1c59ee7a559b6ea1b2c910be6c164bb81f",
+        "pg_lake_table": "f70b16fe71109e39f13cf77ce47667a255e735377b9332aff1af38c1af3e79a2",
+        "pg_lake_iceberg": "607b796f36401b8cc0140b43bd194d38b6e32de6f0002b44fb5675e7ea3e9b0c"
+      },
+      "sources": {
+        "pg_lake_engine/src/csv/csv_writer.c": {
+          "before": "b8b0e5b25f8a834f91b0a9c1f04251d0db5501d1bc1aa3800c6f95d2285e32fd",
+          "after": "5d588a08be11016fe36451f52f009d61370eef36ec3035fc99b93acf27891901"
+        },
+        "pg_lake_table/src/fdw/data_files_catalog.c": {
+          "before": "af8189311e0db7e5bc6f94770ea75db1dcad1145c1379696d111f88b21b02538",
+          "after": "7881e9879ced3a4868dda967cb71e329c81793eb339442269cc252780f50c6ef"
+        },
+        "pg_lake_table/src/fdw/writable_table.c": {
+          "before": "45ac53c795bebd42907cbb3a5f553c81dd901c549fed423903db5752e343c09d",
+          "after": "025f3014205581669bb9a21e580a188464bc6288a9ff11124366395cdad97a1b"
+        }
+      },
+      "instrumentation_inputs": {
+        "instrument.py": "93791022859820b760990f382cb5719739eec9de0e827b81fa02914314a8991d",
+        "registry.c": "aee555a110f3bee4e4893b538e6bd490db377dcb9343f42297998c266f26dbe2",
+        "profile.h": "a6576925fd9a280b48334aabb88c0edf0aabf0bd9d35308f1958f921275d52ba"
+      },
+      "managed_selective_stats": {
+        "base_table": "05fb1a62c7822b2a39533a7e856f18a8d0327f280e004d247e5421dd51affce2",
+        "legacy_source": "3b37b3407b66816068b1f3b5ad44a5490662a4187095e1ebdfb198dc501611da",
+        "adapter_sha256": "a77308379797fefe27084d0463d31b49d79c77f0f3edbb830aea651ac1786a72",
+        "sources": {
+          "pg_lake_table/src/fdw/data_files_catalog.c": {
+            "before": "7881e9879ced3a4868dda967cb71e329c81793eb339442269cc252780f50c6ef",
+            "after": "6c475a2a0e9f70c3a9ccd7007cee26e42f6f0e8c13fb971b7ff601bfebf3a462"
+          },
+          "pg_lake_table/src/fdw/data_file_pruning.c": {
+            "before": "91afd9dfeec1693cd3cb0622f04dff5015d465f14a4901ed1db7a1ba33169ecb",
+            "after": "00db538515eebf9b68bff781f78b7fd945b86119200fd687fde0170a8b3cf2f1"
+          },
+          "pg_lake_table/src/fdw/snapshot.c": {
+            "before": "3593c77ffff95728aef79a384869c2e887e6ba2cdc9396069bc18ce24a6b734f",
+            "after": "ea9f6c26c179f0790507260fb7a60767441c64ac1831e7f45ef4a3c60a5bd5de"
+          }
+        }
+      }
+    },
+    "publication_bounds": {
+      "interval_ms": 1000,
+      "transactions": 32,
+      "rows": 4096,
+      "bytes": 8388608
+    },
+    "workload": {
+      "transactions": 288,
+      "rows_per_table_per_transaction": 4,
+      "transaction_interval_seconds": 0.125,
+      "text_bytes": 256
+    },
+    "aged_batches": 8
+  },
+  "first_build": {
+    "status": "failed",
+    "reason": "New declaration preceded the List and Snapshot includes",
+    "raw_log": {
+      "path": "/private/tmp/lake-m3-next/ordered-build-first.log",
+      "sha256": "c54b0958d66bfbc4c8fb93587b4ad7e56e0f7ecbcd1e50531a19a7097e1360b7"
+    }
+  },
+  "passing_build_log": {
+    "path": "/private/tmp/lake-m3-next/ordered-build.log",
+    "sha256": "5018fac575690c610ff10e88e792c06017d04c7812ad075a5a62d0cce069eea6"
+  },
+  "runs": {
+    "forward-off": {
+      "selection": "off",
+      "projection_traces": [
+        [
+          0,
+          16
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          0,
+          16
+        ],
+        [
+          0,
+          16
+        ],
+        [
+          0,
+          16
+        ]
+      ],
+      "project": "lake-push-probe-20261220-170723-9466acc0",
+      "arm": "idle",
+      "stage_counters": true,
+      "wall_s": 2.902340209,
+      "backend_cpu_s": 1.048816326,
+      "stages": [
+        {
+          "name": "catalog_load",
+          "calls": 128,
+          "amount": 69696,
+          "wall_seconds": 0.567359758,
+          "backend_cpu_seconds": 0.567094708,
+          "self_wall_seconds": 0.567359758,
+          "self_backend_cpu_seconds": 0.567094708
+        },
+        {
+          "name": "native_table_lock",
+          "calls": 128,
+          "amount": 128,
+          "wall_seconds": 0.00032646,
+          "backend_cpu_seconds": 0.000161415,
+          "self_wall_seconds": 0.00032646,
+          "self_backend_cpu_seconds": 0.000161415
+        },
+        {
+          "name": "catalog_load_read_only",
+          "calls": 2,
+          "amount": 1152,
+          "wall_seconds": 0.00063775,
+          "backend_cpu_seconds": 0.000634541,
+          "self_wall_seconds": 0.00063775,
+          "self_backend_cpu_seconds": 0.000634541
+        }
+      ],
+      "class_101_wait_observed": null,
+      "deadlock_retries": 0,
+      "files_after": [
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 0,
+          "files": 576,
+          "physical_rows": 866,
+          "deleted_rows": 0,
+          "bytes": 781807
+        },
+        {
+          "table_name": "iceberg_mirror.b",
+          "content": 0,
+          "files": 576,
+          "physical_rows": 866,
+          "deleted_rows": 0,
+          "bytes": 781807
+        }
+      ],
+      "vacuum_observed_s": null,
+      "raw_result": {
+        "path": "/private/tmp/lake-direct-schema-53a21f7/.qualification/lake-push-probe-20261220-170723-9466acc0/results.json",
+        "sha256": "ba0b2d42bd4e62354be4ad1c9a14501e30fa4a3712972af6be1d121f32878fcc"
+      },
+      "status": "passed",
+      "checks": 40,
+      "cleanup_returncode": 0,
+      "files_before": {
+        "current_files": [
+          {
+            "table_name": "iceberg_mirror.a",
+            "content": 0,
+            "files": 512,
+            "physical_rows": 770,
+            "deleted_rows": 0,
+            "bytes": 694831
+          },
+          {
+            "table_name": "iceberg_mirror.b",
+            "content": 0,
+            "files": 512,
+            "physical_rows": 770,
+            "deleted_rows": 0,
+            "bytes": 694831
+          }
+        ],
+        "catalog_bytes": {
+          "lake_iceberg.namespace_properties": 16384,
+          "lake_iceberg.tables_external": 16384,
+          "lake_iceberg.tables_internal": 32768,
+          "lake_table.row_id_mappings": 24576,
+          "lake_table.deletion_file_map": 24576,
+          "lake_table.partition_specs": 24576,
+          "lake_table.partition_fields": 16384,
+          "lake_table.field_id_mappings": 32768,
+          "lake_table.files": 917504,
+          "lake_table.data_file_partition_values": 24576,
+          "lake_table.data_file_column_stats": 2179072
+        },
+        "file_catalog_stats": {
+          "n_live_tup": 1024,
+          "n_dead_tup": 1020,
+          "seq_scan": 2,
+          "idx_scan": 8706
+        }
+      },
+      "receipt": {
+        "commits": 288,
+        "publications": 9,
+        "published": "0/39D5638",
+        "replay": "0/39D5638",
+        "confirmed": "0/39D5638"
+      },
+      "final_rows_sha256": {
+        "a": "0fffc45840a9bfb4c81258a3a7062a0ce9fab7f33d86b316fc02a988adb8a710",
+        "b": "285855c168f5aecc343c961624242481ee393c858e6f569d9058713af99842cb"
+      }
+    },
+    "forward-on": {
+      "selection": "on",
+      "projection_traces": [
+        [
+          0,
+          16
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          0,
+          16
+        ],
+        [
+          0,
+          16
+        ],
+        [
+          0,
+          16
+        ]
+      ],
+      "project": "lake-push-probe-20261220-170819-97537f7e",
+      "arm": "idle",
+      "stage_counters": true,
+      "wall_s": 2.561402334,
+      "backend_cpu_s": 0.885819518,
+      "stages": [
+        {
+          "name": "catalog_load",
+          "calls": 128,
+          "amount": 69696,
+          "wall_seconds": 0.421409665,
+          "backend_cpu_seconds": 0.421285539,
+          "self_wall_seconds": 0.421409665,
+          "self_backend_cpu_seconds": 0.421285539
+        },
+        {
+          "name": "native_table_lock",
+          "calls": 128,
+          "amount": 128,
+          "wall_seconds": 0.000293621,
+          "backend_cpu_seconds": 0.000141879,
+          "self_wall_seconds": 0.000293621,
+          "self_backend_cpu_seconds": 0.000141879
+        },
+        {
+          "name": "catalog_load_read_only",
+          "calls": 2,
+          "amount": 1152,
+          "wall_seconds": 0.000569416,
+          "backend_cpu_seconds": 0.000567083,
+          "self_wall_seconds": 0.000569416,
+          "self_backend_cpu_seconds": 0.000567083
+        }
+      ],
+      "class_101_wait_observed": null,
+      "deadlock_retries": 0,
+      "files_after": [
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 0,
+          "files": 576,
+          "physical_rows": 866,
+          "deleted_rows": 0,
+          "bytes": 781807
+        },
+        {
+          "table_name": "iceberg_mirror.b",
+          "content": 0,
+          "files": 576,
+          "physical_rows": 866,
+          "deleted_rows": 0,
+          "bytes": 781807
+        }
+      ],
+      "vacuum_observed_s": null,
+      "raw_result": {
+        "path": "/private/tmp/lake-direct-schema-53a21f7/.qualification/lake-push-probe-20261220-170819-97537f7e/results.json",
+        "sha256": "1ed5f38b778e230ac4c06f0342d8e5ef7d13fcde2b3c6317058f60e306bea2c9"
+      },
+      "status": "passed",
+      "checks": 40,
+      "cleanup_returncode": 0,
+      "files_before": {
+        "current_files": [
+          {
+            "table_name": "iceberg_mirror.a",
+            "content": 0,
+            "files": 512,
+            "physical_rows": 770,
+            "deleted_rows": 0,
+            "bytes": 694831
+          },
+          {
+            "table_name": "iceberg_mirror.b",
+            "content": 0,
+            "files": 512,
+            "physical_rows": 770,
+            "deleted_rows": 0,
+            "bytes": 694831
+          }
+        ],
+        "catalog_bytes": {
+          "lake_iceberg.namespace_properties": 16384,
+          "lake_iceberg.tables_external": 16384,
+          "lake_iceberg.tables_internal": 32768,
+          "lake_table.row_id_mappings": 24576,
+          "lake_table.deletion_file_map": 24576,
+          "lake_table.partition_specs": 24576,
+          "lake_table.partition_fields": 16384,
+          "lake_table.field_id_mappings": 32768,
+          "lake_table.files": 917504,
+          "lake_table.data_file_partition_values": 24576,
+          "lake_table.data_file_column_stats": 2154496
+        },
+        "file_catalog_stats": {
+          "n_live_tup": 1024,
+          "n_dead_tup": 1020,
+          "seq_scan": 2,
+          "idx_scan": 8706
+        }
+      },
+      "receipt": {
+        "commits": 288,
+        "publications": 9,
+        "published": "0/39DB6A0",
+        "replay": "0/39DB6A0",
+        "confirmed": "0/39DB6A0"
+      },
+      "final_rows_sha256": {
+        "a": "0fffc45840a9bfb4c81258a3a7062a0ce9fab7f33d86b316fc02a988adb8a710",
+        "b": "285855c168f5aecc343c961624242481ee393c858e6f569d9058713af99842cb"
+      }
+    },
+    "reverse-off": {
+      "selection": "off",
+      "projection_traces": [
+        [
+          0,
+          16
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          0,
+          16
+        ],
+        [
+          0,
+          16
+        ],
+        [
+          0,
+          16
+        ]
+      ],
+      "project": "lake-push-probe-20261220-171022-99e280db",
+      "arm": "idle",
+      "stage_counters": true,
+      "wall_s": 2.732137251,
+      "backend_cpu_s": 1.010982734,
+      "stages": [
+        {
+          "name": "catalog_load",
+          "calls": 128,
+          "amount": 69696,
+          "wall_seconds": 0.547537749,
+          "backend_cpu_seconds": 0.54744829,
+          "self_wall_seconds": 0.547537749,
+          "self_backend_cpu_seconds": 0.54744829
+        },
+        {
+          "name": "native_table_lock",
+          "calls": 128,
+          "amount": 128,
+          "wall_seconds": 0.000307208,
+          "backend_cpu_seconds": 0.000154837,
+          "self_wall_seconds": 0.000307208,
+          "self_backend_cpu_seconds": 0.000154837
+        },
+        {
+          "name": "catalog_load_read_only",
+          "calls": 2,
+          "amount": 1152,
+          "wall_seconds": 0.000574083,
+          "backend_cpu_seconds": 0.000571792,
+          "self_wall_seconds": 0.000574083,
+          "self_backend_cpu_seconds": 0.000571792
+        }
+      ],
+      "class_101_wait_observed": null,
+      "deadlock_retries": 0,
+      "files_after": [
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 0,
+          "files": 576,
+          "physical_rows": 866,
+          "deleted_rows": 0,
+          "bytes": 781807
+        },
+        {
+          "table_name": "iceberg_mirror.b",
+          "content": 0,
+          "files": 576,
+          "physical_rows": 866,
+          "deleted_rows": 0,
+          "bytes": 781807
+        }
+      ],
+      "vacuum_observed_s": null,
+      "raw_result": {
+        "path": "/private/tmp/lake-direct-schema-53a21f7/.qualification/lake-push-probe-20261220-171022-99e280db/results.json",
+        "sha256": "b04aaac5d2ae1470eb0467a44173b8c387fbd12b8eded84eba8b96d455f5c099"
+      },
+      "status": "passed",
+      "checks": 40,
+      "cleanup_returncode": 0,
+      "files_before": {
+        "current_files": [
+          {
+            "table_name": "iceberg_mirror.a",
+            "content": 0,
+            "files": 512,
+            "physical_rows": 770,
+            "deleted_rows": 0,
+            "bytes": 694831
+          },
+          {
+            "table_name": "iceberg_mirror.b",
+            "content": 0,
+            "files": 512,
+            "physical_rows": 770,
+            "deleted_rows": 0,
+            "bytes": 694831
+          }
+        ],
+        "catalog_bytes": {
+          "lake_iceberg.namespace_properties": 16384,
+          "lake_iceberg.tables_external": 16384,
+          "lake_iceberg.tables_internal": 32768,
+          "lake_table.row_id_mappings": 24576,
+          "lake_table.deletion_file_map": 24576,
+          "lake_table.partition_specs": 24576,
+          "lake_table.partition_fields": 16384,
+          "lake_table.field_id_mappings": 32768,
+          "lake_table.files": 925696,
+          "lake_table.data_file_partition_values": 24576,
+          "lake_table.data_file_column_stats": 2129920
+        },
+        "file_catalog_stats": {
+          "n_live_tup": 1024,
+          "n_dead_tup": 1020,
+          "seq_scan": 2,
+          "idx_scan": 8706
+        }
+      },
+      "receipt": {
+        "commits": 288,
+        "publications": 9,
+        "published": "0/39CFDA0",
+        "replay": "0/39CFDA0",
+        "confirmed": "0/39CFDA0"
+      },
+      "final_rows_sha256": {
+        "a": "0fffc45840a9bfb4c81258a3a7062a0ce9fab7f33d86b316fc02a988adb8a710",
+        "b": "285855c168f5aecc343c961624242481ee393c858e6f569d9058713af99842cb"
+      }
+    },
+    "reverse-on": {
+      "selection": "on",
+      "projection_traces": [
+        [
+          0,
+          16
+        ],
+        [
+          1,
+          8
+        ],
+        [
+          0,
+          16
+        ],
+        [
+          0,
+          16
+        ],
+        [
+          0,
+          16
+        ]
+      ],
+      "project": "lake-push-probe-20261220-170932-98eebf76",
+      "arm": "idle",
+      "stage_counters": true,
+      "wall_s": 2.714315377,
+      "backend_cpu_s": 0.918691414,
+      "stages": [
+        {
+          "name": "catalog_load",
+          "calls": 128,
+          "amount": 69696,
+          "wall_seconds": 0.428460419,
+          "backend_cpu_seconds": 0.428344253,
+          "self_wall_seconds": 0.428460419,
+          "self_backend_cpu_seconds": 0.428344253
+        },
+        {
+          "name": "native_table_lock",
+          "calls": 128,
+          "amount": 128,
+          "wall_seconds": 0.000306959,
+          "backend_cpu_seconds": 0.000149619,
+          "self_wall_seconds": 0.000306959,
+          "self_backend_cpu_seconds": 0.000149619
+        },
+        {
+          "name": "catalog_load_read_only",
+          "calls": 2,
+          "amount": 1152,
+          "wall_seconds": 0.000578416,
+          "backend_cpu_seconds": 0.00057625,
+          "self_wall_seconds": 0.000578416,
+          "self_backend_cpu_seconds": 0.00057625
+        }
+      ],
+      "class_101_wait_observed": null,
+      "deadlock_retries": 0,
+      "files_after": [
+        {
+          "table_name": "iceberg_mirror.a",
+          "content": 0,
+          "files": 576,
+          "physical_rows": 866,
+          "deleted_rows": 0,
+          "bytes": 781807
+        },
+        {
+          "table_name": "iceberg_mirror.b",
+          "content": 0,
+          "files": 576,
+          "physical_rows": 866,
+          "deleted_rows": 0,
+          "bytes": 781807
+        }
+      ],
+      "vacuum_observed_s": null,
+      "raw_result": {
+        "path": "/private/tmp/lake-direct-schema-53a21f7/.qualification/lake-push-probe-20261220-170932-98eebf76/results.json",
+        "sha256": "b8e48b0ad0c0326ca68b654f423d286dea5df989de0ccc1c3bc62ebccd029d02"
+      },
+      "status": "passed",
+      "checks": 40,
+      "cleanup_returncode": 0,
+      "files_before": {
+        "current_files": [
+          {
+            "table_name": "iceberg_mirror.a",
+            "content": 0,
+            "files": 512,
+            "physical_rows": 770,
+            "deleted_rows": 0,
+            "bytes": 694831
+          },
+          {
+            "table_name": "iceberg_mirror.b",
+            "content": 0,
+            "files": 512,
+            "physical_rows": 770,
+            "deleted_rows": 0,
+            "bytes": 694831
+          }
+        ],
+        "catalog_bytes": {
+          "lake_iceberg.namespace_properties": 16384,
+          "lake_iceberg.tables_external": 16384,
+          "lake_iceberg.tables_internal": 32768,
+          "lake_table.row_id_mappings": 24576,
+          "lake_table.deletion_file_map": 24576,
+          "lake_table.partition_specs": 24576,
+          "lake_table.partition_fields": 16384,
+          "lake_table.field_id_mappings": 32768,
+          "lake_table.files": 909312,
+          "lake_table.data_file_partition_values": 24576,
+          "lake_table.data_file_column_stats": 2179072
+        },
+        "file_catalog_stats": {
+          "n_live_tup": 1024,
+          "n_dead_tup": 1020,
+          "seq_scan": 2,
+          "idx_scan": 8706
+        }
+      },
+      "receipt": {
+        "commits": 288,
+        "publications": 9,
+        "published": "0/39D5F90",
+        "replay": "0/39D5F90",
+        "confirmed": "0/39D5F90"
+      },
+      "final_rows_sha256": {
+        "a": "0fffc45840a9bfb4c81258a3a7062a0ce9fab7f33d86b316fc02a988adb8a710",
+        "b": "285855c168f5aecc343c961624242481ee393c858e6f569d9058713af99842cb"
+      }
+    }
+  }
+}

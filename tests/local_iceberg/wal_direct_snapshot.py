@@ -133,6 +133,44 @@ class SnapshotProbe(DirectProbe):
         self.run_direct(1)
         self.check('copied decimal row continues through WAL',self.value('SELECT amount FROM iceberg_mirror.a WHERE id=1'),'999.11')
 
+    def resume_guards(self):
+        self.command(self.initializer())
+        self.sql("INSERT INTO b VALUES(3000,'awaiting WAL replay')")
+        boundary = (self.state(), self.feedback())
+
+        def reject(label, ddl):
+            self.sql(ddl)
+            result = self.command(self.initializer(), required=False)
+            self.check(label + ': retry rejects drift', result.returncode != 0 and
+                       'existing direct stream differs' in result.stderr, True)
+            self.check(label + ': progress unchanged', (self.state(), self.feedback()), boundary)
+            self.check(label + ': pending row remains unpublished',
+                       self.value('SELECT count(*) FROM iceberg_mirror.b WHERE id=3000'), '0')
+
+        reject('publication filter', 'ALTER PUBLICATION wal_direct_pub SET TABLE a WHERE(id>1),b')
+        self.sql('ALTER PUBLICATION wal_direct_pub SET TABLE a,b')
+        reject('publication schema membership', 'CREATE SCHEMA added_members; '
+               'ALTER PUBLICATION wal_direct_pub ADD TABLES IN SCHEMA added_members')
+        self.sql('ALTER PUBLICATION wal_direct_pub DROP TABLES IN SCHEMA added_members')
+        reject('source identity', 'ALTER TABLE a REPLICA IDENTITY FULL')
+        self.sql('ALTER TABLE a REPLICA IDENTITY DEFAULT')
+        reject('source type', 'ALTER TABLE a ALTER COLUMN note TYPE varchar(400)')
+        self.sql('ALTER TABLE a ALTER COLUMN note TYPE text')
+        reject('target default', "ALTER FOREIGN TABLE iceberg_mirror.a ALTER COLUMN note SET DEFAULT 'x'")
+        self.sql('ALTER FOREIGN TABLE iceberg_mirror.a ALTER COLUMN note DROP DEFAULT')
+        result = self.command(self.initializer())
+        self.check('restored schema reconciles original snapshot',
+                   'direct_snapshot_already_ready' in result.stderr, True)
+        self.check('reconciliation keeps original progress', (self.state(), self.feedback()), boundary)
+        self.run_direct(1)
+        reject_boundary = (self.state(), self.feedback())
+        self.sql('DROP FOREIGN TABLE iceberg_mirror.a')
+        result = self.command(self.initializer(), required=False)
+        self.check('missing mapped destination rejects retry', result.returncode != 0 and
+                   'existing direct stream differs' in result.stderr, True)
+        self.check('missing destination preserves progress', (self.state(), self.feedback()), reject_boundary)
+        self.check('missing destination stays absent', self.value("SELECT to_regclass('iceberg_mirror.a') IS NULL"), 't')
+
     def lost_schema_guard(self):
         process,log,path=self.start_init('lost-schema-guard',LAKE_DIRECT_SNAPSHOT_PAUSE_MS='5000')
         try:
@@ -160,6 +198,7 @@ class SnapshotProbe(DirectProbe):
             elif case=='response':self.lost_response()
             elif case=='existing':self.existing_destination()
             elif case=='guards':self.guards()
+            elif case=='resume_guards':self.resume_guards()
             elif case=='guard_loss':self.lost_schema_guard()
             elif case.startswith('crash:'):self.crashed(case.split(':',1)[1])
             else:raise ValueError('unknown snapshot case')

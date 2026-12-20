@@ -1,6 +1,7 @@
 //! Bounded same-instance snapshot bootstrap for the optional direct experiment.
+mod native_activation;
 use lake_replication_worker::sql::sql_literal;
-use lake_replication_worker::staging::single_value;
+use lake_replication_worker::staging::{parse_lsn, single_value};
 use lake_replication_worker::wire::{Client, address_is_loopback};
 use std::{env, thread, time::Duration};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -31,7 +32,22 @@ fn run() -> Result<()> {
     let database = required("LAKE_DIRECT_DATABASE")?;
     let user = required("LAKE_DIRECT_USER")?;
     let password = env::var("LAKE_DIRECT_PASSWORD").ok();
+    let source_user = env::var("LAKE_DIRECT_SOURCE_USER").ok();
+    let source_password = env::var("LAKE_DIRECT_SOURCE_PASSWORD").ok();
+    let (replication_user, replication_password) = match source_user.as_deref() {
+        Some("") => return Err("source login must be nonempty".into()),
+        Some(login) => (login, source_password.as_deref()),
+        None if source_password.is_some() => {
+            return Err("source password requires a source login".into());
+        }
+        None => (user.as_str(), password.as_deref()),
+    };
     let slot = required("LAKE_DIRECT_SLOT")?;
+    let require_provisioned_slot = match env::var("LAKE_DIRECT_SLOT_PROVISIONING").as_deref() {
+        Ok("create-if-missing") | Err(env::VarError::NotPresent) => false,
+        Ok("preprovisioned") => true,
+        _ => return Err("invalid direct slot provisioning policy".into()),
+    };
     let publication = required("LAKE_DIRECT_PUBLICATION")?;
     let schema = required("LAKE_DIRECT_TARGET_SCHEMA")?;
     if publication.len() > 63 || schema.len() > 63 {
@@ -44,6 +60,23 @@ fn run() -> Result<()> {
     {
         return Err("invalid logical slot name".into());
     }
+    let control = env::var("LAKE_DIRECT_CONTROL_SCHEMA").unwrap_or_else(|_| "lake_direct".into());
+    if control.len() > 63
+        || !control.starts_with("lake_direct")
+        || !control
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+    {
+        return Err("invalid direct control schema".into());
+    }
+    let lock_key = if control == "lake_direct" {
+        "1".into()
+    } else {
+        format!(
+            "({}::regnamespace::oid::bigint - 2147483648)::integer",
+            sql_literal(&control)
+        )
+    };
     let rows: u64 = env::var("LAKE_DIRECT_SNAPSHOT_MAX_ROWS")
         .unwrap_or("100000".into())
         .parse()?;
@@ -72,20 +105,99 @@ fn run() -> Result<()> {
         password.as_deref(),
         None,
     )?;
+    let managed = if env::var("LAKE_PUBLICATION_MODE").as_deref() == Ok("native") {
+        let subscription: i64 = env::var("LAKE_SUBSCRIPTION_ID")?.parse()?;
+        let generation: i64 = env::var("LAKE_CONFIG_GENERATION")?.parse()?;
+        sink.simple_query(&format!(
+            "SELECT set_config('lake_replication.native_generation','{generation}',false)"
+        ))?;
+        Some((subscription, generation))
+    } else {
+        None
+    };
+    let recovery = sink.simple_query("SELECT pg_is_in_recovery()::text")?;
+    if single_value(&recovery, "snapshot primary admission")? != "false" {
+        return Err("direct bootstrap requires a PostgreSQL primary".into());
+    }
     sink.simple_query("SET client_connection_check_interval='100ms'")?;
-    let locked = sink.simple_query("SELECT pg_try_advisory_lock(1818321765,1)::text")?;
+    // The initial checkpoint must survive a crash before streaming starts.
+    sink.simple_query("SELECT set_config('synchronous_commit','on',false) WHERE current_setting('synchronous_commit')='off'")?;
+    let locked = sink.simple_query(&format!(
+        "SELECT pg_try_advisory_lock(1818321765,{lock_key})::text"
+    ))?;
     if single_value(&locked, "snapshot ownership")? != "true" {
         return Err("another direct worker owns this database".into());
     }
-    let ready=sink.simple_query("SELECT published_lsn::text,slot_name::text,publication::text,system_identifier,timeline::text,database_oid::text FROM lake_direct.stream WHERE id=1")?;
+    // Reconcile an ambiguous activation using one catalog snapshot. A regclass
+    // survives a DROP as an OID, so every captured mapping needs a live match.
+    let ready = sink.simple_query(&format!(
+        "SELECT s.published_lsn::text, (
+            s.slot_name={slot}::name AND s.publication={publication}::name
+            AND s.system_identifier=(pg_control_system()).system_identifier::text
+            AND s.timeline=(pg_control_checkpoint()).timeline_id
+            AND s.database_oid=(SELECT oid FROM pg_database WHERE datname=current_database())
+            AND EXISTS (SELECT FROM pg_replication_slots r WHERE r.slot_name=s.slot_name
+                AND r.plugin='pgoutput' AND r.database=current_database() AND NOT r.temporary
+                AND r.invalidation_reason IS NULL AND coalesce(s.replay_lsn,s.published_lsn)<=s.published_lsn AND r.restart_lsn<=coalesce(s.replay_lsn,s.published_lsn)
+                AND r.confirmed_flush_lsn<=coalesce(s.replay_lsn,s.published_lsn))
+            AND EXISTS (
+                SELECT FROM {control}.snapshot_state a JOIN pg_publication p ON p.pubname=s.publication
+                WHERE a.id=s.id AND a.consistent_lsn<=s.published_lsn AND a.table_count BETWEEN 1 AND 64
+                AND NOT p.puballtables AND NOT p.pubviaroot
+                AND p.pubinsert AND p.pubupdate AND p.pubdelete AND p.pubtruncate
+                AND NOT EXISTS (SELECT FROM pg_publication_namespace WHERE pnpubid=p.oid)
+                AND a.table_count=(SELECT count(*) FROM pg_publication_rel WHERE prpubid=p.oid)
+                AND a.table_count=(SELECT count(*) FROM {control}.snapshot_tables)
+                AND a.table_count=(SELECT count(*) FROM {control}.mapping)
+                AND a.table_count=(
+                    SELECT count(*) FROM {control}.mapping m
+                    JOIN {control}.snapshot_tables t ON t.source_relation=m.source_relation
+                    JOIN pg_publication_rel pr ON pr.prrelid=m.source_relation AND pr.prpubid=p.oid
+                    JOIN pg_class src ON src.oid=m.source_relation
+                    JOIN pg_class dst ON dst.oid=m.destination_relation
+                    JOIN pg_namespace n ON n.oid=dst.relnamespace
+                    WHERE pr.prqual IS NULL AND pr.prattrs IS NULL
+                    AND NOT src.relrowsecurity AND NOT src.relforcerowsecurity
+                    AND NOT EXISTS (SELECT FROM pg_inherits WHERE inhrelid=src.oid OR inhparent=src.oid)
+                    AND n.nspname={schema} AND dst.relname=src.relname
+                    AND {control}.descriptor(src.oid)=m.descriptor
+                    AND {control}.shape(src.oid)=m.source_shape
+                    AND {control}.shape(dst.oid)=m.destination_shape
+                )
+            )
+        )::text, s.timeline::text, (pg_control_checkpoint()).timeline_id::text,
+        (SELECT consistent_lsn::text FROM {control}.snapshot_state WHERE id=s.id),
+        coalesce(s.replay_lsn,s.published_lsn)::text, r.restart_lsn::text, r.confirmed_flush_lsn::text
+        FROM {control}.stream s LEFT JOIN pg_replication_slots r USING(slot_name) WHERE s.id=1",
+        slot = sql_literal(&slot),
+        publication = sql_literal(&publication),
+        schema = sql_literal(&schema),
+    ))?;
     if let Some(row) = ready.first() {
-        let state=sink.simple_query(&format!("SELECT (s.slot_name={}::name AND s.publication={}::name AND s.system_identifier=(pg_control_system()).system_identifier::text AND s.timeline=(pg_control_checkpoint()).timeline_id AND s.database_oid=(SELECT oid FROM pg_database WHERE datname=current_database()) AND EXISTS(SELECT FROM pg_replication_slots r WHERE r.slot_name=s.slot_name AND r.plugin='pgoutput' AND r.database=current_database() AND r.invalidation_reason IS NULL AND r.restart_lsn<=s.published_lsn AND r.confirmed_flush_lsn<=s.published_lsn) AND NOT EXISTS(SELECT FROM lake_direct.mapping m JOIN pg_class c ON c.oid=m.destination_relation JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname<>{}))::text FROM lake_direct.stream s WHERE id=1",sql_literal(&slot),sql_literal(&publication),sql_literal(&schema)))?;
-        if single_value(&state, "existing bootstrap identity")? != "true" {
+        if row.get(1).and_then(Option::as_deref) != Some("true") {
             return Err(
                 "existing direct stream differs or lacks required history; refusing replacement"
                     .into(),
             );
         }
+        let field = |index: usize| -> Result<&str> {
+            row.get(index)
+                .and_then(Option::as_deref)
+                .ok_or("missing activation receipt field".into())
+        };
+        native_activation::classify(
+            Some(native_activation::Receipt {
+                timeline: field(2)?.parse()?,
+                snapshot_lsn: parse_lsn(field(4)?)?,
+                published_lsn: parse_lsn(field(0)?)?,
+                replay_floor: parse_lsn(field(5)?)?,
+            }),
+            field(3)?.parse()?,
+            Some(native_activation::Slot {
+                restart_lsn: parse_lsn(field(6)?)?,
+                confirmed_flush_lsn: parse_lsn(field(7)?)?,
+            }),
+        )?;
         eprintln!(
             "direct_snapshot_already_ready lsn={}",
             row[0].as_deref().ok_or("missing checkpoint")?
@@ -97,6 +209,9 @@ fn run() -> Result<()> {
         sql_literal(&slot)
     ))?;
     let exists = single_value(&existing, "persistent slot lookup")? != "0";
+    if (managed.is_some() || require_provisioned_slot) && !exists {
+        return Err("controller-provisioned direct slot is missing".into());
+    }
     if exists {
         let valid=sink.simple_query(&format!("SELECT (plugin='pgoutput' AND database=current_database() AND NOT active AND NOT temporary AND invalidation_reason IS NULL AND restart_lsn IS NOT NULL)::text FROM pg_replication_slots WHERE slot_name={}",sql_literal(&slot)))?;
         if single_value(&valid, "retained snapshot slot")? != "true" {
@@ -115,11 +230,11 @@ fn run() -> Result<()> {
         None,
     )?;
     schema_guard.simple_query("BEGIN READ ONLY; SET LOCAL lock_timeout='10s'; SET LOCAL client_connection_check_interval='100ms'")?;
-    let locks=schema_guard.simple_query(&format!("SELECT format('LOCK TABLE ONLY %I.%I IN ACCESS SHARE MODE',n.nspname,c.relname) FROM pg_publication_rel pr JOIN pg_publication p ON p.oid=pr.prpubid JOIN pg_class c ON c.oid=pr.prrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE p.pubname={} ORDER BY c.oid",sql_literal(&publication)))?;
+    let locks=schema_guard.simple_query(&format!("SELECT format('LOCK TABLE ONLY %I.%I IN ACCESS SHARE MODE',n.nspname,c.relname),c.oid::text FROM pg_publication_rel pr JOIN pg_publication p ON p.oid=pr.prpubid JOIN pg_class c ON c.oid=pr.prrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE p.pubname={} ORDER BY c.oid",sql_literal(&publication)))?;
     if locks.is_empty() || locks.len() > 64 {
         return Err("invalid explicit snapshot table set".into());
     }
-    for row in locks {
+    for row in &locks {
         schema_guard.simple_query(
             row.first()
                 .and_then(Option::as_deref)
@@ -128,21 +243,52 @@ fn run() -> Result<()> {
     }
     let mut owner = Client::connect_named_secure(
         &address,
-        &user,
+        replication_user,
         &database,
         true,
         "lake_direct_snapshot_owner",
-        password.as_deref(),
+        replication_password,
         None,
     )?;
     let identity = owner.simple_query("IDENTIFY_SYSTEM")?;
     let origin = identity.first().ok_or("missing source identity")?;
     let system = origin[0].as_deref().ok_or("missing system identifier")?;
     let timeline = origin[1].as_deref().ok_or("missing timeline")?;
+    let export_slot = if let Some((subscription, generation)) = managed {
+        let guard = schema_guard.simple_query("SELECT pg_backend_pid()::text")?;
+        let guard_pid: i32 = single_value(&guard, "snapshot schema guard PID")?.parse()?;
+        let owner_backend = owner.simple_query("SELECT pg_backend_pid()::text")?;
+        let owner_pid: i32 = single_value(&owner_backend, "snapshot exporter PID")?.parse()?;
+        let guarded_tables = locks
+            .iter()
+            .map(|row| -> Result<String> {
+                let oid: u32 = row
+                    .get(1)
+                    .and_then(Option::as_deref)
+                    .ok_or("missing source OID")?
+                    .parse()?;
+                Ok(oid.to_string())
+            })
+            .collect::<Result<Vec<_>>>()?
+            .join(",");
+        let reserved = sink.simple_query(&format!(
+            "SELECT estimated_copy_bytes::text,exporter_slot::text FROM lake_replication.reserve_native_snapshot({subscription},{generation},{guard_pid},ARRAY[{guarded_tables}]::oid[],{owner_pid})"
+        ))?;
+        let [row] = reserved.as_slice() else {
+            return Err("expected one native snapshot reservation".into());
+        };
+        let [Some(estimated_bytes), Some(export_slot)] = row.as_slice() else {
+            return Err("invalid native snapshot reservation".into());
+        };
+        eprintln!("direct_snapshot_reserved estimated_copy_bytes={estimated_bytes}");
+        export_slot.to_owned()
+    } else {
+        format!("lake_direct_snapshot_{}", std::process::id())
+    };
     let create = if exists {
         format!(
             "CREATE_REPLICATION_SLOT {} TEMPORARY LOGICAL pgoutput (SNAPSHOT 'export')",
-            ident(&format!("lake_direct_snapshot_{}", std::process::id()))
+            ident(&export_slot)
         )
     } else {
         format!(
@@ -168,7 +314,7 @@ fn run() -> Result<()> {
             sql_literal(&point)
         ))?;
     }
-    let copied=sink.simple_query(&format!("SELECT lake_direct.bootstrap({}::name,{}::name,{}::name,{}::pg_lsn,{},{},{}::bigint,{rows},{bytes},{table_pause})::text",sql_literal(&slot),sql_literal(&publication),sql_literal(&schema),sql_literal(lsn),sql_literal(snapshot),sql_literal(system),sql_literal(timeline)))?;
+    let copied=sink.simple_query(&format!("SELECT {control}.bootstrap({}::name,{}::name,{}::name,{}::pg_lsn,{},{},{}::bigint,{rows},{bytes},{table_pause})::text",sql_literal(&slot),sql_literal(&publication),sql_literal(&schema),sql_literal(lsn),sql_literal(snapshot),sql_literal(system),sql_literal(timeline)))?;
     let copied = single_value(&copied, "copied snapshot rows")?.to_owned();
     // If the pre-export source lock connection was lost before this
     // transaction acquired its own locks, a rewrite could invalidate the

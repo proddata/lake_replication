@@ -1,9 +1,6 @@
 //! Replay only a server-confirmed deadlock abort, on a synchronized connection.
 use super::Result;
-use lake_replication_worker::{
-    staging::format_lsn,
-    wire::{Client, Error as WireError},
-};
+use lake_replication_worker::wire::{Client, Error as WireError};
 use std::{env, time::Duration};
 pub fn limit() -> Result<u32> {
     let retries = env::var("LAKE_DIRECT_DEADLOCK_RETRIES")
@@ -22,16 +19,15 @@ fn confirmed_deadlock(error: &(dyn std::error::Error + 'static), state: Option<&
 }
 pub fn transaction<F, T>(
     sink: &mut Client,
-    source: &mut Client,
-    safe_lsn: u64,
+    tick: &mut dyn FnMut() -> Result<u64>,
     mut publish: F,
 ) -> Result<T>
 where
-    F: FnMut(&mut Client, &mut Client) -> Result<T>,
+    F: FnMut(&mut Client, &mut dyn FnMut() -> Result<u64>) -> Result<T>,
 {
     let retries = limit()?;
     for attempt in 0..=retries {
-        match publish(sink, source) {
+        match publish(sink, tick) {
             Ok(value) => return Ok(value),
             Err(error) => {
                 if !confirmed_deadlock(error.as_ref(), sink.last_query_sqlstate())
@@ -42,12 +38,12 @@ where
                 // ErrorResponse is drained to ReadyForQuery. ROLLBACK must
                 // succeed before any replay, including a spill rewind.
                 sink.simple_query("ROLLBACK")?;
-                source.standby_status(safe_lsn)?;
+                let safe_lsn = tick()?;
                 let delay = 100u64 * (1u64 << attempt.min(4));
                 eprintln!(
                     "direct_retry sqlstate=40P01 retry={} limit={retries} safe_lsn={} backoff_ms={delay}",
                     attempt + 1,
-                    format_lsn(safe_lsn)
+                    lake_replication_worker::staging::format_lsn(safe_lsn),
                 );
                 std::thread::sleep(Duration::from_millis(delay));
             }

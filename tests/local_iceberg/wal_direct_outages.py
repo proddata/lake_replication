@@ -4,6 +4,7 @@ import json
 import os
 import sys
 from probe import ROOT
+from wal_direct import enable_prelock
 from wal_direct_streaming import StreamingProbe
 from wal_direct_snapshot import SnapshotProbe
 

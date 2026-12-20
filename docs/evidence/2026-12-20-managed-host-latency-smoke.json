@@ -1,0 +1,347 @@
+{
+  "_retention": {
+    "availability": "Local only",
+    "checkout": "/private/tmp/lake-validate-829bffc"
+  },
+  "scope": "Four-mode host PostgreSQL transport smoke with application-backend WAL I/O",
+  "runs": {
+    "initial": {
+      "raw_result": {
+        "path": "/private/tmp/lake-validate-829bffc/.qualification/managed-latency-20261220-175753-c10577af/results.json",
+        "sha256": "437b31f93bcab6c34c937f1774d386d4a3e7592aa7033cba5ebc67c06f1b6ff9"
+      },
+      "log": {
+        "path": "/private/tmp/lake-direct-default-829bffc/host-latency-smoke.log",
+        "sha256": "f186607f1962feb07df541d7635c91708adb87e035e28a0fc2ef568e9fe69e11"
+      },
+      "status": "error",
+      "settings": {
+        "transactions": 48,
+        "interval": 0.125,
+        "naptime": 5,
+        "single_request": true,
+        "application_transport": "host-postgres",
+        "application_wal_io": true,
+        "archive_source_revision": null,
+        "sample_seconds": 5,
+        "synchronous_commit": "on",
+        "maintenance": "on",
+        "order": [
+          "application",
+          "journaled",
+          "ordered",
+          "grouped"
+        ]
+      },
+      "modes": {
+        "application": {
+          "raw_result": {
+            "path": "/private/tmp/lake-validate-829bffc/.qualification/lake-push-probe-20261220-175753-443c1007/results.json",
+            "sha256": "2a04b0d5541859298977072339457f9d57dc3771a5cc7421106d721e1bbc8f16"
+          },
+          "status": "error",
+          "checks": 5,
+          "cleanup_returncode": 0,
+          "archive_sha256": "1be3d16c248bd6c194f1864420dc9ab0325f7617430a37a0a43462a50608cf9c",
+          "archive_source_revision": "829bffc27f0bcc2c5e70ad1be2bed8169a9e40f1",
+          "postgresql_version": "18.6 (Debian 18.6-1.pgdg12+2)",
+          "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+          "error": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+        },
+        "journaled": {
+          "raw_result": {
+            "path": "/private/tmp/lake-validate-829bffc/.qualification/lake-push-probe-20261220-175814-f0ff3578/results.json",
+            "sha256": "785b51915521ee07ddc00be2b205e9ac37c08662921a9466584ca874bba20d17"
+          },
+          "status": "error",
+          "checks": 6,
+          "cleanup_returncode": 0,
+          "archive_sha256": "1be3d16c248bd6c194f1864420dc9ab0325f7617430a37a0a43462a50608cf9c",
+          "archive_source_revision": "829bffc27f0bcc2c5e70ad1be2bed8169a9e40f1",
+          "postgresql_version": "18.6 (Debian 18.6-1.pgdg12+2)",
+          "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+          "error": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+        },
+        "ordered": {
+          "raw_result": {
+            "path": "/private/tmp/lake-validate-829bffc/.qualification/lake-push-probe-20261220-175833-ef5c6026/results.json",
+            "sha256": "6bbc8c91316d74cec1e57b576c87e5245486a29abaa9e8e3c9e8079633958903"
+          },
+          "status": "error",
+          "checks": 7,
+          "cleanup_returncode": 0,
+          "archive_sha256": "1be3d16c248bd6c194f1864420dc9ab0325f7617430a37a0a43462a50608cf9c",
+          "archive_source_revision": "829bffc27f0bcc2c5e70ad1be2bed8169a9e40f1",
+          "postgresql_version": "18.6 (Debian 18.6-1.pgdg12+2)",
+          "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+          "error": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+        },
+        "grouped": {
+          "raw_result": {
+            "path": "/private/tmp/lake-validate-829bffc/.qualification/lake-push-probe-20261220-175853-90ec2620/results.json",
+            "sha256": "068e184b2623ea11594da79c5173d67c4c866328e71e66f979d7aad7f167597f"
+          },
+          "status": "error",
+          "checks": 7,
+          "cleanup_returncode": 0,
+          "archive_sha256": "1be3d16c248bd6c194f1864420dc9ab0325f7617430a37a0a43462a50608cf9c",
+          "archive_source_revision": "829bffc27f0bcc2c5e70ad1be2bed8169a9e40f1",
+          "postgresql_version": "18.6 (Debian 18.6-1.pgdg12+2)",
+          "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+          "error": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+        }
+      }
+    },
+    "corrected": {
+      "raw_result": {
+        "path": "/private/tmp/lake-validate-829bffc/.qualification/managed-latency-20261220-175907-9a2b9a5a/results.json",
+        "sha256": "11a3577e1a81d5ba52f75aecc50900a431995e0f471a4c06da7e713ef6d97345"
+      },
+      "log": {
+        "path": "/private/tmp/lake-direct-default-829bffc/host-latency-smoke-corrected.log",
+        "sha256": "bb309e08b251eee2733c4f06364dcbf0345bcb9801907a25da39063d1dc298e2"
+      },
+      "status": "passed",
+      "settings": {
+        "transactions": 48,
+        "interval": 0.125,
+        "naptime": 5,
+        "single_request": true,
+        "application_transport": "host-postgres",
+        "application_wal_io": true,
+        "archive_source_revision": null,
+        "sample_seconds": 5,
+        "synchronous_commit": "on",
+        "maintenance": "on",
+        "order": [
+          "application",
+          "journaled",
+          "ordered",
+          "grouped"
+        ]
+      },
+      "modes": {
+        "application": {
+          "raw_result": {
+            "path": "/private/tmp/lake-validate-829bffc/.qualification/lake-push-probe-20261220-175907-fa0c861b/results.json",
+            "sha256": "0ce54d4ffd53f32102ce4dadad496d71cb8b9b7b32c0f3fcc1fec7f14c9d1117"
+          },
+          "status": "passed",
+          "checks": 15,
+          "cleanup_returncode": 0,
+          "archive_sha256": "1be3d16c248bd6c194f1864420dc9ab0325f7617430a37a0a43462a50608cf9c",
+          "archive_source_revision": "829bffc27f0bcc2c5e70ad1be2bed8169a9e40f1",
+          "postgresql_version": "18.6 (Debian 18.6-1.pgdg12+2)",
+          "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+          "latency": {
+            "client_ms": {
+              "median": 3.2086665,
+              "p95": 4.180167,
+              "p99": 4.215875,
+              "maximum": 4.247167
+            },
+            "backend_window_ms": {
+              "median": 1.7045,
+              "p95": 2.234,
+              "p99": 2.337,
+              "maximum": 2.477
+            },
+            "outside_window_ms": {
+              "median": 1.6265830000000001,
+              "p95": 1.968167,
+              "p99": 2.067167,
+              "maximum": 2.230625
+            },
+            "start_lag_ms": {
+              "median": 8.364291999999999,
+              "p95": 10.036042,
+              "p99": 10.044917,
+              "maximum": 10.046542
+            }
+          },
+          "application_wal_io_before": {
+            "pid": 210,
+            "fsyncs": 0,
+            "fsync_ms": 0,
+            "write_ms": 0,
+            "write_bytes": 0
+          },
+          "application_wal_io_after": {
+            "pid": 210,
+            "fsyncs": 48,
+            "fsync_ms": 35.678,
+            "write_ms": 1.802,
+            "write_bytes": 630784
+          }
+        },
+        "journaled": {
+          "raw_result": {
+            "path": "/private/tmp/lake-validate-829bffc/.qualification/lake-push-probe-20261220-175930-f4c61831/results.json",
+            "sha256": "1e404426e242cdf1cef00ba0f958ad8594ae0e7c9dd3eb8666b6d32ab1929757"
+          },
+          "status": "passed",
+          "checks": 21,
+          "cleanup_returncode": 0,
+          "archive_sha256": "1be3d16c248bd6c194f1864420dc9ab0325f7617430a37a0a43462a50608cf9c",
+          "archive_source_revision": "829bffc27f0bcc2c5e70ad1be2bed8169a9e40f1",
+          "postgresql_version": "18.6 (Debian 18.6-1.pgdg12+2)",
+          "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+          "observed_drain_seconds": 2.296397333033383,
+          "latency": {
+            "client_ms": {
+              "median": 1.5438749999999999,
+              "p95": 3.646084,
+              "p99": 4.127834,
+              "maximum": 4.265375
+            },
+            "backend_window_ms": {
+              "median": 0.5625,
+              "p95": 2.086,
+              "p99": 2.11,
+              "maximum": 2.266
+            },
+            "outside_window_ms": {
+              "median": 0.9390419999999999,
+              "p95": 1.823625,
+              "p99": 1.999375,
+              "maximum": 2.028834
+            },
+            "start_lag_ms": {
+              "median": 7.602146,
+              "p95": 10.0375,
+              "p99": 10.041959,
+              "maximum": 10.045917
+            }
+          },
+          "application_wal_io_before": {
+            "pid": 342,
+            "fsyncs": 0,
+            "fsync_ms": 0,
+            "write_ms": 0,
+            "write_bytes": 0
+          },
+          "application_wal_io_after": {
+            "pid": 342,
+            "fsyncs": 48,
+            "fsync_ms": 16.156,
+            "write_ms": 0.773,
+            "write_bytes": 663552
+          }
+        },
+        "ordered": {
+          "raw_result": {
+            "path": "/private/tmp/lake-validate-829bffc/.qualification/lake-push-probe-20261220-180002-fd599b49/results.json",
+            "sha256": "0ec37e016023881de99defe81837349ee398844efaaacb24092bec54fa0f05fa"
+          },
+          "status": "passed",
+          "checks": 28,
+          "cleanup_returncode": 0,
+          "archive_sha256": "1be3d16c248bd6c194f1864420dc9ab0325f7617430a37a0a43462a50608cf9c",
+          "archive_source_revision": "829bffc27f0bcc2c5e70ad1be2bed8169a9e40f1",
+          "postgresql_version": "18.6 (Debian 18.6-1.pgdg12+2)",
+          "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+          "observed_drain_seconds": 2.5031745000742376,
+          "latency": {
+            "client_ms": {
+              "median": 1.6609375,
+              "p95": 3.281167,
+              "p99": 3.78075,
+              "maximum": 3.857667
+            },
+            "backend_window_ms": {
+              "median": 0.846,
+              "p95": 1.84,
+              "p99": 2.021,
+              "maximum": 2.092
+            },
+            "outside_window_ms": {
+              "median": 0.880938,
+              "p95": 1.68875,
+              "p99": 1.73425,
+              "maximum": 1.860667
+            },
+            "start_lag_ms": {
+              "median": 6.8419785,
+              "p95": 10.022208,
+              "p99": 10.034458,
+              "maximum": 10.053416
+            }
+          },
+          "application_wal_io_before": {
+            "pid": 419,
+            "fsyncs": 0,
+            "fsync_ms": 0,
+            "write_ms": 0,
+            "write_bytes": 0
+          },
+          "application_wal_io_after": {
+            "pid": 419,
+            "fsyncs": 48,
+            "fsync_ms": 16.288,
+            "write_ms": 0.866,
+            "write_bytes": 614400
+          }
+        },
+        "grouped": {
+          "raw_result": {
+            "path": "/private/tmp/lake-validate-829bffc/.qualification/lake-push-probe-20261220-180036-7a70934a/results.json",
+            "sha256": "e7343112ff9b4f5190c8bbc290b6013c9fade8d6e70fdfb0fe06cee3edbde7b9"
+          },
+          "status": "passed",
+          "checks": 28,
+          "cleanup_returncode": 0,
+          "archive_sha256": "1be3d16c248bd6c194f1864420dc9ab0325f7617430a37a0a43462a50608cf9c",
+          "archive_source_revision": "829bffc27f0bcc2c5e70ad1be2bed8169a9e40f1",
+          "postgresql_version": "18.6 (Debian 18.6-1.pgdg12+2)",
+          "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+          "observed_drain_seconds": 1.0528030830901116,
+          "latency": {
+            "client_ms": {
+              "median": 2.2096665,
+              "p95": 3.887209,
+              "p99": 4.267958,
+              "maximum": 4.834833
+            },
+            "backend_window_ms": {
+              "median": 1.064,
+              "p95": 2.071,
+              "p99": 2.234,
+              "maximum": 2.991
+            },
+            "outside_window_ms": {
+              "median": 1.2131045,
+              "p95": 1.968875,
+              "p99": 2.033958,
+              "maximum": 2.087
+            },
+            "start_lag_ms": {
+              "median": 7.4187080000000005,
+              "p95": 10.039958,
+              "p99": 10.046291,
+              "maximum": 10.060541
+            }
+          },
+          "application_wal_io_before": {
+            "pid": 420,
+            "fsyncs": 0,
+            "fsync_ms": 0,
+            "write_ms": 0,
+            "write_bytes": 0
+          },
+          "application_wal_io_after": {
+            "pid": 420,
+            "fsyncs": 48,
+            "fsync_ms": 21.529,
+            "write_ms": 1.159,
+            "write_bytes": 630784
+          }
+        }
+      },
+      "application_driver": {
+        "driver": "psycopg",
+        "version": "3.3.10",
+        "libpq_version": 180007
+      }
+    }
+  }
+}

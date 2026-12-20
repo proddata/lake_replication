@@ -9,6 +9,9 @@ use std::process::{Child, Command, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+#[cfg(test)]
+mod native_dispatch;
+
 #[derive(Debug)]
 enum CycleError {
     Retry(String),
@@ -36,6 +39,17 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .to_owned();
     let initial_sync = executable_directory.join(binary_name("lake-replication-initial-sync"));
     let mut destination = config.connect()?;
+    acquire_supervisor_lock(&mut destination, config.subscription_id)?;
+    if env::var("LAKE_PUBLICATION_MODE").as_deref() == Ok("native") {
+        if !cfg!(feature = "wal-direct-prototype") {
+            return Err(
+                "managed native publication requires the opt-in native worker build".into(),
+            );
+        }
+        return run_native(&executable_directory, &mut destination, &config);
+    }
+    let mode = publication_mode(&mut destination, &config)?;
+    validate_journal_publication_mode(&mode)?;
     let push_transport = push_subscription(&mut destination, config.subscription_id)?;
     if push_transport && !cfg!(feature = "push-prototype") {
         return Err("iceberg_push requires the optional push-prototype worker build".into());
@@ -67,7 +81,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     if !push_transport {
         require_binary(&initial_sync)?;
     }
-    acquire_supervisor_lock(&mut destination, config.subscription_id)?;
     control_query(
         &mut destination,
         &config,
@@ -315,6 +328,12 @@ fn control_query(
                             );
                             continue;
                         }
+                    }
+                    if let Err(error) = require_journal_publication_mode(&mut replacement, config) {
+                        if matches!(error.downcast_ref::<WireError>(), Some(WireError::Io(_))) {
+                            continue;
+                        }
+                        return Err(error);
                     }
                     match replacement.simple_query(&format!(
                         "SELECT lake_replication.report_service_reconnected({}, {})",
@@ -651,6 +670,9 @@ fn ancestor_fork_lsn(history: &str, ancestor: u32) -> Result<Option<u64>, String
 fn source_query_error(error: WireError) -> CycleError {
     match error {
         WireError::Io(_) => CycleError::Retry(format!("source connection failed: {error}")),
+        WireError::ServerStarting(_) => {
+            CycleError::Retry(format!("source connection rejected: {error}"))
+        }
         WireError::Server(ref message) if retryable_source_sqlstate(message) => {
             CycleError::Retry(format!("source connection rejected: {error}"))
         }
@@ -798,6 +820,257 @@ fn push_subscription(
         .and_then(|row| row.first())
         .and_then(Option::as_deref)
         == Some("t"))
+}
+
+// Resolve the persisted mode before either worker path can start. Existing
+// extension versions lack this column, so preserve the journal default.
+fn require_journal_publication_mode(
+    destination: &mut Client,
+    config: &Config,
+) -> Result<(), Box<dyn std::error::Error>> {
+    validate_journal_publication_mode(&publication_mode(destination, config)?)?;
+    Ok(())
+}
+
+fn publication_mode(
+    destination: &mut Client,
+    config: &Config,
+) -> Result<String, Box<dyn std::error::Error>> {
+    let rows = destination.simple_query(&format!(
+        "SELECT CASE WHEN to_jsonb(launch) ? 'publication_mode'
+         THEN to_jsonb(launch)->>'publication_mode' ELSE 'journaled' END
+         FROM lake_replication.worker_launch_config launch WHERE subscription_id={}",
+        config.subscription_id,
+    ))?;
+    let Some(row) = rows.first() else {
+        // Manually supervised legacy subscriptions may lack a launcher row.
+        if config.config_generation == 0 {
+            return Ok("journaled".into());
+        }
+        return Err("subscription launch configuration is missing".into());
+    };
+    Ok(field(row, 0, "publication mode")?.to_owned())
+}
+
+fn validate_journal_publication_mode(mode: &str) -> Result<(), &'static str> {
+    match mode {
+        "journaled" => Ok(()),
+        "native" => Err("managed native publication admission is unavailable"),
+        _ => Err("unknown supervisor publication mode"),
+    }
+}
+
+fn run_native(
+    executable_directory: &Path,
+    destination: &mut Client,
+    config: &Config,
+) -> Result<(), Box<dyn std::error::Error>> {
+    if config.config_generation <= 0
+        || config.source_addresses.as_slice() != [config.destination_address.as_str()]
+        || config.source_database != config.destination_database
+        || !address_is_loopback(&config.destination_address)
+        || config.source_tls.is_some()
+        || config.destination_tls.is_some()
+    {
+        return Err(
+            "managed native publication requires a single loopback database connection policy"
+                .into(),
+        );
+    }
+    let initialize = executable_directory.join(binary_name("lake-replication-direct-init"));
+    let capture = executable_directory.join(binary_name("lake-replication-direct"));
+    require_binary(&initialize)?;
+    require_binary(&capture)?;
+    let subscription = config.subscription_id;
+    let generation = config.config_generation;
+    let publication = required("LAKE_PUBLICATION")?;
+    let target = required("LAKE_DESTINATION_SCHEMA")?;
+    destination.simple_query(&format!(
+        "SELECT lake_replication.start_native_service({subscription},{generation},{})",
+        std::process::id()
+    ))?;
+    let mut consecutive_failures = 0;
+    loop {
+        let desired = native_desired_state(destination, config)?;
+        if desired == "stopped" {
+            report_native_stopped(destination, config)?;
+            return Ok(());
+        }
+        let rows = destination.simple_query(&format!(
+            "SELECT control_schema, activated::text, cdc_buffer_bytes::text FROM lake_replication.prepare_native_worker({subscription},{generation})"
+        ))?;
+        // An empty result commits a terminal admission failure and launch fence.
+        let Some(row) = rows.first() else {
+            return Ok(());
+        };
+        let schema = field(row, 0, "native control schema")?;
+        let activated = match field(row, 1, "native activation status")? {
+            "true" => true,
+            "false" => false,
+            _ => return Err("invalid native activation status".into()),
+        };
+        let cdc_buffer_bytes = field(row, 2, "native CDC buffer bytes")?;
+        let mut command = Command::new(if activated { &capture } else { &initialize });
+        if activated {
+            destination.simple_query(&format!(
+                "SELECT lake_replication.report_native_service_cycle({subscription},{generation})"
+            ))?;
+        }
+        command
+            .env("LAKE_DIRECT_EXPERIMENT", "1")
+            .env("LAKE_DIRECT_ADDRESS", &config.destination_address)
+            .env("LAKE_DIRECT_DATABASE", &config.destination_database)
+            .env("LAKE_DIRECT_USER", &config.destination_user)
+            .env("LAKE_DIRECT_SOURCE_USER", &config.source_user)
+            .env("LAKE_DIRECT_SLOT", &config.slot)
+            .env("LAKE_DIRECT_PUBLICATION", &publication)
+            .env("LAKE_DIRECT_TARGET_SCHEMA", &target)
+            .env("LAKE_DIRECT_CONTROL_SCHEMA", schema)
+            .env("LAKE_DIRECT_SLOT_PROVISIONING", "preprovisioned")
+            .env("LAKE_DIRECT_MAX_COMMITS", "continuous")
+            .env("LAKE_DIRECT_MAX_BYTES", cdc_buffer_bytes)
+            .env("LAKE_DIRECT_PUBLISH_INTERVAL_MS", "1000")
+            .env("LAKE_DIRECT_BATCH_MAX_TRANSACTIONS", "32")
+            .env("LAKE_SUBSCRIPTION_ID", subscription.to_string())
+            .env("LAKE_CONFIG_GENERATION", generation.to_string())
+            .env_remove("LAKE_DIRECT_STREAMING")
+            .env_remove("LAKE_DIRECT_PASSWORD")
+            .env_remove("LAKE_DIRECT_SOURCE_PASSWORD");
+        if let Some(password) = &config.destination_password {
+            command.env("LAKE_DIRECT_PASSWORD", password);
+        }
+        if let Some(password) = &config.source_password {
+            command.env("LAKE_DIRECT_SOURCE_PASSWORD", password);
+        }
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::process::CommandExt;
+            let supervisor_pid = std::process::id() as libc::pid_t;
+            // The child must exit if the supervisor is killed before it can reap it.
+            // Check the parent after installing the signal to close the fork race.
+            unsafe {
+                command.pre_exec(move || {
+                    if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL) != 0 {
+                        return Err(io::Error::last_os_error());
+                    }
+                    if libc::getppid() != supervisor_pid {
+                        return Err(io::Error::from(io::ErrorKind::BrokenPipe));
+                    }
+                    Ok(())
+                });
+            }
+        }
+        let mut child = command.spawn()?;
+        let mut next_sample = Instant::now() + Duration::from_secs(1);
+        let outcome =
+            (|| -> Result<Option<std::process::ExitStatus>, Box<dyn std::error::Error>> {
+                loop {
+                    if let Some(status) = child.try_wait()? {
+                        return Ok(Some(status));
+                    }
+                    // Avoid reconnecting the control connection while a child is
+                    // active. Losing the supervisor lock requires reaping first.
+                    if native_desired_state(destination, config)? != "running" {
+                        return Ok(None);
+                    }
+                    if activated && Instant::now() >= next_sample {
+                        let pid = child.id();
+                        let rss = std::fs::read_to_string(format!("/proc/{pid}/status"))
+                            .ok()
+                            .and_then(|status| native_rss_bytes(&status))
+                            .map_or_else(|| "NULL".to_owned(), |bytes| bytes.to_string());
+                        destination.simple_query(&format!(
+                            "SELECT lake_replication.sample_native_worker({subscription},{generation},{},{pid},{rss})",
+                            std::process::id()
+                        ))?;
+                        next_sample = Instant::now() + Duration::from_secs(10);
+                    }
+                    thread::sleep(config.poll_interval);
+                }
+            })();
+        if !matches!(outcome, Ok(Some(_))) {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        let Some(status) = outcome? else {
+            report_native_stopped(destination, config)?;
+            return Ok(());
+        };
+        if !activated && status.success() {
+            consecutive_failures = 0;
+            continue;
+        }
+        if activated
+            && status.code() == Some(lake_replication_worker::managed::NATIVE_BUFFER_LIMIT_EXIT)
+        {
+            destination.simple_query(&format!(
+                "SELECT lake_replication.report_native_buffer_limit({subscription},{generation})"
+            ))?;
+            return Ok(());
+        }
+        if consecutive_failures == 8 {
+            destination.simple_query(&format!(
+                "SELECT lake_replication.report_native_retry_exhausted({subscription},{generation})"
+            ))?;
+            return Ok(());
+        }
+        let delay = retry_delay(
+            config.base_backoff,
+            config.max_backoff,
+            consecutive_failures,
+        );
+        consecutive_failures += 1;
+        destination.simple_query(&format!(
+            "SELECT lake_replication.report_native_service_failure({subscription},{generation},{},{})",
+            sql_literal(&format!("managed native worker exited with {status}")),
+            delay.as_millis()
+        ))?;
+        let deadline = Instant::now() + delay;
+        while let Some(remaining) = deadline.checked_duration_since(Instant::now()) {
+            thread::sleep(remaining.min(config.poll_interval));
+            if native_desired_state(destination, config)? != "running" {
+                report_native_stopped(destination, config)?;
+                return Ok(());
+            }
+        }
+    }
+}
+
+fn native_rss_bytes(status: &str) -> Option<i64> {
+    let mut fields = status
+        .lines()
+        .find_map(|line| line.strip_prefix("VmRSS:"))?
+        .split_whitespace();
+    let kib = fields.next()?.parse::<i64>().ok()?;
+    if kib < 0 || fields.next()? != "kB" {
+        return None;
+    }
+    kib.checked_mul(1024)
+}
+
+fn native_desired_state(
+    destination: &mut Client,
+    config: &Config,
+) -> Result<String, Box<dyn std::error::Error>> {
+    let rows = destination.simple_query(&format!(
+        "SELECT desired_state FROM lake_replication.native_service_state({},{})",
+        config.subscription_id, config.config_generation
+    ))?;
+    let row = rows
+        .first()
+        .ok_or("native service status row disappeared")?;
+    Ok(field(row, 0, "native desired state")?.to_owned())
+}
+
+fn report_native_stopped(
+    destination: &mut Client,
+    config: &Config,
+) -> Result<(), Box<dyn std::error::Error>> {
+    destination.simple_query(&format!(
+        "SELECT lake_replication.report_native_service_stopped({},{})",
+        config.subscription_id, config.config_generation
+    ))?;
+    Ok(())
 }
 
 fn run_cycle(
@@ -1367,6 +1640,26 @@ fn truncate(value: &str, maximum: usize) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_rss_sample_reports_bytes_or_unknown() {
+        assert_eq!(native_rss_bytes("VmHWM: 88 kB\nVmRSS: 42 kB"), Some(43008));
+        for status in [
+            "",
+            "VmRSS: 2 MB",
+            "VmRSS: -1 kB",
+            "VmRSS: 9223372036854775807 kB",
+        ] {
+            assert_eq!(native_rss_bytes(status), None);
+        }
+    }
+
+    #[test]
+    fn experimental_or_unknown_mode_cannot_start_journal_workers() {
+        assert!(validate_journal_publication_mode("journaled").is_ok());
+        assert!(validate_journal_publication_mode("native").is_err());
+        assert!(validate_journal_publication_mode("future-mode").is_err());
+    }
 
     pub(super) fn expected_source() -> ExpectedSource {
         ExpectedSource {

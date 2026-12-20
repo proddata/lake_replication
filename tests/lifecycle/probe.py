@@ -23,7 +23,7 @@ c.q=q
 
 def fresh():
     # Actual exported artifact, without source mounts or adapter modifications.
-    q.verify_upgrade_contract()
+    q.verify_fresh_install_contract()
     result=q.sql('destination','analytics',"SET ROLE lake_replication_admin; SELECT lake_replication.destination_system_identifier()>0 AND NOT lake_replication.worker_binding_matches(-1); RESET ROLE")
     q.check('admin can use narrowly scoped origin helpers', 't' in result.splitlines(),True)
     denied=q.sql_result('destination','analytics',"SET ROLE pg_read_all_data; SELECT lake_replication.destination_system_identifier()",check_result=False)

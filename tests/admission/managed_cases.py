@@ -11,7 +11,7 @@ def run(q,c):
     q.sql('source','application','CREATE TABLE managed_src(id bigint PRIMARY KEY); CREATE PUBLICATION managed_pub FOR TABLE managed_src; GRANT SELECT ON managed_src TO lake_source')
     connection=f"postgresql://lake_source:{quote(q.SOURCE_PASSWORD,safe='')}@source:5432/application?sslmode=disable"
     sql('CREATE DATABASE managed_test');sql('CREATE EXTENSION pg_lake CASCADE; CREATE EXTENSION dblink; CREATE EXTENSION lake_replication','managed_test')
-    sql(f"CREATE SUBSCRIPTION managed_sub CONNECTION '{connection}' PUBLICATION managed_pub WITH(lake_target='iceberg',lake_credential_file='/credentials/destination-only.env')",'managed_test')
+    sql(f"CREATE SUBSCRIPTION managed_sub CONNECTION '{connection}' PUBLICATION managed_pub WITH(lake_target='iceberg', lake_publication_mode = 'journaled',lake_credential_file='/credentials/destination-only.env')",'managed_test')
     q.check('managed fixture starts streaming',q.wait_for('destination','managed_test',"SELECT state FROM lake_replication.subscriptions",'streaming'),'streaming')
     q.check('managed defaults install count and byte policy',sql("SELECT max_transactions||':'||max_payload_bytes FROM lake_replication.journal_limits",'managed_test'),'8:67108864')
     sql('ALTER SUBSCRIPTION managed_sub DISABLE','managed_test')
@@ -73,7 +73,7 @@ def native(q,c,connection):
     def sql(text,db='managed_native'):return q.sql('destination',db,text)
     q.sql('destination','analytics','CREATE DATABASE managed_native')
     sql('CREATE EXTENSION pg_lake CASCADE; CREATE EXTENSION dblink; CREATE EXTENSION lake_replication')
-    sql(f"CREATE SUBSCRIPTION managed_native_sub CONNECTION '{connection}' PUBLICATION managed_pub WITH(lake_target='iceberg',lake_credential_file='/credentials/destination-only.env')")
+    sql(f"CREATE SUBSCRIPTION managed_native_sub CONNECTION '{connection}' PUBLICATION managed_pub WITH(lake_target='iceberg', lake_publication_mode = 'journaled',lake_credential_file='/credentials/destination-only.env')")
     q.wait_for('destination','managed_native',"SELECT state FROM lake_replication.subscriptions",'streaming')
     sid=int(sql('SELECT subscription_id FROM lake_replication.subscriptions'))
     generation=int(sql('SELECT config_generation FROM lake_replication.worker_launch_config'))
@@ -139,7 +139,7 @@ def staging(q,c,connection):
                 sql("CREATE FUNCTION public.hold_copy() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN PERFORM pg_advisory_xact_lock(1280460112,72); RETURN NEW; END$$; CREATE TRIGGER hold_copy BEFORE INSERT ON lake_replication."+staging_rows+" FOR EACH ROW EXECUTE FUNCTION public.hold_copy()")
                 owner.query('BEGIN; SELECT pg_advisory_xact_lock(1280460112,72)')
             else:owner.query('BEGIN; SELECT lake_replication.admit_staging()')
-            sql(f"CREATE SUBSCRIPTION {sub} CONNECTION '{connection}' PUBLICATION managed_pub WITH(lake_target='iceberg',lake_credential_file='/credentials/destination-only.env')")
+            sql(f"CREATE SUBSCRIPTION {sub} CONNECTION '{connection}' PUBLICATION managed_pub WITH(lake_target='iceberg', lake_publication_mode = 'journaled',lake_credential_file='/credentials/destination-only.env')")
             condition=("admission_state='admitted' AND wait_event_type='Lock'" if held else "admission_state='waiting_for_staging'")
             query="SELECT EXISTS(SELECT 1 FROM lake_replication.staging_admission WHERE database_name='"+database+"' AND "+condition+")::text"
             q.check(database+' reaches real staging permit',q.wait_for('destination','analytics',query,'true',timeout=30),'true')

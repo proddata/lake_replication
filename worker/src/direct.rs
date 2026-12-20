@@ -3,11 +3,12 @@
 mod direct_retry;
 mod direct_spill;
 mod direct_stream;
+mod direct_writer;
 use lake_replication_worker::journal::TransactionAssembler;
 use lake_replication_worker::pgoutput::{self, Message};
 use lake_replication_worker::sql::sql_literal;
 use lake_replication_worker::staging::{
-    changes_json, format_lsn, parse_lsn, relation_columns_json, single_value,
+    changes_json, format_lsn, relation_columns_json, single_value,
 };
 use lake_replication_worker::wire::Error as WireError;
 use lake_replication_worker::wire::{Client, address_is_loopback};
@@ -31,6 +32,17 @@ fn ident(value: &str) -> String {
     format!("\"{}\"", value.replace('"', "\"\""))
 }
 
+#[derive(Debug)]
+struct BufferLimit(&'static str);
+
+impl std::fmt::Display for BufferLimit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+impl std::error::Error for BufferLimit {}
+
 fn main() {
     let outcome = run();
     // Lifetime diagnostics also capture short apply bursts between samples.
@@ -51,6 +63,10 @@ fn main() {
     }
     if let Err(error) = outcome {
         eprintln!("direct publication failed (unpublished WAL remains unacknowledged): {error}");
+        if error.is::<BufferLimit>() && env::var("LAKE_PUBLICATION_MODE").as_deref() == Ok("native")
+        {
+            std::process::exit(lake_replication_worker::managed::NATIVE_BUFFER_LIMIT_EXIT);
+        }
         std::process::exit(1);
     }
 }
@@ -104,6 +120,7 @@ impl PendingBatch {
     }
 }
 fn flush(
+    schema: &str,
     sink: &mut Client,
     source: &mut Client,
     batch: &mut PendingBatch,
@@ -113,54 +130,145 @@ fn flush(
     if batch.len() == 0 {
         return Ok(());
     }
-    let payload = batch.payload();
-    let query = format!(
-        "SELECT lake_direct.publish({}::pg_lsn,{}::pg_lsn,{}::pg_lsn,{}::jsonb,{})::text",
-        sql_literal(&format_lsn(*published)),
-        sql_literal(&format_lsn(batch.commit_lsn)),
-        sql_literal(&format_lsn(batch.end_lsn)),
-        sql_literal(&payload),
-        batch.len()
-    );
-    // Never acknowledge buffered input or an unknown COMMIT outcome.
-    direct_retry::transaction(sink, source, *published, |sink, _source| {
-        if env::var("LAKE_DIRECT_TRACE_PHASES").as_deref() == Ok("1") {
-            // Diagnostic mode adds round trips; it is not a throughput benchmark.
-            for (phase, statement) in [
-                ("begin", "BEGIN"),
-                ("apply", query.as_str()),
-                ("commit", "COMMIT"),
-            ] {
-                let started = Instant::now();
-                sink.simple_query(statement)?;
-                eprintln!(
-                    "direct_phase end_lsn={} phase={phase} elapsed_us={}",
-                    format_lsn(batch.end_lsn),
-                    started.elapsed().as_micros()
-                );
-            }
-        } else {
-            sink.simple_query(&format!("BEGIN; {query}; COMMIT"))?;
-        }
-        Ok(())
-    })?;
-    *published = batch.end_lsn;
+    let safe = *published;
+    let bytes = direct_writer::publish(
+        &mut direct_writer::Native(sink, schema),
+        direct_writer::Input::Batch(batch),
+        published,
+        &mut || {
+            feedback(source, safe)?;
+            Ok(safe)
+        },
+    )
+    .map_err(sink_error)?
+    .bytes;
+
     if env::var("LAKE_DIRECT_EXIT_BEFORE_FEEDBACK").as_deref() == Ok("1") {
         return Err("injected exit after publication before feedback".into());
     }
-    source.standby_status(*published)?;
+    feedback(source, *published)?;
     eprintln!(
         "direct_published end_lsn={} transactions={} rows={} bytes={} reason={reason}",
         format_lsn(*published),
         batch.len(),
         batch.rows,
-        payload.len()
+        bytes
     );
     *batch = PendingBatch::default();
     Ok(())
 }
 
+#[derive(Debug)]
+struct SourceDisconnected(WireError);
+
+impl std::fmt::Display for SourceDisconnected {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "replication connection lost: {}", self.0)
+    }
+}
+impl std::error::Error for SourceDisconnected {}
+
+#[derive(Debug)]
+struct SinkDisconnected(Box<dyn std::error::Error>);
+
+impl std::fmt::Display for SinkDisconnected {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "publication connection lost: {}", self.0)
+    }
+}
+impl std::error::Error for SinkDisconnected {}
+
+#[derive(Debug)]
+struct StartupDisconnected(WireError);
+
+impl std::fmt::Display for StartupDisconnected {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "connection setup temporarily unavailable: {}", self.0)
+    }
+}
+impl std::error::Error for StartupDisconnected {}
+
+fn startup_error(error: WireError) -> Box<dyn std::error::Error> {
+    if matches!(error, WireError::ServerStarting(_))
+        || connection_lost(&error)
+        || matches!(&error, WireError::Io(e) if matches!(e.kind(), ErrorKind::ConnectionRefused |
+            ErrorKind::TimedOut | ErrorKind::WouldBlock))
+    {
+        return Box::new(StartupDisconnected(error));
+    }
+    error.into()
+}
+
+fn sink_error(error: Box<dyn std::error::Error>) -> Box<dyn std::error::Error> {
+    if matches!(error.downcast_ref::<WireError>(), Some(wire) if connection_lost(wire)) {
+        return Box::new(SinkDisconnected(error));
+    }
+    error
+}
+
+fn connection_lost(error: &WireError) -> bool {
+    matches!(error, WireError::Io(e) if matches!(e.kind(), ErrorKind::UnexpectedEof |
+        ErrorKind::BrokenPipe | ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted))
+}
+
+fn source_error(source: &Client, error: WireError) -> Box<dyn std::error::Error> {
+    if connection_lost(&error)
+        || matches!(&error, WireError::Server(_) if source.last_query_sqlstate() == Some("57P01"))
+    {
+        SourceDisconnected(error).into()
+    } else {
+        error.into()
+    }
+}
+
+fn feedback(source: &mut Client, position: u64) -> Result<()> {
+    source
+        .standby_status(position)
+        .map_err(|error| source_error(source, error))
+}
+
+fn require_primary(sink: &mut Client) -> Result<()> {
+    let rows = sink.simple_query("SELECT pg_is_in_recovery()::text")?;
+    if single_value(&rows, "direct primary admission")? != "false" {
+        return Err("direct publication requires a PostgreSQL primary".into());
+    }
+    Ok(())
+}
+
 fn run() -> Result<()> {
+    let mut initial = None;
+    let mut observed_commits = None;
+    let mut failures = 0u32;
+    loop {
+        let before = observed_commits;
+        match run_session(&mut initial, &mut observed_commits) {
+            Err(error)
+                if error.is::<SourceDisconnected>()
+                    || error.is::<SinkDisconnected>()
+                    || error.is::<StartupDisconnected>() =>
+            {
+                if before
+                    .zip(observed_commits)
+                    .is_some_and(|(old, new)| new > old)
+                {
+                    failures = 0;
+                }
+                if failures == 8 {
+                    return Err(error);
+                }
+                eprintln!("direct_reconnect attempt={} cause={error}", failures + 1);
+                std::thread::sleep(Duration::from_millis((500u64 << failures).min(5000)));
+                failures += 1;
+            }
+            result => return result,
+        }
+    }
+}
+
+fn run_session(
+    initial: &mut Option<direct_writer::Checkpoint>,
+    observed_commits: &mut Option<u64>,
+) -> Result<()> {
     if required("LAKE_DIRECT_EXPERIMENT")? != "1" {
         return Err("explicit experiment opt-in required".into());
     }
@@ -172,16 +280,32 @@ fn run() -> Result<()> {
     let database = required("LAKE_DIRECT_DATABASE")?;
     let user = required("LAKE_DIRECT_USER")?;
     let password = env::var("LAKE_DIRECT_PASSWORD").ok();
-    let max_commits: u64 = env::var("LAKE_DIRECT_MAX_COMMITS")
-        .unwrap_or("1".into())
-        .parse()?;
+    let mut max_commits = match env::var("LAKE_DIRECT_MAX_COMMITS") {
+        Ok(value) if value == "continuous" => None,
+        Ok(value) => Some(value.parse::<u64>()?),
+        Err(env::VarError::NotPresent) => Some(1),
+        Err(error) => return Err(error.into()),
+    };
+    let source_user = env::var("LAKE_DIRECT_SOURCE_USER").ok();
+    let source_password = env::var("LAKE_DIRECT_SOURCE_PASSWORD").ok();
+    let (replication_user, replication_password) = match source_user.as_deref() {
+        Some("") => return Err("source login must be nonempty".into()),
+        Some(login) => (login, source_password.as_deref()),
+        None if source_password.is_some() => {
+            return Err("source password requires a source login".into());
+        }
+        None => (user.as_str(), password.as_deref()),
+    };
     let max_rows: usize = env::var("LAKE_DIRECT_MAX_ROWS")
         .unwrap_or("4096".into())
         .parse()?;
     let max_bytes: usize = env::var("LAKE_DIRECT_MAX_BYTES")
         .unwrap_or("8388608".into())
         .parse()?;
-    if max_commits == 0 || !(1..=4096).contains(&max_rows) || !(1..=8388608).contains(&max_bytes) {
+    if max_commits == Some(0)
+        || !(1..=4096).contains(&max_rows)
+        || !(1..=8388608).contains(&max_bytes)
+    {
         return Err("invalid prototype bounds".into());
     }
     let interval_ms: u64 = env::var("LAKE_DIRECT_PUBLISH_INTERVAL_MS")
@@ -193,36 +317,101 @@ fn run() -> Result<()> {
     if interval_ms > 60000 || !(1..=32).contains(&max_batch_transactions) {
         return Err("invalid coalescing bounds".into());
     }
+    let schema = env::var("LAKE_DIRECT_CONTROL_SCHEMA").unwrap_or_else(|_| "lake_direct".into());
+    if schema.is_empty()
+        || schema.len() > 63
+        || !schema.starts_with("lake_direct")
+        || !schema
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+        || (schema != "lake_direct" && env::var("LAKE_DIRECT_STREAMING").as_deref() == Ok("1"))
+    {
+        return Err("invalid ordinary direct control schema".into());
+    }
     let interval = Duration::from_millis(interval_ms);
     let mut sink =
-        Client::connect_secure(&address, &user, &database, false, password.as_deref(), None)?;
+        Client::connect_secure(&address, &user, &database, false, password.as_deref(), None)
+            .map_err(startup_error)?;
+    if env::var("LAKE_PUBLICATION_MODE").as_deref() == Ok("native") {
+        let generation: i64 = env::var("LAKE_CONFIG_GENERATION")?.parse()?;
+        sink.simple_query(&format!(
+            "SELECT set_config('lake_replication.native_generation','{generation}',false)"
+        ))?;
+    }
+    require_primary(&mut sink).map_err(sink_error)?;
+    // Every publication and replay-floor commit can authorize WAL feedback.
+    // Preserve stronger synchronous standby requirements on this session.
+    sink.simple_query("SELECT set_config('synchronous_commit','on',false) WHERE current_setting('synchronous_commit')='off'").map_err(|error| sink_error(error.into()))?;
     // Session ownership survives commits, and is released on process/connection loss.
-    let locked = sink.simple_query("SELECT pg_try_advisory_lock(1818321765, 1)::text")?;
+    let locked = sink
+        .simple_query(&format!(
+            "SELECT pg_try_advisory_lock(1818321765, {} )::text",
+            if schema == "lake_direct" {
+                "1".into()
+            } else {
+                format!(
+                    "({}::regnamespace::oid::bigint - 2147483648)::integer",
+                    sql_literal(&schema)
+                )
+            }
+        ))
+        .map_err(|error| sink_error(error.into()))?;
     if single_value(&locked, "direct stream lock")? != "true" {
         return Err("another direct worker owns this database".into());
     }
-    let state = sink.simple_query("SELECT s.slot_name::text,s.publication::text,s.published_lsn::text,s.system_identifier,s.timeline::text FROM lake_direct.stream s JOIN pg_replication_slots r ON r.slot_name=s.slot_name WHERE s.id=1 AND r.plugin='pgoutput' AND r.database=current_database() AND NOT r.active AND r.invalidation_reason IS NULL AND r.restart_lsn<=s.published_lsn AND r.confirmed_flush_lsn<=s.published_lsn AND s.system_identifier=(pg_control_system()).system_identifier::text AND s.timeline=(pg_control_checkpoint()).timeline_id AND s.database_oid=(SELECT oid FROM pg_database WHERE datname=current_database())")?;
-    let row = state
-        .first()
-        .ok_or("slot/history/identity cannot resume from direct checkpoint")?;
-    let field = |n: usize| -> Result<&str> {
-        row.get(n)
-            .and_then(Option::as_deref)
-            .ok_or("missing direct state field".into())
-    };
-    let slot = field(0)?.to_owned();
-    let publication = field(1)?.to_owned();
-    let mut published = parse_lsn(field(2)?)?;
-    let mut source =
-        Client::connect_secure(&address, &user, &database, true, password.as_deref(), None)?;
-    let identity = source.simple_query("IDENTIFY_SYSTEM")?;
+    use direct_writer::{Checkpoint, Writer};
+    let checkpoint = direct_writer::Native(&mut sink, &schema)
+        .recover()
+        .map_err(sink_error)?;
+    if let Some(previous) = initial.as_ref() {
+        if checkpoint.slot != previous.slot
+            || checkpoint.publication != previous.publication
+            || checkpoint.system != previous.system
+            || checkpoint.timeline != previous.timeline
+            || checkpoint.published < previous.published
+        {
+            return Err("direct stream identity or progress changed during reconnect".into());
+        }
+        let completed = checkpoint
+            .commits
+            .checked_sub(previous.commits)
+            .ok_or("direct commit counter changed during reconnect")?;
+        if let Some(limit) = &mut max_commits {
+            *limit = limit
+                .checked_sub(completed)
+                .ok_or("direct commit counter changed during reconnect")?;
+        }
+    } else {
+        *initial = Some(checkpoint.clone());
+    }
+    *observed_commits = Some(checkpoint.commits);
+    let Checkpoint {
+        slot,
+        publication,
+        mut published,
+        system,
+        timeline,
+        ..
+    } = checkpoint;
+    let mut source = Client::connect_secure(
+        &address,
+        replication_user,
+        &database,
+        true,
+        replication_password,
+        None,
+    )
+    .map_err(startup_error)?;
+    let identity = source
+        .simple_query("IDENTIFY_SYSTEM")
+        .map_err(|error| source_error(&source, error))?;
     let identity = identity.first().ok_or("missing source identity")?;
-    if identity.first().and_then(Option::as_deref) != Some(field(3)?)
-        || identity.get(1).and_then(Option::as_deref) != Some(field(4)?)
+    if identity.first().and_then(Option::as_deref) != Some(system.as_str())
+        || identity.get(1).and_then(Option::as_deref) != Some(timeline.as_str())
     {
         return Err("replication connection identity differs from sink".into());
     }
-    let publication_valid = sink.simple_query("SELECT (NOT p.puballtables AND p.pubinsert AND p.pubupdate AND p.pubdelete AND p.pubtruncate AND NOT p.pubviaroot AND NOT EXISTS(SELECT FROM pg_publication_rel r WHERE r.prpubid=p.oid AND (r.prqual IS NOT NULL OR r.prattrs IS NOT NULL)) AND NOT EXISTS((SELECT prrelid FROM pg_publication_rel WHERE prpubid=p.oid EXCEPT SELECT source_relation::oid FROM lake_direct.mapping) UNION ALL (SELECT source_relation::oid FROM lake_direct.mapping EXCEPT SELECT prrelid FROM pg_publication_rel WHERE prpubid=p.oid)) AND EXISTS(SELECT FROM lake_direct.mapping))::text FROM pg_publication p JOIN lake_direct.stream s ON s.publication=p.pubname")?;
+    let publication_valid = sink.simple_query(&format!("SELECT (NOT p.puballtables AND p.pubinsert AND p.pubupdate AND p.pubdelete AND p.pubtruncate AND NOT p.pubviaroot AND NOT EXISTS(SELECT FROM pg_publication_namespace WHERE pnpubid=p.oid) AND NOT EXISTS(SELECT FROM pg_publication_rel r WHERE r.prpubid=p.oid AND (r.prqual IS NOT NULL OR r.prattrs IS NOT NULL)) AND NOT EXISTS((SELECT prrelid FROM pg_publication_rel WHERE prpubid=p.oid EXCEPT SELECT source_relation::oid FROM {schema}.mapping) UNION ALL (SELECT source_relation::oid FROM {schema}.mapping EXCEPT SELECT prrelid FROM pg_publication_rel WHERE prpubid=p.oid)) AND EXISTS(SELECT FROM {schema}.mapping))::text FROM pg_publication p JOIN {schema}.stream s ON s.publication=p.pubname")).map_err(|error| sink_error(error.into()))?;
     if single_value(&publication_valid, "explicit unfiltered publication")? != "true" {
         return Err("prototype requires an exact, unfiltered application-table publication".into());
     }
@@ -230,7 +419,8 @@ fn run() -> Result<()> {
         sink.simple_query(&format!(
             "SET pg_lake_table.lab_crash_point={}",
             sql_literal(&point)
-        ))?;
+        ))
+        .map_err(|error| sink_error(error.into()))?;
     }
     if env::var("LAKE_DIRECT_STREAMING").as_deref() == Ok("1") {
         return direct_stream::run(
@@ -244,7 +434,7 @@ fn run() -> Result<()> {
             max_bytes,
         );
     }
-    let replay = sink.simple_query("SELECT (replay_lsn IS NULL OR replay_lsn=published_lsn)::text FROM lake_direct.stream WHERE id=1")?;
+    let replay = sink.simple_query(&format!("SELECT (replay_lsn IS NULL OR replay_lsn=published_lsn)::text FROM {schema}.stream WHERE id=1")).map_err(|error| sink_error(error.into()))?;
     if single_value(&replay, "stream replay boundary")? != "true" {
         return Err("unfinished streamed transaction requires streaming recovery".into());
     }
@@ -252,7 +442,11 @@ fn run() -> Result<()> {
     let mut relation_sizes = HashMap::new();
     // No streaming into durable staging: oversized committed transactions fail
     // the buffer limits below. pgoutput retains WAL; no spill is acknowledged.
-    source.start_replication(&format!("START_REPLICATION SLOT {} LOGICAL {} (proto_version '1', publication_names {}, streaming 'false')",ident(&slot),format_lsn(published),format!("'{}'", ident(&publication).replace('\'', "''"))))?;
+    source.start_replication(&format!("START_REPLICATION SLOT {} LOGICAL {} (proto_version '1', publication_names {}, streaming 'false')",ident(&slot),format_lsn(published),format!("'{}'", ident(&publication).replace('\'', "''")))).map_err(|error| source_error(&source, error))?;
+    if max_commits == Some(0) {
+        feedback(&mut source, published)?;
+        return Ok(());
+    }
     if interval_ms > 0 {
         source.set_read_timeout(Some(Duration::from_millis(interval_ms.min(100))))?;
     }
@@ -266,6 +460,7 @@ fn run() -> Result<()> {
     loop {
         if batch.expired(interval) {
             flush(
+                &schema,
                 &mut sink,
                 &mut source,
                 &mut batch,
@@ -279,23 +474,23 @@ fn run() -> Result<()> {
                 if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) =>
             {
                 if last_feedback.elapsed() >= Duration::from_secs(1) {
-                    source.standby_status(published)?;
+                    feedback(&mut source, published)?;
                     last_feedback = Instant::now();
                 }
                 continue;
             }
-            Err(error) => return Err(error.into()),
+            Err(error) => return Err(source_error(&source, error)),
         };
         match frame.first() {
             Some(b'k') if frame.len() == 18 => {
                 if frame[17] != 0 {
-                    source.standby_status(published)?;
+                    feedback(&mut source, published)?;
                 }
             }
             Some(b'w') if frame.len() >= 25 => {
                 let logical = &frame[25..];
                 if logical.len() > max_bytes {
-                    return Err("logical message exceeds prototype byte limit".into());
+                    return Err(BufferLimit("logical message exceeds prototype byte limit").into());
                 }
                 let message = pgoutput::decode(logical)?;
                 match message {
@@ -312,7 +507,7 @@ fn run() -> Result<()> {
                             sql_literal(&(relation.replica_identity as char).to_string()),
                             sql_literal(&relation_columns_json(&relation))
                         );
-                        let valid=sink.simple_query(&format!("SELECT (descriptor={descriptor})::text FROM lake_direct.mapping WHERE source_relation={}::oid",relation.id))?;
+                        let valid=sink.simple_query(&format!("SELECT (descriptor={descriptor})::text FROM {schema}.mapping WHERE source_relation={}::oid",relation.id)).map_err(|error| sink_error(error.into()))?;
                         if single_value(&valid, "frozen relation descriptor")? != "true" {
                             return Err("frozen relation descriptor changed".into());
                         }
@@ -326,7 +521,7 @@ fn run() -> Result<()> {
                     Message::Commit(commit) => {
                         let transaction = assembler.commit(commit)?;
                         if transaction.end_lsn <= published {
-                            source.standby_status(published)?;
+                            feedback(&mut source, published)?;
                             continue;
                         }
                         if batch.len() > 0 && transaction.end_lsn <= batch.end_lsn {
@@ -334,13 +529,15 @@ fn run() -> Result<()> {
                         }
                         let payload = changes_json(&transaction, &versions)?;
                         if payload.len() > max_bytes {
-                            return Err(
-                                "serialized transaction exceeds prototype byte limit".into()
-                            );
+                            return Err(BufferLimit(
+                                "serialized transaction exceeds prototype byte limit",
+                            )
+                            .into());
                         }
                         let charged = bytes.max(payload.len());
                         if !batch.fits(&payload, rows, charged, max_rows, max_bytes) {
                             flush(
+                                &schema,
                                 &mut sink,
                                 &mut source,
                                 &mut batch,
@@ -349,7 +546,9 @@ fn run() -> Result<()> {
                             )?;
                         }
                         if !batch.fits(&payload, rows, charged, max_rows, max_bytes) {
-                            return Err("transaction exceeds prototype buffer limits".into());
+                            return Err(
+                                BufferLimit("transaction exceeds prototype buffer limits").into()
+                            );
                         }
                         if batch.started.is_none() {
                             batch.started = Some(Instant::now());
@@ -367,19 +566,26 @@ fn run() -> Result<()> {
                         committed += 1;
                         if interval_ms == 0
                             || batch.len() >= max_batch_transactions
-                            || committed >= max_commits
+                            || max_commits.is_some_and(|limit| committed >= limit)
                         {
                             let reason = if interval_ms == 0 {
                                 "immediate"
-                            } else if committed >= max_commits {
+                            } else if max_commits.is_some_and(|limit| committed >= limit) {
                                 "exit"
                             } else {
                                 "transactions"
                             };
-                            flush(&mut sink, &mut source, &mut batch, &mut published, reason)?;
+                            flush(
+                                &schema,
+                                &mut sink,
+                                &mut source,
+                                &mut batch,
+                                &mut published,
+                                reason,
+                            )?;
                             last_feedback = Instant::now();
                         }
-                        if committed >= max_commits {
+                        if max_commits.is_some_and(|limit| committed >= limit) {
                             return Ok(());
                         }
                     }
@@ -408,6 +614,7 @@ fn run() -> Result<()> {
                         // pressure; never include the in-progress transaction in feedback.
                         if batch.rows + rows > max_rows || batch.charged_bytes + bytes > max_bytes {
                             flush(
+                                &schema,
                                 &mut sink,
                                 &mut source,
                                 &mut batch,
@@ -416,10 +623,10 @@ fn run() -> Result<()> {
                             )?;
                         }
                         if rows > max_rows || bytes > max_bytes {
-                            return Err(
-                                "transaction exceeds prototype buffer limits; WAL not acknowledged"
-                                    .into(),
-                            );
+                            return Err(BufferLimit(
+                                "transaction exceeds prototype buffer limits; WAL not acknowledged",
+                            )
+                            .into());
                         }
                         match other {
                             Message::Insert(v) => assembler.insert(v)?,
@@ -439,6 +646,24 @@ fn run() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn startup_retries_transport_errors_only() {
+        for kind in [
+            ErrorKind::ConnectionRefused,
+            ErrorKind::TimedOut,
+            ErrorKind::UnexpectedEof,
+        ] {
+            assert!(startup_error(WireError::Io(kind.into())).is::<StartupDisconnected>());
+        }
+        assert!(
+            !startup_error(WireError::Server("authentication failed C=57P03".into()))
+                .is::<StartupDisconnected>()
+        );
+        assert!(
+            !startup_error(WireError::Protocol("invalid startup response".into()))
+                .is::<StartupDisconnected>()
+        );
+    }
     #[test]
     fn flattening_keeps_transaction_and_change_order() {
         let batch = PendingBatch {

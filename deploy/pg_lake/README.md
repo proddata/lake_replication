@@ -1,29 +1,13 @@
 # pg_lake prerequisite for the beta
 
-`lake-replication-manifest-cleanup-v1` is a repository-maintained patchset for
-pg_lake. It avoids rereading a manifest during cleanup when its deleted-entry
-count is known to be zero and it contains live entries. Unknown, empty and
-deleted-entry cases keep the original cleanup path. It contains no diagnostic
-GUCs, timers or lake_replication worker changes.
+The lake-replication-local-catalog-v2 prerequisite combines the earlier manifest
+cleanup with statement-snapshot support for dedicated read-only mirror sessions.
+Configure that behavior on the mirror reader login as described in the managed
+direct guide. Other sessions retain pg_lake's existing snapshot selection.
 
-The unguarded patch passes native ARM64 and AMD64 correctness, managed-worker,
-pipeline and four-copy fairness checks in
-[run 42104428685](https://github.com/proddata/lake_replication/actions/runs/42104428685).
-The subsequent full supported-runtime suite passes all 662 checks per
-architecture at `b0a703a`; see the
-[accepted native evidence](https://github.com/proddata/lake_replication/blob/main/docs/evidence/2026-11-06-beta5-full-native-runtime-pass.json).
-The accepted archive also passes the native ARM64
-[two-endpoint compatibility refresh](https://github.com/proddata/lake_replication/blob/main/docs/evidence/2026-11-11-beta5-compatibility-refresh.json).
-The RC soak and final release gates remain required.
-Earlier failed trials remain in the
-[investigation](../../docs/archive/investigations/beta5-commit-internals.md).
-
-The patchset manifest pins the patch checksum and all three source files before
-and after patching. The accepted revisions are `8180647d4535` and `f609ecb17891`;
-the relevant original files match exactly at these two commits. Both endpoints
-pass 57 artifact-only checks each on native ARM64 using the accepted `b0a703a`
-CI archive and this patchset. Full native ARM64 and AMD64 qualification covers
-`8180647d4535`; the second endpoint has not had the full AMD64 suite.
+The installer checks the combined patch and all affected source files. Use pg_lake
+revision 8180647d4535fdb1ed223f92f301ba6094a8ec3e for the pilot. The historical
+manifest-cleanup-v1 results remain tied to their original candidate and workflow.
 
 ## Build the prerequisite image
 

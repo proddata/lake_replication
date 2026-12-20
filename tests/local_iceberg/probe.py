@@ -68,7 +68,7 @@ class LocalIcebergProbe(Probe):
     def start_subscription(self):
         self.sql("""CREATE SUBSCRIPTION local_iceberg CONNECTION
             'host=127.0.0.1 port=5432 dbname=capture user=local_source sslmode=disable'
-            PUBLICATION local_iceberg_pub WITH(lake_target='iceberg',lake_target_schema='iceberg_mirror',
+            PUBLICATION local_iceberg_pub WITH(lake_target='iceberg', lake_publication_mode = 'journaled',lake_target_schema='iceberg_mirror',
             lake_credential_file='/tmp/local-iceberg.env')""")
 
     def wait_initial_copy(self):
@@ -80,6 +80,9 @@ class LocalIcebergProbe(Probe):
         self.check('no remote destination service is configured','destination' in self.command(self.compose+['config','--services']).stdout.splitlines(),False)
         self.setup()
         self.equal()
+        self.check('local catalog without optional object-store export', self.value("""
+            SELECT current_setting('pg_lake_iceberg.default_catalog') || ':' ||
+                   current_setting('pg_lake_iceberg.enable_object_store_catalog')"""), 'postgres:off')
         self.check('journal and application share the same database identity',self.value('''SELECT
             (origin.system_identifier=lake_replication.destination_system_identifier() AND
             origin.database_oid=(SELECT oid FROM pg_database WHERE datname=current_database()))::text
@@ -108,6 +111,10 @@ class LocalIcebergProbe(Probe):
         self.sql('DROP SUBSCRIPTION local_iceberg')
         self.wait("SELECT count(*) FROM pg_replication_slots WHERE plugin='pgoutput'",'0')
         self.check('drop preserves source and final Iceberg rows',self.value('SELECT (SELECT count(*) FROM a)::text||\':\'||(SELECT count(*) FROM iceberg_mirror.a)'),'1:1')
+
+        logs = self.command(self.compose + ['logs', '--no-color', 'postgres']).stdout
+        self.check('no unconfigured object-store exporter warning',
+                   'object_store_catalog_location_prefix is not set' in logs, False)
 
 
 if __name__=='__main__':sys.exit(LocalIcebergProbe().run())

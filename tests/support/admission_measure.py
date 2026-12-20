@@ -148,7 +148,7 @@ def fairness(args, variant, image, text, directory):
         for i, db in enumerate(names):
             source.query(f'CREATE TABLE fair_items_{i}(id bigint PRIMARY KEY,tx integer,payload text); '
                 f'CREATE PUBLICATION fair_pub_{i} FOR TABLE fair_items_{i}; GRANT SELECT ON fair_items_{i} TO lake_source')
-            q.sql('destination', db, f"CREATE SUBSCRIPTION fair_sub_{i} CONNECTION '{connection}' PUBLICATION fair_pub_{i} WITH (lake_target='iceberg',lake_credential_file='/credentials/destination-only.env')")
+            q.sql('destination', db, f"CREATE SUBSCRIPTION fair_sub_{i} CONNECTION '{connection}' PUBLICATION fair_pub_{i} WITH (lake_target='iceberg', lake_publication_mode = 'journaled',lake_credential_file='/credentials/destination-only.env')")
             q.check(db + (' is streaming before large copy' if bulk_copies else ' is streaming before measurement'), q.wait_for('destination', db,
                 f"SELECT state FROM lake_replication.subscriptions WHERE subscription_name='fair_sub_{i}'", 'streaming'), 'streaming')
         if bulk_copies and args.seed_after_subscriptions:
@@ -177,7 +177,7 @@ def fairness(args, variant, image, text, directory):
         if errors:raise RuntimeError(errors[0])
         for i, database in enumerate(copy_names):
             sub = 'fair_copy_sub' if i == 0 else f'fair_copy_sub_{i}'
-            q.sql('destination', database, f"CREATE SUBSCRIPTION {sub} CONNECTION '{connection}' PUBLICATION fair_copy_pub WITH (lake_target='iceberg',lake_credential_file='/credentials/destination-only.env')")
+            q.sql('destination', database, f"CREATE SUBSCRIPTION {sub} CONNECTION '{connection}' PUBLICATION fair_copy_pub WITH (lake_target='iceberg', lake_publication_mode = 'journaled',lake_credential_file='/credentials/destination-only.env')")
         deadline = time.monotonic() + 180 + args.stream_transactions * .5
         while time.monotonic() < deadline:
             if errors:

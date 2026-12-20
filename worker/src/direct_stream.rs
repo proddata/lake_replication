@@ -1,5 +1,5 @@
 //! Streamed transactions use disposable files; a durable WAL floor owns replay.
-use super::{Result, ident};
+use super::{Result, feedback, ident, sink_error, source_error};
 use crate::direct_spill::Spill;
 use lake_replication_worker::{
     journal::TransactionAssembler,
@@ -8,7 +8,7 @@ use lake_replication_worker::{
     staging::{changes_json_slice, format_lsn, parse_lsn, relation_columns_json, single_value},
     wire::{Client, Error as WireError},
 };
-use sha2::{Digest, Sha256};
+
 use std::{
     collections::HashMap,
     env,
@@ -34,10 +34,11 @@ fn advance(
         sink.simple_query(&format!(
             "UPDATE lake_direct.stream SET replay_lsn={}::pg_lsn WHERE id=1",
             sql_literal(&format_lsn(published))
-        ))?;
+        ))
+        .map_err(|error| sink_error(error.into()))?;
         *floor = published;
     }
-    source.standby_status(*floor)?;
+    feedback(source, *floor)?;
     Ok(())
 }
 fn apply(
@@ -62,59 +63,27 @@ fn apply(
         store.remove(xid)?;
         return Ok(false);
     }
-    let (total, bytes, chunks) = crate::direct_retry::transaction(
-        sink,
-        source,
-        floor,
-        |sink, source| {
-            sink.simple_query("BEGIN; SET LOCAL statement_timeout='30s'; SELECT id FROM lake_direct.stream WHERE id=1 FOR UPDATE")?;
-            let mut replay = store.replay(xid)?;
-            let mut chunk = String::from("[");
-            let mut rows = 0usize;
-            let mut total = 0u64;
-            let mut bytes = 0u64;
-            let mut chunks = 0u64;
-            let mut digest = Sha256::new();
-            while let Some((payload, count)) = replay.next()? {
-                if chunk.len() > 1
-                    && (chunk.len() + payload.len() > chunk_limit
-                        || rows + count as usize > row_limit)
-                {
-                    chunk.push(']');
-                    sink.simple_query(&format!(
-                        "SELECT lake_direct.apply_payload({}::jsonb)",
-                        sql_literal(&chunk)
-                    ))?;
-                    source.standby_status(floor)?;
-                    chunks += 1;
-                    chunk = String::from("[");
-                    rows = 0;
-                }
-                digest.update((payload.len() as u64).to_be_bytes());
-                digest.update(payload.as_bytes());
-                bytes += payload.len() as u64;
-                total += u64::from(count);
-                if payload.len() > 2 {
-                    if chunk.len() > 1 {
-                        chunk.push(',')
-                    }
-                    chunk.push_str(&payload[1..payload.len() - 1]);
-                    rows += count as usize;
-                }
-            }
-            if chunk.len() > 1 {
-                chunk.push(']');
-                sink.simple_query(&format!(
-                    "SELECT lake_direct.apply_payload({}::jsonb)",
-                    sql_literal(&chunk)
-                ))?;
-                chunks += 1;
-            }
-            sink.simple_query(&format!("SELECT lake_direct.finish_large({}::pg_lsn,{}::pg_lsn,{}::pg_lsn,{total},{bytes},{chunks},{}); COMMIT",sql_literal(&format_lsn(*published)),sql_literal(&format_lsn(commit.commit_lsn)),sql_literal(&format_lsn(commit.end_lsn)),sql_literal(&digest.finalize().iter().map(|b|format!("{b:02x}")).collect::<String>())))?;
-            Ok((total, bytes, chunks))
+    let crate::direct_writer::Stats {
+        rows: total,
+        bytes,
+        chunks,
+    } = crate::direct_writer::publish(
+        &mut crate::direct_writer::Native(sink, "lake_direct"),
+        crate::direct_writer::Input::Stream {
+            store,
+            xid,
+            commit,
+            chunk_limit,
+            row_limit,
         },
-    )?;
-    *published = commit.end_lsn;
+        published,
+        &mut || {
+            feedback(source, floor)?;
+            Ok(floor)
+        },
+    )
+    .map_err(sink_error)?;
+
     if env::var("LAKE_DIRECT_EXIT_BEFORE_FEEDBACK").as_deref() == Ok("1") {
         return Err("injected exit after publication before feedback".into());
     }
@@ -131,7 +100,7 @@ pub fn run(
     mut published: u64,
     slot: &str,
     publication: &str,
-    max_commits: u64,
+    max_commits: Option<u64>,
     max_rows: usize,
     max_bytes: usize,
 ) -> Result<()> {
@@ -142,40 +111,44 @@ pub fn run(
     let base = PathBuf::from(
         env::var("LAKE_DIRECT_SPILL_DIRECTORY").unwrap_or("/tmp/lake-direct-spill".into()),
     );
-    let identity=single_value(&sink.simple_query("SELECT system_identifier||':'||database_oid::text||':'||slot_name FROM lake_direct.stream WHERE id=1")?,"spill identity")?.to_owned();
+    let identity=single_value(&sink.simple_query("SELECT system_identifier||':'||database_oid::text||':'||slot_name FROM lake_direct.stream WHERE id=1").map_err(|error| sink_error(error.into()))?,"spill identity")?.to_owned();
     let mut store = Spill::open(&base, &identity, limit, active_limit, chunk_limit)?;
-    let state=sink.simple_query("UPDATE lake_direct.stream SET replay_lsn=coalesce(replay_lsn,published_lsn) WHERE id=1 RETURNING replay_lsn::text")?;
+    let state=sink.simple_query("UPDATE lake_direct.stream SET replay_lsn=coalesce(replay_lsn,published_lsn) WHERE id=1 RETURNING replay_lsn::text").map_err(|error| sink_error(error.into()))?;
     let mut floor = parse_lsn(single_value(&state, "replay floor")?)?;
-    let valid=sink.simple_query("SELECT (r.confirmed_flush_lsn<=s.replay_lsn AND r.restart_lsn<=s.replay_lsn AND s.replay_lsn<=s.published_lsn)::text FROM lake_direct.stream s JOIN pg_replication_slots r ON r.slot_name=s.slot_name")?;
+    let valid=sink.simple_query("SELECT (r.confirmed_flush_lsn<=s.replay_lsn AND r.restart_lsn<=s.replay_lsn AND s.replay_lsn<=s.published_lsn)::text FROM lake_direct.stream s JOIN pg_replication_slots r ON r.slot_name=s.slot_name").map_err(|error| sink_error(error.into()))?;
     if single_value(&valid, "replay history")? != "true" {
         return Err("slot cannot reconstruct unfinished streamed transactions".into());
     }
     if env::var("LAKE_DIRECT_DEBUG_STREAMING").as_deref() == Ok("1") {
         source
             .simple_query("SET debug_logical_replication_streaming=immediate")
-            .map_err(|e| format!("debug streaming setting: {e}"))?;
+            .map_err(|error| source_error(&source, error))?;
         source
             .simple_query("SET logical_decoding_work_mem='64kB'")
-            .map_err(|e| format!("decoding memory setting: {e}"))?;
+            .map_err(|error| source_error(&source, error))?;
     }
-    source.start_replication(&format!("START_REPLICATION SLOT {} LOGICAL {} (proto_version '4', publication_names {}, streaming 'true')",ident(slot),format_lsn(floor),format!("'{}'",ident(publication).replace('\'', "''")))).map_err(|e|format!("start streamed replication: {e}"))?;
+    source.start_replication(&format!("START_REPLICATION SLOT {} LOGICAL {} (proto_version '4', publication_names {}, streaming 'true')",ident(slot),format_lsn(floor),format!("'{}'",ident(publication).replace('\'', "''")))).map_err(|error| source_error(&source, error))?;
     source.set_read_timeout(Some(Duration::from_millis(100)))?;
     eprintln!(
         "direct_started pid={} streaming=1 replay_lsn={}",
         std::process::id(),
         format_lsn(floor)
     );
+    if max_commits == Some(0) {
+        // An earlier open transaction can still pin the durable floor.
+        return feedback(&mut source, floor);
+    }
     let mut assembler = TransactionAssembler::default();
     assembler.begin(0, 1)?;
     let mut versions = HashMap::new();
     let mut streamed = None;
     let mut ordinary = None;
     let mut committed = 0;
-    let mut feedback = Instant::now();
+    let mut last_feedback = Instant::now();
     loop {
-        if feedback.elapsed() >= Duration::from_secs(1) {
-            source.standby_status(floor)?;
-            feedback = Instant::now();
+        if last_feedback.elapsed() >= Duration::from_secs(1) {
+            feedback(&mut source, floor)?;
+            last_feedback = Instant::now();
         }
         let frame = match source.read_copy_data() {
             Ok(v) => v,
@@ -184,11 +157,11 @@ pub fn run(
             {
                 continue;
             }
-            Err(e) => return Err(e.into()),
+            Err(e) => return Err(source_error(&source, e)),
         };
         if frame.first() == Some(&b'k') && frame.len() == 18 {
             if frame[17] != 0 {
-                source.standby_status(floor)?
+                feedback(&mut source, floor)?
             }
             continue;
         }
@@ -292,7 +265,7 @@ pub fn run(
                     sql_literal(&(r.replica_identity as char).to_string()),
                     sql_literal(&relation_columns_json(&r))
                 );
-                let valid=sink.simple_query(&format!("SELECT (descriptor={descriptor})::text FROM lake_direct.mapping WHERE source_relation={}::oid",r.id))?;
+                let valid=sink.simple_query(&format!("SELECT (descriptor={descriptor})::text FROM lake_direct.mapping WHERE source_relation={}::oid",r.id)).map_err(|error| sink_error(error.into()))?;
                 if single_value(&valid, "frozen descriptor")? != "true" {
                     return Err("frozen relation descriptor changed".into());
                 }
@@ -322,7 +295,7 @@ pub fn run(
                 store.append(top, &payload, changes.len() as u32)?;
             }
         }
-        if committed >= max_commits {
+        if max_commits.is_some_and(|limit| committed >= limit) {
             return Ok(());
         }
     }

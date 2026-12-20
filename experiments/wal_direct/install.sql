@@ -228,7 +228,11 @@ DECLARE
  destination regclass;
 BEGIN
  IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname=current_user)
-    OR NOT pg_try_advisory_xact_lock(1818321765,1) THEN
+    OR NOT pg_try_advisory_xact_lock(1818321765,
+        (SELECT CASE WHEN n.nspname=('lake_' || 'direct') THEN 1
+                     ELSE (n.oid::bigint - 2147483648)::integer END
+         FROM pg_namespace n JOIN pg_class c ON c.relnamespace=n.oid
+         WHERE c.oid='lake_direct.stream'::regclass)) THEN
   RAISE EXCEPTION 'explicit superuser and exclusive direct ownership required';
  END IF;
  IF p_max_rows NOT BETWEEN 1 AND 100000 OR p_max_bytes NOT BETWEEN 1 AND 67108864
