@@ -2,6 +2,7 @@
 
 These reports cover specific candidates and configurations. The [release gates](../roadmap/release.md) own the current release decision.
 
+- [Managed snapshot exporter binding and installed regressions on 829bffc](native-snapshot-exporter-829bffc.md).
 - [Fresh managed direct installed matrix and ordered one-hour gate on 53a21f7](native-direct-default-53a21f7.md).
 - [Managed native M3 admission and recovery on b5da589](native-m3-b5da589.md).
 - [Managed native M3 integration and one-hour reader qualification](native-m3-58523e2.md).
