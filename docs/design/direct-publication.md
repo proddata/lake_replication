@@ -29,16 +29,11 @@ The [asynchronous publication investigation](../roadmap/async-publication.md) pr
 
 The intended product path includes consistent initial copy followed by continuous INSERT/UPDATE/DELETE, key changes and TRUNCATE; bounded atomic handling of large/streamed transactions; safe restart/replay and unknown-COMMIT reconciliation; explicit ownership and credentials; subscription lifecycle and health/lag/pressure reporting; guarded schema changes; and documented retention, rebuild and resource limits. These are requirements to qualify, not a claim of parity with the packaged pipeline today.
 
-The prototype already has bounded snapshot bootstrap, coalescing, streamed spill/replay, atomic checkpoint/final publication, confirmed-deadlock retry and bounded outage/history-loss recovery fixtures. Managed direct lifecycle, general DDL, large resumable snapshots, production privilege/resource admission and broader failover/soak qualification remain open. See the [active roadmap](../roadmap/replication.md).
+Managed direct has bounded snapshot bootstrap, coalesced publication, atomic publication receipts, retry and history-loss fencing, and subscription-scoped identity and resource admission. The bounded copy binds the live source guard and temporary exporter to its reservation. The private copier replacement and Iceberg activation fixtures cover separate parts of resumable copy. General DDL, managed streaming, large resumable snapshots and broader failover and soak qualification remain open. [Managed direct roadmap](../roadmap/native-direct.md)
 
 ## Read the implementation and evidence
 
-Native reader visibility has its own [qualification finding](../performance/wal-direct-selective-repeat.md):
-the coordinated baseline can mix committed epochs in a READ COMMITTED
-cross-table statement. A guarded read-snapshot repair remains experimental.
-Its corrected reader run preserves the cross-table invariant but still misses
-the sustained-load drain deadline. Exact packaged-runtime reader qualification
-remains open in [release gate G3](../roadmap/release.md).
+The coordinated baseline can mix committed epochs in a READ COMMITTED cross-table statement. The local catalog prerequisite adds a guarded statement snapshot for dedicated reader logins. The installed reader smokes verify the prerequisite hashes and consistent statements through that authenticated profile. The ordered one-hour run kept reader statements consistent and missed the durable drain. Broader reader qualification remains part of release gate G3. [Original reader finding](../performance/wal-direct-selective-repeat.md) · [Installed one-hour result](../qualification/native-direct-default-53a21f7.md#ordered-one-hour-gate) · [Release gates](../roadmap/release.md)
 
 - [Run the private prototype](../../experiments/wal_direct/README.md).
 - [Snapshot bootstrap and recovery](../qualification/wal-direct-snapshot.md).

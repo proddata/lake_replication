@@ -72,7 +72,7 @@ SELECT subscription_id, generation, backend_pid, estimated_copy_bytes
 FROM lake_replication.native_snapshot_status;
 ~~~
 
-Each reservation uses the current PostgreSQL table sizes, including TOAST. This estimate can include dead tuples and free pages. The copy retains its separate bounds on row count and measured input bytes in the imported snapshot. A reservation is tied to the authenticated subscription generation and the database session performing the copy. Successful cutover clears it transactionally. Cancellation or process death frees capacity once the backend exits. The next admission removes abandoned reservation records, and dropping the subscription removes its reservation record.
+Each reservation uses the current PostgreSQL table sizes, including TOAST. This estimate can include dead tuples and free pages. The copy retains its separate bounds on row count and measured input bytes in the imported snapshot. The reservation identifies the authenticated generation, the copy backend, the original source guard transaction and the temporary logical exporter. If the guard or exporter disappears before verification, the attempt fails and a retry starts a fresh copy with the retained persistent slot. Successful cutover clears the reservation transactionally. Cancellation or process death frees capacity once the copy backend exits. The next admission removes abandoned reservation records, and dropping the subscription removes its reservation record.
 
 ## Respond to pressure
 
@@ -86,7 +86,7 @@ Each reservation uses the current PostgreSQL table sizes, including TOAST. This 
 
 1. Confirm the native status reports missing or invalidated history. Save the diagnosis and the existing mirror identities.
 2. Disable and drop the old subscription. DROP releases its registration and owned slot but preserves the mirror tables.
-3. Register a new opt-in native subscription using a fresh subscription name, slot and empty target schema. Apply the intended publication strategy through the normal stopped-state procedure.
+3. Register a fresh native subscription with a new subscription name, slot and empty target schema. Apply the intended publication strategy through the normal stopped-state procedure.
 4. Wait for consistent bootstrap and verify exact source and mirror rows at a quiescent boundary. Verify new CDC commits and confirmed flush at the new durable replay floor before moving readers. Retain or remove the old tables explicitly after the cutover.
 
 ### Managed streaming prerequisites

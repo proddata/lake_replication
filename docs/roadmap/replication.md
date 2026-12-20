@@ -1,6 +1,6 @@
 # Replication roadmap
 
-The product direction is ordinary PostgreSQL tables continuously mirrored into Iceberg, including a **single PostgreSQL instance mirroring its own data**. We intend to support both journaled and direct publication. The packaged journaled pipeline is the current default; direct publication remains an opt-in prototype with a separate final-publication acknowledgement boundary.
+The product direction is ordinary PostgreSQL tables continuously mirrored into Iceberg, including a **single PostgreSQL instance mirroring its own data**. The fresh standalone package selects managed native direct publication by default. Journaled publication is explicit for local and remote sources. Direct acknowledges WAL after durable publication.
 
 Start with [supported direction and current boundaries](../design/direct-publication.md). Release execution lives in [release gates](release.md), security work in [the security roadmap](security.md), and proposed conversion/typed-write experiments in [the direct write-path plan](direct-write-path.md). Those proposals are not implemented interfaces.
 
