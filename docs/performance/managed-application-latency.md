@@ -102,3 +102,18 @@ Client timing runs from dispatch until the persistent psql session returns the l
 A matching observer samples every five seconds in the primary comparison and uses one persistent connection per arm. Backlog is sampled from acknowledged client completions and published source commits. Publication latency is an observed upper bound measured from client completion and includes polling and query time. WAL generation is the difference in cluster insertion positions through drain. Retention is the sampled distance from the pinned slot restart position. WAL I/O timings combine processes of the same backend type, and sampled waits can miss short events. CPU includes workers, database and engine background activity, and in-container observation. Docker transport, host scheduling and per-transaction WAL fsync require independent controls for attribution.
 
 Use `--sample-seconds 0` to measure the effect of the periodic observer, `--maintenance off` to isolate the Iceberg autovacuum setting, and `--synchronous-commit off` to measure the effect of asynchronous application commits in a disposable diagnostic fixture. The durability intervention changes application commit semantics. Keep it separate from the primary comparison.
+
+## Host client diagnostic
+
+The optional host client needs Psycopg 3.1 or later with ClientCursor in the fixture's Python environment. It opens one persistent PostgreSQL connection on an ephemeral IPv4 loopback port and sends the same simple-query SQL as Docker psql's single-request mode. Observer and drain queries still use the Docker psql path. The client window includes host scheduling, loopback forwarding and response decoding. The backend window ends at the same post-commit clock sample in both modes.
+
+Run both commands with the same signed archive, images and fixture settings on an exclusive benchmark host. Start with 240 transactions per arm and repeat in reverse mode and transport order before extending to sustained runs. Compare the grouped-minus-ordered difference within each transport.
+
+~~~sh
+python3 tests/local_iceberg/managed_latency.py --single-request --transactions 240 --sample-seconds 5
+python3 tests/local_iceberg/managed_latency.py --application-transport host-postgres --transactions 240 --sample-seconds 5
+~~~
+
+Add `--application-wal-io` to both commands to sample the application backend's own WAL writes and fsync counters. The fixture forces the next statistics flush and samples before and after the timed requests. The counters aggregate a full arm and cannot attribute an individual commit stall.
+
+The host driver passed all four installed 48-transaction smoke arms on signed 829bffc using Psycopg 3.3.10. The mirrored arms accounted for all original commits, matched exact rows and drained in 1.05–2.50 seconds. The first run failed because the driver decoded the WAL sample as a Python object. The corrected query returns JSON text in both transports. These short arms ran during installed fixture checks. Use exclusive matched runs to assess the latency difference. [Local smoke evidence](../evidence/2026-12-20-managed-host-latency-smoke.json)

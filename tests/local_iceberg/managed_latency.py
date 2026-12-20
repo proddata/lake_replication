@@ -14,6 +14,7 @@ import time
 import uuid
 
 from benchmark import percentile
+from latency_postgres_session import HostPostgresSession, loopback_port
 from managed_grouped_benchmark import CGROUP_EXTRA, ManagedBaseline
 from probe import LocalIcebergProbe, ROOT
 from session import Session
@@ -27,7 +28,7 @@ CPU_STAT = """result['cpu.stat'] = {
 LATENCY_CGROUP = CGROUP_EXTRA.replace('print(json.dumps(result))', CPU_STAT + '\nprint(json.dumps(result))')
 
 
-def timed_sql(statement, single_request):
+def timed_sql(statement, single_request, *, psql=True):
     # transaction_timestamp() dates back to BEGIN. psql normally sends each
     # statement separately. Its escaped semicolon keeps the whole query together.
     xid = 'SELECT pg_current_xact_id()::text;'
@@ -36,7 +37,8 @@ def timed_sql(statement, single_request):
     statement = statement.replace(xid, xid[:-1] + ',(extract(epoch FROM transaction_timestamp())*1000000)::bigint;')
     if single_request:
         # statement_timestamp() would be the original request timestamp.
-        return statement.replace(';', r'\;') + r'\;SELECT (extract(epoch FROM clock_timestamp())*1000000)::bigint'
+        statement += ';SELECT (extract(epoch FROM clock_timestamp())*1000000)::bigint'
+        return statement.replace(';', r'\;') if psql else statement
     return statement + ';SELECT (extract(epoch FROM statement_timestamp())*1000000)::bigint'
 
 
@@ -89,7 +91,11 @@ class Latency(ManagedBaseline):
         self.mode = mode
         self.direct = mode in ('ordered', 'grouped')
         self.mirror = mode != 'application'
-        self.single_request = args.single_request
+        self.application_transport = getattr(args, 'application_transport', 'docker-psql')
+        self.application_wal_io = getattr(args, 'application_wal_io', False)
+        self.single_request = args.single_request or self.application_transport == 'host-postgres'
+        if self.application_transport == 'host-postgres':
+            self.compose += ['-f', str(ROOT / 'tests/local_iceberg/latency-loopback.compose.yml')]
         self.sample_seconds = getattr(args, 'sample_seconds', 0)
         self.sync_commit = getattr(args, 'synchronous_commit', 'on')
         self.maintenance = getattr(args, 'maintenance', 'on')
@@ -111,6 +117,17 @@ class Latency(ManagedBaseline):
             sample_seconds=self.sample_seconds, synchronous_commit=self.sync_commit,
             native_autovacuum=self.maintenance, observations=self.samples,
             transaction_finished_monotonic_seconds=self.committed)
+
+        if self.application_transport == 'host-postgres':
+            self.evidence.update(application_transport='host-postgres',
+                observation_transport='docker-psql',
+                methodology='Identical installed bundle, fixture caps, warmup, mixed SQL, maintenance and pacing. '
+                'The application uses one persistent host Psycopg ClientCursor over the published loopback port. '
+                'One simple-query request includes BEGIN through COMMIT and a post-commit clock_timestamp. '
+                'Client time includes loopback Docker forwarding, host scheduling, protocol and result decoding. '
+                'The backend window spans transaction start through the post-commit clock sample. '
+                'The residual is paired per request. It includes work outside the backend window. '
+                'The observer, resource sampling and drain checks retain the Docker psql path and selected cadence.')
 
     def provenance(self):
         LocalIcebergProbe.provenance(self)
@@ -157,19 +174,30 @@ class Latency(ManagedBaseline):
             self.check('application-only control has no subscriptions',
                        self.value('SELECT count(*) FROM lake_replication.subscriptions'), '0')
 
+    def application_session(self):
+        if self.application_transport == 'docker-psql':
+            return Session(self.application_sql_args())
+        address = self.command(self.compose + ['port', 'postgres', '5432']).stdout
+        client = HostPostgresSession(loopback_port(address))
+        self.evidence['application_driver'] = client.identity
+        return client
+
     def write(self):
         samples = self.evidence['timings'] = []
-        client = Session(self.application_sql_args())
+        client = self.application_session()
         try:
             self.check('persistent application connection warmed', client.query(
                 f"SET application_name='managed_latency'; SET synchronous_commit={self.sync_commit}; "
                 'SHOW synchronous_commit'), [self.sync_commit])
             self.evidence['select_one_before_ms'] = self.transport_control(client)
+            if self.application_wal_io:
+                self.evidence['application_wal_io_before'] = self.application_backend_wal_io(client)
             started = time.monotonic_ns()
             for i in range(self.transactions):
                 if self.sample_errors:
                     raise RuntimeError(self.sample_errors[0])
-                sql = timed_sql(self.transaction_sql(i), self.single_request)
+                sql = timed_sql(self.transaction_sql(i), self.single_request,
+                                psql=self.application_transport == 'docker-psql')
                 target = started + round(i * self.interval * 1e9)
                 wait = target - time.monotonic_ns()
                 if wait > 0:
@@ -191,6 +219,8 @@ class Latency(ManagedBaseline):
             self.evidence.update(latency=summarize(samples), write_seconds=elapsed,
                                  achieved_transactions_per_second=len(samples) / elapsed,
                                  select_one_after_ms=self.transport_control(client))
+            if self.application_wal_io:
+                self.evidence['application_wal_io_after'] = self.application_backend_wal_io(client)
             return end / 1e9
         finally:
             client.close()
@@ -203,6 +233,15 @@ class Latency(ManagedBaseline):
                 raise RuntimeError('transport control failed')
             values.append((time.monotonic_ns() - started) / 1e6)
         return distribution(values)
+
+    @staticmethod
+    def application_backend_wal_io(client):
+        client.query('SELECT pg_stat_force_next_flush()')
+        rows = client.query('''SELECT jsonb_build_object('pid', pg_backend_pid(),
+            'write_bytes', sum(write_bytes), 'write_ms', sum(write_time),
+            'fsyncs', sum(fsyncs), 'fsync_ms', sum(fsync_time))::text
+            FROM pg_stat_get_backend_io(pg_backend_pid()) WHERE object='wal' ''')
+        return json.loads(rows[0])
 
     def resources(self):
         return {service: json.loads(self.command(self.compose + ['exec', '-T', '-u', 'postgres',
@@ -359,6 +398,10 @@ def main():
     parser.add_argument('--interval', type=float, default=.125)
     parser.add_argument('--naptime', type=int, default=20)
     parser.add_argument('--single-request', action='store_true', help='send all statements in one psql request')
+    parser.add_argument('--application-transport', choices=('docker-psql', 'host-postgres'),
+                        default='docker-psql', help='host-postgres uses Psycopg 3.1+ and one simple-query request')
+    parser.add_argument('--application-wal-io', action='store_true',
+                        help='sample application-backend WAL I/O before and after the timed requests')
     parser.add_argument('--archive-source-revision',
                         help='exact archive source commit when using a harness-only revision')
     parser.add_argument('--sample-seconds', type=float, default=5,
@@ -369,6 +412,12 @@ def main():
                         help='pg_lake autovacuum setting for disposable diagnostic controls')
     parser.add_argument('--order', nargs=4, choices=MODES, default=list(MODES))
     args = parser.parse_args()
+    if args.application_transport == 'host-postgres':
+        args.single_request = True
+        try:
+            from psycopg import ClientCursor
+        except ImportError:
+            parser.error('host-postgres requires Psycopg 3.1+ with ClientCursor')
     if set(args.order) != set(MODES):
         parser.error('specify each mode exactly once')
     if not (16 <= args.transactions <= 10000 and .1 <= args.interval <= .5 and 5 <= args.naptime <= 60):
@@ -382,7 +431,12 @@ def main():
     output.mkdir(parents=True)
     path = output / 'results.json'
     print(f'Latency evidence: {path}', flush=True)
-    result = dict(settings=vars(args), status='running', runs={})
+    settings = vars(args).copy()
+    if args.application_transport == 'docker-psql':
+        settings.pop('application_transport')
+    if not args.application_wal_io:
+        settings.pop('application_wal_io')
+    result = dict(settings=settings, status='running', runs={})
     try:
         errors = []
         for mode in args.order:
@@ -395,6 +449,10 @@ def main():
             if failed:
                 errors.append(f"{mode} fixture failed: {evidence.get('error', 'cleanup failed')}")
             else:
+                if args.application_transport == 'host-postgres':
+                    identity = evidence['application_driver']
+                    if result.setdefault('application_driver', identity) != identity:
+                        errors.append(f'unmatched application driver for {mode}')
                 for key in ('archive_sha256', 'postgresql_version', 'installed_native_binary_sha256', 'images',
                             'installed_journal_binary_sha256', 'native_runtime_library_sha256',
                             'final_rows_sha256', 'files_sha256', 'host'):

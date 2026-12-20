@@ -1,0 +1,5 @@
+# Opt-in host application connection for the disposable latency fixture.
+services:
+  postgres:
+    ports:
+      - '127.0.0.1::5432'
