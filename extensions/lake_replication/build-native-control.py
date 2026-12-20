@@ -18,6 +18,7 @@ control = Path(sys.argv[2]).read_text()
 assert control.startswith('BEGIN;\n') and control.rstrip().endswith('COMMIT;')
 print(control.removesuffix('COMMIT;\n'))
 print(Path(sys.argv[2]).with_name('native-snapshot.sql').read_text())
+print(Path(sys.argv[2]).with_name('native-resumable-copy.sql').read_text())
 print(r"""
 CREATE FUNCTION lake_replication.install_native_control(p_subscription bigint)
 RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $installer$

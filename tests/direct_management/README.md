@@ -123,3 +123,13 @@ With `--managed-cdc`, run on the disposable database host as the PostgreSQL OS a
 ## Schema change boundary
 
 Run `python3 tests/direct_management/native_schema_boundary.py CONNECTION` against a disposable PostgreSQL 18 cluster with logical WAL and replication slot privileges. The fixture uses a private cooperative writer fence and decodes a transactional marker through a temporary pgoutput slot. It compares the decoded commit-end LSN with the preceding source commit and verifies that peeking preserves slot confirmation. It also checks the conflict between a hard source writer lock and the publisher's catalog lock. The fixture does not change a managed mapping or apply Iceberg DDL.
+
+## Managed resumable initial copy through private stage
+
+Use a disposable database with a fresh feature-branch archive installed on PostgreSQL 18, the pg_lake and pg_extension_base prerequisites, logical WAL, three free logical slots and two free senders. Loopback trust is required for the generated worker logins. The fixture connects as a superuser and deregisters the lake_replication launcher in this database. Drop the database after the run.
+
+~~~sh
+python3 tests/direct_management/managed_resumable_copy.py 'host=127.0.0.1 dbname=copy_fixture user=postgres'
+~~~
+
+The fixture registers two native subscriptions through CREATE SUBSCRIPTION, provisions their retained slots and uses the installed managed worker preparation and fencing. It explicitly grants the internal worker operations to the generated logins. It checks shared snapshot admission, copy before and after copier death, backend-bound attachment replacement, exact snapshot rows after source writes, guard and exporter loss, generation change and private stage cleanup. It checks retained slot feedback and the absence of mirror tables and activation receipts throughout. The controller uses a separate repeatable-read source connection and a read-committed staging connection with synchronous commit enabled.

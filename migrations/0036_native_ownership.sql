@@ -65,9 +65,9 @@ EXECUTE FUNCTION lake_replication.guard_native_publication();
 -- Hold both the service and launch fences through the caller's transaction.
 -- The registration follows them in lock order. An admitted caller must still
 -- validate the durable activation receipt and logical slot replay boundary.
-CREATE FUNCTION lake_replication.assert_native_worker(
-    p_subscription_id bigint, p_generation bigint
-) RETURNS void LANGUAGE plpgsql SECURITY DEFINER
+CREATE FUNCTION lake_replication.assert_native_worker_binding(
+    p_subscription_id bigint, p_generation bigint, p_worker oid
+) RETURNS void LANGUAGE plpgsql
 SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     IF pg_is_in_recovery() THEN
@@ -92,7 +92,7 @@ BEGIN
         JOIN lake_replication.worker_launch_config launch USING(subscription_id)
         WHERE n.subscription_id=p_subscription_id AND n.generation=p_generation AND n.running
           AND launch.publication_mode='native'
-          AND n.worker_oid=session_user::regrole::oid
+          AND n.worker_oid=p_worker
           AND s.slot_name=n.slot_name AND s.publication_names=ARRAY[n.publication::text]
           AND launch.slot_name=n.slot_name::text AND launch.publication_name=n.publication::text
           AND launch.destination_schema=n.target_schema::text
@@ -107,6 +107,12 @@ BEGIN
         RAISE EXCEPTION 'native worker registration or source identity does not match' USING ERRCODE='42501';
     END IF;
 END $$;
+REVOKE ALL ON FUNCTION lake_replication.assert_native_worker_binding(bigint,bigint,oid) FROM PUBLIC;
+
+CREATE FUNCTION lake_replication.assert_native_worker(p_subscription_id bigint,p_generation bigint)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+    SELECT lake_replication.assert_native_worker_binding(p_subscription_id,p_generation,session_user::regrole::oid)
+$$;
 REVOKE ALL ON FUNCTION lake_replication.assert_native_worker(bigint,bigint) FROM PUBLIC;
 
 COMMENT ON TABLE lake_replication.native_registration IS
