@@ -6,27 +6,15 @@
 Logical replication from ordinary PostgreSQL tables into
 [pg_lake](https://github.com/Snowflake-Labs/pg_lake) Iceberg tables.
 
-The source tables and Iceberg mirrors can live in the **same PostgreSQL
-instance and database**. In that topology, a loopback receiver feeds a local
-journal and publisher directly; no separate destination PostgreSQL or intermediate
-Iceberg change logs are needed. See [single-instance mirroring](docs/guides/local-iceberg.md).
-We are also developing [direct publication](docs/design/direct-publication.md)
-for that same deployment, with final-table publication replacing durable bulk
-journal admission as the WAL acknowledgement boundary. It remains opt-in and
-experimental.
+For application heaps and Iceberg mirrors in one PostgreSQL 18 database, fresh
+Iceberg subscriptions default to managed native direct publication. Direct
+publication acknowledges source WAL after the mirror data and publication
+receipt commit together. See the [managed direct setup](docs/guides/managed-direct.md)
+for worker, reader and local catalog prerequisites.
 
-The packaged journaled path consists of a PostgreSQL extension and four worker
-executables, installed on the destination host beside PostgreSQL 18 and pg_lake.
-Together they take an initial snapshot, consume logical replication, stage
-source transactions durably, and publish bounded micro-batches into Iceberg.
-
-| Installed component | Purpose |
-|---|---|
-| `lake_replication` PostgreSQL extension | Provides `CREATE SUBSCRIPTION ... WITH (lake_target = 'iceberg')`, the control schema, durable journal, status views, and worker launcher. |
-| `lake-replication-initial-sync` | Copies a consistent initial snapshot from the source. |
-| `lake-replication-receiver` | Receives logical replication and stages source transactions durably. |
-| `lake-replication-publisher` | Publishes staged transactions to Iceberg in bounded batches. |
-| `lake-replication-supervisor` | Manages worker processes, retries, and recovery for a subscription. |
+Select journaled publication explicitly for a separate PostgreSQL source or to
+use durable journal staging on the same instance. One distribution includes the
+SQL extension, supervisor, and both publication implementations.
 
 The extension launches the supervisor, which manages the workers on the
 destination host. PostgreSQL, pg_lake (including its pgduck engine and
@@ -42,32 +30,17 @@ does not need this extension installed.
 > [release gates](docs/roadmap/release.md). The supported beta target is pg_lake's
 > local PostgreSQL catalog; REST catalogs are not supported.
 
-## What we want to support
+## Publication modes
 
-The project is building two paths for PostgreSQL-to-Iceberg replication:
-
-| Path | Intended use | Current status |
+| Mode | Deployment | WAL feedback boundary |
 | --- | --- | --- |
-| **Journaled publication** | Mirror local application tables, or replicate a remote PostgreSQL source, with durable change capture separated from Iceberg publication | Packaged default beta pipeline |
-| **Direct publication** | A single PostgreSQL instance publishes its own application changes into final Iceberg tables, avoiding a durable bulk change journal | Opt-in prototype; managed lifecycle and production qualification remain open |
+| Native direct | One primary and database, with a local pg_lake catalog | Durable final mirror publication |
+| Journaled | Local or remote source, with a local pg_lake destination catalog | Durable journal admission |
 
-For both paths, the intended product contract is consistent initial copy,
-continuous mutations, transaction-safe publication and replay, bounded resource
-use, and PostgreSQL-native lifecycle and monitoring. Direct publication is an
-explicit development direction. It does not require another PostgreSQL instance
-or intermediate Iceberg change logs.
-
-The direct prototype already exercises bounded snapshots, coalescing, large
-streamed transactions, checkpoint/final-data atomicity and crash/outage recovery.
-It acknowledges WAL **after final publication commits**; the journaled receiver
-acknowledges after durable journal admission. Direct publication therefore keeps
-source WAL longer when final storage or publication falls behind. General DDL,
-resumable large snapshots, managed direct ownership/credentials, resource
-admission and broader failover/soak coverage still need work.
-
-See [publication contracts and current boundaries](docs/design/direct-publication.md)
-and the [replication roadmap](docs/roadmap/replication.md). The documented
-installation and subscription examples below use the packaged journaled path.
+Native direct starts with ordered publication. Grouped publication is explicitly
+selected on eligible subscriptions. See the [publication contracts](docs/design/direct-publication.md)
+and the [native delivery roadmap](docs/roadmap/native-direct.md). The remote
+example below uses journaled publication.
 
 ## Why this exists
 
@@ -89,7 +62,7 @@ The packaged journaled path currently supports:
 - source continuity checks and ordered failover endpoints; and
 - PostgreSQL 18 packages for Linux amd64 and arm64.
 
-## How the default journaled path works
+## How the journaled path works
 
 ```mermaid
 flowchart LR
@@ -132,11 +105,8 @@ gates remain open.
 
 ## Quick start
 
-For **one PostgreSQL instance and database**, follow the
-[single-instance setup](docs/guides/local-iceberg.md#setup). It uses the same receiver,
-journal and publisher, with application heaps and Iceberg mirrors in separate
-schemas. Mirroring is asynchronous and shares the application's CPU, memory,
-WAL and disk capacity; see the [local resource and recovery evidence](docs/guides/local-iceberg.md#qualification-and-limits).
+For one PostgreSQL instance and database, follow the
+[managed direct setup](docs/guides/managed-direct.md).
 
 The following walkthrough assumes a source database named `application` and a
 pg_lake-enabled destination database named `analytics`. It is intended for a
@@ -185,8 +155,7 @@ sudo ./install.sh
 
 The installer verifies the bundle, PostgreSQL major version, pg_lake and
 `dblink` availability, and CPU architecture before copying anything. It
-installs four executables under `/usr/local/bin` plus the two PostgreSQL
-extensions. It does not change PostgreSQL configuration or database objects.
+installs six executables under `/usr/local/bin` plus the PostgreSQL extension. It does not change PostgreSQL configuration or database objects.
 
 To build release-style archives for both supported architectures instead, run
 `make install-bundles`; the results are written to `dist/release/`.
@@ -288,7 +257,7 @@ destination schema:
 CREATE SUBSCRIPTION orders_to_lake
   CONNECTION 'host=127.0.0.1 port=5432 dbname=application user=lake_source password=replace-me'
   PUBLICATION orders_pub
-  WITH (lake_target = 'iceberg', lake_target_schema = 'warehouse');
+  WITH (lake_target = 'iceberg', lake_publication_mode = 'journaled', lake_target_schema = 'warehouse');
 ```
 
 If the initial-sync worker or destination server stops before cutover, the
@@ -301,7 +270,7 @@ per-chunk snapshots and concurrent WAL reconciliation remain future work.
 Exactly one publication is supported per subscription in the current beta.
 The default slot name is the subscription name, as in PostgreSQL. Set
 `slot_name` to choose another name. For an existing persistent `pgoutput` slot,
-use `WITH (lake_target = 'iceberg', create_slot = false, slot_name = 'my_slot')`.
+use `WITH (lake_target = 'iceberg', lake_publication_mode = 'journaled', create_slot = false, slot_name = 'my_slot')`.
 The initial copy uses a temporary logical slot to export a consistent snapshot;
 keep one extra `max_replication_slots` capacity until that copy completes. The
 pre-created slot must belong to the source database, be inactive and retain WAL

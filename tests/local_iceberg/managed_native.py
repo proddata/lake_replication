@@ -58,8 +58,8 @@ class ManagedNative(LocalIcebergProbe):
             (TABLE native_mirror.native_source EXCEPT ALL TABLE native_source))''', 't')
 
     def exercise(self):
-        self.step('install opt-in bundle', self.install)
-        self.step('start default journaled subscription', self.setup)
+        self.step('install the fresh bundle', self.install)
+        self.step('start an explicit journaled subscription', self.setup)
         self.step('create populated native source and publication', lambda: self.sql('''
             CREATE TABLE native_source (id bigint PRIMARY KEY, note text);
             INSERT INTO native_source VALUES (1,'snapshot'), (2,'delete later');
@@ -78,13 +78,17 @@ class ManagedNative(LocalIcebergProbe):
             CREATE SUBSCRIPTION managed_native CONNECTION
               'host=127.0.0.1 port=5432 dbname=capture user=local_source sslmode=disable'
               PUBLICATION managed_native_pub
-              WITH (lake_target='iceberg', lake_publication_mode='native',
+              WITH (lake_target='iceberg',
                     lake_native_worker='native_worker',
                     lake_target_schema='native_mirror',
                     lake_credential_file='/tmp/managed-native.env');
         '''))
         subscription = int(self.value("SELECT subscription_id FROM lake_replication.subscriptions "
                                       "WHERE subscription_name='managed_native'"))
+        self.check('omitted publication mode selects managed native', self.value(f'''
+            SELECT publication_mode FROM lake_replication.worker_launch_config
+            WHERE subscription_id={subscription}'''), 'native')
+        self.verify_publication_guard()
         self.step('automatic initial snapshot', self.native_equal)
         slot = "SELECT active_pid FROM pg_replication_slots WHERE slot_name='managed_native'"
         self.step('automatic CDC', lambda: self.wait(f'SELECT ({slot}) IS NOT NULL', 't'))
@@ -96,11 +100,38 @@ class ManagedNative(LocalIcebergProbe):
             COMMIT;
         '''))
         self.step('stop and preserve mirror', self.stop_and_verify)
+        self.verify_publication_guard()
         self.step('resume and catch up', lambda: self.change_and_wait('ALTER SUBSCRIPTION managed_native ENABLE'))
         self.step('restart terminated worker and recover', lambda: self.restart_worker(subscription, slot))
+        self.step('park a failed native startup', lambda: self.verify_startup_failure(subscription))
         self.step('WAL feedback bounded by durable progress', lambda: self.wait_feedback(subscription))
         self.step('drop, clean up, and preserve published rows', lambda: self.drop_and_verify(subscription))
         self.step('journaled subscription continues publishing', self.journal_continues)
+        self.sql("ALTER PUBLICATION managed_native_pub SET (publish='insert')")
+
+    def verify_publication_guard(self):
+        for statement in ("ALTER PUBLICATION managed_native_pub SET (publish='insert')",
+                          'ALTER PUBLICATION managed_native_pub DROP TABLE native_source',
+                          'DROP PUBLICATION managed_native_pub'):
+            result = self.sql(statement, required=False)
+            self.check('registered publication is frozen during ' + statement,
+                       result.returncode != 0 and 'cannot change a publication' in result.stderr, True)
+
+    def verify_startup_failure(self, subscription):
+        self.sql('ALTER SUBSCRIPTION managed_native DISABLE')
+        self.wait("SELECT NOT active FROM pg_replication_slots WHERE slot_name='managed_native'", 't')
+        self.wait_feedback(subscription)
+        receipt = self.evidence['native_progress']
+        self.sql("ALTER SUBSCRIPTION managed_native SET (lake_credential_file='/tmp/unavailable-native-credentials')")
+        self.sql('ALTER SUBSCRIPTION managed_native ENABLE')
+        self.wait(f'''SELECT native_failure='startup_failed' AND service_state='error' AND NOT slot_active
+            FROM lake_replication.native_subscription_status WHERE subscription_id={subscription}''', 't')
+        self.wait_feedback(subscription)
+        self.check('failed startup preserves receipt and feedback', self.evidence['native_progress'], receipt)
+        self.sql('ALTER SUBSCRIPTION managed_native DISABLE')
+        self.sql("ALTER SUBSCRIPTION managed_native SET (lake_credential_file='/tmp/managed-native.env')")
+        self.change_and_wait("INSERT INTO native_source VALUES (6,'after startup failure')" +
+                             '; ALTER SUBSCRIPTION managed_native ENABLE')
 
     def change_and_wait(self, statement):
         self.sql(statement)

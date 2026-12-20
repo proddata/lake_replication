@@ -77,15 +77,14 @@ from source revision $(cat "$script_dir/SOURCE_REVISION").
 Compatibility was validated against pg_lake 3.6 at commit
 8180647d4535fdb1ed223f92f301ba6094a8ec3e. See COMPATIBILITY.md in the bundle;
 the installed pg_lake source revision cannot be determined from pg_config.
-Concurrent-copy latency qualification additionally uses the separately installed
-lake-replication-manifest-cleanup-v1 prerequisite. See PG_LAKE_PREREQUISITE/README.md.
+Native direct uses the separately installed lake-replication-local-catalog-v2
+prerequisite. See PG_LAKE_PREREQUISITE/README.md and MANAGED_DIRECT.md.
 
 Before creating subscriptions:
 1. Add pg_extension_base to shared_preload_libraries and restart PostgreSQL.
-2. Create lake_replication in each destination database; no launcher database setting is needed.
-3. For SCRAM/TLS, set lake_replication.credential_file to an owner-only file.
-4. For an existing beta.1 database, follow UPGRADE.md before enabling subscriptions.
-5. Run CREATE EXTENSION dblink; then CREATE EXTENSION lake_replication;
+2. On a fresh database, run CREATE EXTENSION lake_replication CASCADE.
+3. Configure the source login, scoped native worker and credential file as
+   described in MANAGED_DIRECT.md.
 
 Removing these files later does not remove database objects. Use PostgreSQL's
 DROP EXTENSION commands separately only when you intend to delete them.

@@ -380,7 +380,7 @@ class Runner:
                 # session's duration logging while retaining timed UPDATE logs.
                 p.query('SET log_min_duration_statement=-1')
                 p.query(f"CREATE SUBSCRIPTION update_perf_sub CONNECTION '{connection}' PUBLICATION update_stream_pub "
-                        "WITH(lake_target='iceberg',lake_credential_file='/credentials/destination-only.env')")
+                        "WITH(lake_target='iceberg', lake_publication_mode = 'journaled',lake_credential_file='/credentials/destination-only.env')")
                 p.query('SET log_min_duration_statement=0')
                 q.check(f'{variant} native initial copy completes',q.wait_for('destination','analytics',
                         "SELECT state FROM lake_replication.subscriptions WHERE subscription_name='update_perf_sub'",

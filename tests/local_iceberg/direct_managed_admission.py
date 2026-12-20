@@ -54,15 +54,16 @@ class ManagedAdmission(LocalIcebergProbe):
             GRANT EXECUTE ON FUNCTION lake_replication.assert_native_worker(bigint,bigint)
                 TO native_admission_sink,native_admission_other;
             INSERT INTO lake_replication.native_registration
-                (subscription_id,target_schema,slot_name,publication,generation,worker_oid,
+                (subscription_id,target_schema,slot_name,publication,publication_oid,source_tables,generation,worker_oid,
                  running,system_identifier,database_oid,timeline)
             SELECT s.subscription_id, launch.destination_schema, s.slot_name,
-                s.publication_names[1], launch.config_generation,
+                s.publication_names[1], pub.oid, lake_replication.native_publication_tables(pub.oid,pub.pubname), launch.config_generation,
                 'native_admission_sink'::regrole::oid, true,
                 src.system_identifier, src.database_oid, src.timeline
             FROM lake_replication.subscriptions s
             JOIN lake_replication.sources src USING(source_id)
             JOIN lake_replication.worker_launch_config launch USING(subscription_id)
+            JOIN pg_publication pub ON pub.pubname=s.publication_names[1]
             WHERE s.subscription_id={subscription};
             CREATE SCHEMA reserved_native;
             UPDATE lake_replication.native_registration SET target_schema='reserved_native'

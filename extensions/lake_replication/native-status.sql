@@ -53,6 +53,26 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION lake_replication.report_native_retry_exhausted(bigint,bigint) FROM PUBLIC;
 
+-- Unauthenticated startup can fail before Rust can report through the scoped
+-- worker functions. Only the launcher controller can park this generation.
+CREATE FUNCTION lake_replication.park_native_startup_failure(p_subscription bigint, p_generation bigint)
+RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    PERFORM FROM lake_replication.service_status
+    WHERE subscription_id=p_subscription AND desired_state='running' FOR NO KEY UPDATE;
+    IF NOT FOUND THEN RETURN; END IF;
+    UPDATE lake_replication.worker_launch_config SET native_failure='startup_failed'
+    WHERE subscription_id=p_subscription AND config_generation=p_generation AND desired_state='running'
+      AND publication_mode='native' AND native_failure IS NULL;
+    IF FOUND THEN
+        PERFORM lake_replication.report_service_failure(p_subscription,
+            'managed native supervisor could not start or exited before reporting recovery',NULL);
+        UPDATE lake_replication.service_status SET state='error', supervisor_pid=NULL
+        WHERE subscription_id=p_subscription;
+    END IF;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.park_native_startup_failure(bigint,bigint) FROM PUBLIC;
+
 -- Read only the singleton receipt belonging to a registered, extension-owned
 -- schema. Missing receipts are legitimate before bootstrap and during DROP.
 CREATE FUNCTION lake_replication.native_receipt(p_subscription bigint)
@@ -125,6 +145,7 @@ SELECT pressure.*,
                 THEN 'verify slot history and rebuild explicitly'
             WHEN native_failure='buffer_limit' THEN 'disable, review CDC bounds, then resume or rebuild'
             WHEN native_failure='retry_exhausted' THEN 'restore the failed dependency, verify slot health, then disable and enable'
+            WHEN native_failure='startup_failed' THEN 'inspect the supervisor log and slot provisioning, correct configuration, then disable and enable'
             WHEN native_failure IS NOT NULL THEN 'inspect native control state before rebuild'
             WHEN slot_health='unreserved' OR retained_wal_bytes >= wal_critical_bytes
                 THEN 'restore publication and check WAL disk headroom immediately'

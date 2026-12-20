@@ -40,7 +40,7 @@ class ComparisonProbe(LocalBenchmark):
         host='remote-source' if self.remote else '127.0.0.1'
         self.sql(f"""CREATE SUBSCRIPTION local_iceberg CONNECTION
             'host={host} port=5432 dbname=capture user=local_source sslmode=disable'
-            PUBLICATION local_iceberg_pub WITH(lake_target='iceberg',lake_target_schema='iceberg_mirror',
+            PUBLICATION local_iceberg_pub WITH(lake_target='iceberg', lake_publication_mode = 'journaled',lake_target_schema='iceberg_mirror',
             lake_credential_file='/tmp/local-iceberg.env')""")
 
     def resources(self):

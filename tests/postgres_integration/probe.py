@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Integration coverage for the unified lake_replication PostgreSQL extension
 inside the running lab's PostgreSQL container, then proves that
-`CREATE SUBSCRIPTION ... WITH (lake_target = 'iceberg')`,
+`CREATE SUBSCRIPTION ... WITH (lake_target = 'iceberg', lake_publication_mode = 'journaled')`,
 `ALTER SUBSCRIPTION ... DISABLE`, and `DROP SUBSCRIPTION` are all
 intercepted and routed to this project's own lake_replication.* control
 plane -- with real source-identity discovery via dblink, not a stub --
@@ -271,7 +271,7 @@ def main():
             CREATE SUBSCRIPTION {SUBSCRIPTION}_mp
               CONNECTION 'host=127.0.0.1 port=5432 dbname=application user=postgres'
               PUBLICATION {PUBLICATION}_mp1, {PUBLICATION}_mp2
-              WITH (lake_target = 'iceberg');
+              WITH (lake_target = 'iceberg', lake_publication_mode = 'journaled');
         """, check_result=False)
         check("multi-publication CREATE SUBSCRIPTION is rejected outright, "
               "not silently truncated to the first publication",
@@ -304,7 +304,7 @@ def main():
             CREATE SUBSCRIPTION {schema_subscription}
               CONNECTION 'host=127.0.0.1 port=5432 dbname=application user=postgres'
               PUBLICATION {schema_publication}
-              WITH (lake_target = 'iceberg', lake_target_schema = '{schema_target}');
+              WITH (lake_target = 'iceberg', lake_publication_mode = 'journaled', lake_target_schema = '{schema_target}');
         """)
         schema_subscription_id = int(value("analytics", f"""
             SELECT subscription_id FROM lake_replication.subscriptions
@@ -348,7 +348,7 @@ def main():
             CREATE SUBSCRIPTION {SUBSCRIPTION}
               CONNECTION 'host=127.0.0.1 port=5432 dbname=application user=postgres'
               PUBLICATION {PUBLICATION}
-              WITH (lake_target = 'iceberg');
+              WITH (lake_target = 'iceberg', lake_publication_mode = 'journaled');
         """)
         check("hook logs interception before routing to the control plane",
               "lake_replication: intercepted" in (result.stdout + result.stderr), True)

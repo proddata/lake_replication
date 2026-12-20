@@ -63,7 +63,7 @@ def native(gate,c):
         dst('analytics','CREATE DATABASE '+database)
         dst(database,'CREATE EXTENSION pg_lake CASCADE; CREATE EXTENSION dblink; CREATE EXTENSION lake_replication')
     def create(database,sub):
-        dst(database,f"CREATE SUBSCRIPTION {sub} CONNECTION '{connection}' PUBLICATION gate_pub WITH(lake_target='iceberg',lake_credential_file='/credentials/destination-only.env')")
+        dst(database,f"CREATE SUBSCRIPTION {sub} CONNECTION '{connection}' PUBLICATION gate_pub WITH(lake_target='iceberg', lake_publication_mode = 'journaled',lake_credential_file='/credentials/destination-only.env')")
     def drain(database,sub):
         dst(database,'ALTER SUBSCRIPTION '+sub+' DISABLE')
         return q.wait_for('destination',database,"SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND backend_type='lake_replication supervisor'",'0',timeout=5)

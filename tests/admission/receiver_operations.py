@@ -17,7 +17,7 @@ def run(receiver,c):
     connection=f"postgresql://lake_source:{quote(q.SOURCE_PASSWORD,safe='')}@source:5432/application?sslmode=disable"
     owner=source=None
     try:
-        dst(f"CREATE SUBSCRIPTION receiver_ops_sub CONNECTION '{connection}' PUBLICATION receiver_ops_pub WITH(lake_target='iceberg',lake_credential_file='/credentials/destination-only.env')")
+        dst(f"CREATE SUBSCRIPTION receiver_ops_sub CONNECTION '{connection}' PUBLICATION receiver_ops_pub WITH(lake_target='iceberg', lake_publication_mode = 'journaled',lake_credential_file='/credentials/destination-only.env')")
         q.check('telemetry fixture reaches streaming',q.wait_for('destination','receiver_ops',"SELECT state FROM lake_replication.subscriptions",'streaming'),'streaming')
         wait(latest+' IS NOT NULL')
         before=observe()

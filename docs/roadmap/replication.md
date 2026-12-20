@@ -15,7 +15,7 @@ Start with [supported direction and current boundaries](../design/direct-publica
 - [x] Complete the corrected one-hour reader run: 723 consistent reads and no OOM/retry, but the 8/second envelope still fails its drain deadline, with 27,483/28,800 published in the last observation. Preserve the failure and missing final row verification; see [reader qualification](../performance/wal-direct-selective-repeat.md).
 - [x] Run the no-reader and increased engine-memory controls. Both missed the deadline. At 3 GiB the engine recorded no memory-limit events and publication reached 27,993/28,800. See the [investigation record](direct-write-path.md#efficient-investigation-of-late-run-slowdown).
 
-Continue with the [native direct delivery plan](native-direct.md). It owns the open direct implementation and qualification tasks, starting with the writer boundary, sustained-load diagnosis, recovery tests and subscription design. Journaled publication remains the packaged default. External writing is deferred.
+Continue with the [native direct delivery plan](native-direct.md). It owns the open direct implementation and qualification tasks, starting with the writer boundary, sustained-load diagnosis, recovery tests and subscription design. Managed native direct is the fresh-install default for the standalone topology. Journaled publication is explicit. External writing is deferred.
 
 The existing source-push change-log transport is an optional separate experiment, not a prerequisite for local direct publication. Its detailed work and unfinished experiment-specific tasks are retained in the [historical source-push checklist](../archive/source-push-implementation-checklist.md).
 

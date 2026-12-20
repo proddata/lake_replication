@@ -6,7 +6,7 @@ is bundled. Qualification is specific to the candidate archive and platform.
 | Component | Candidate target | Current qualification scope |
 |---|---|---|
 | PostgreSQL | 18.x | PostgreSQL 18.6 |
-| pg_lake | Local PostgreSQL catalog; extension version 3.6 with `lake-replication-manifest-cleanup-v1` for concurrent-copy latency | Full supported-runtime native qualification passes at `8180647d4535fdb1ed223f92f301ba6094a8ec3e` for candidate `b0a703a` |
+| pg_lake | Local PostgreSQL catalog; extension version 3.6 with `lake-replication-local-catalog-v2` for concurrent-copy latency | Full supported-runtime native qualification passes at `8180647d4535fdb1ed223f92f301ba6094a8ec3e` for candidate `b0a703a` |
 | pg_extension_base | Supplied by the supported pg_lake installation | 3.6, preloaded at server startup |
 | Operating system | Linux with Debian 12-compatible glibc | Pinned Debian 12 container images |
 | CPU architecture | amd64 and arm64 build targets | beta.5 full native qualification passes on arm64 and amd64 at `b0a703a`, 662 checks each |
@@ -29,7 +29,7 @@ for exact archive hashes, prerequisite/library identities and scope. Changed
 release archives require fresh evidence.
 
 The current runtime prerequisite applies the repository-maintained
-`lake-replication-manifest-cleanup-v1` patchset to the pinned upstream source.
+`lake-replication-local-catalog-v2` patchset to the pinned upstream source.
 Its exact unguarded patch passes native pipeline, managed-worker, independent
 Iceberg snapshot and four-copy latency diagnostics on ARM64 and AMD64 at
 `e0d34f6`; the subsequent full supported-runtime suite passes at `b0a703a`.

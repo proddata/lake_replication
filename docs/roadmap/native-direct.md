@@ -1,6 +1,10 @@
 # Deliver managed native direct publication
 
-**Plan as of 19 December 2026.** Finish the direct WAL path for one PostgreSQL instance and database, with pg_lake as the sole writer to each mirror and the local PostgreSQL catalog as commit authority. The first milestone is an opt-in managed pilot. Production promotion requires separate evidence. The packaged journaled path stays the default throughout this plan.
+The first release targets one PostgreSQL 18 primary and database, with pg_lake
+as sole mirror writer and the local PostgreSQL catalog as commit authority.
+Managed native direct is the fresh-install default. Journaled publication is an
+explicit choice. Grouped publication requires explicit selection. The pilot and
+production release each require their own evidence.
 
 This is the owning checklist for direct delivery in the [replication roadmap](replication.md). Read the [publication contracts](../design/direct-publication.md) and [prototype instructions](../../experiments/wal_direct/README.md) first. Work starts from the prototype at `2051e5d`. Existing bounded snapshot, spill, replay, retry and crash fixtures are regression baselines.
 
@@ -154,12 +158,12 @@ The first increment targets fresh managed native subscriptions on one primary an
 
   The [managed selective-prelock experiment](../performance/wal-direct-prelock.md#sustained-managed-comparison) passed both ordered pairs at 8/s. It eliminated 21 observed control retries and reduced peak backlog in both orders. CPU rose 8.2–35.3% and drain moved in opposite directions across the pairs. Keep the wrapper private. Any follow-up should measure publisher and maintenance lock hold times and PostgreSQL CPU by phase.
 
-- [ ] **N12 · Run the managed pilot** (D and integrator, N11 and all prior tasks). Publish an operator runbook and a pinned opt-in pilot build with explicit constraints. Demonstrate clean installation, upgrades with existing journal subscriptions, monitored replication, credential rotation, controlled rebuild and rollback. Rehearse the recovery procedure from the runbook. Record the candidate decision, remaining restrictions and rollback trigger. Leave the default package unchanged.
+- [ ] **N12 · Prepare and run the standalone pilot.** Complete the default package and operator documentation before the pilot. Validate a fresh direct registration, explicit journaled coexistence and remote replication, publication immutability, bounded launch and retry failure, reader consistency, explicit rebuild, and reader cutover and rollback. Test the exact installed package and reader prerequisites. Retire unpublished upgrade paths from the package. Preserve pinned development evidence and validate fresh restore separately. Follow the [managed direct guide](../guides/managed-direct.md).
 
 ## Beyond the pilot
 
 - [ ] **N13 · Expand native coverage** (A and C, N12). Deliver resumable large snapshots with safe concurrent WAL reconciliation, then guarded schema evolution in separate changes. Force restarts at each durable boundary. Verify no omissions, duplicate effects or partial visibility. Test nullable additions and concurrent incompatible changes, and keep unsupported mutations fail-closed. Requalify affected workloads.
-- [ ] **N14 · Decide native production promotion** (integrator, N13). Freeze the exact proposed distribution. Qualify contention, sustained maintenance, storage growth, outages, disk and power loss, failover and coordinated restore on the proposed deployment. Document recovery objectives, unsupported topologies and measured capacity. Require independent direct evidence for the proposed scope and route candidate packaging, both architectures, the 24-hour soak, security and signing through the [release gates](release.md). A passing journal suite cannot qualify direct publication. Changing the default requires a separate release decision.
+- [ ] **N14 · Decide native production promotion** (integrator, N13). Freeze the exact proposed distribution. Qualify contention, sustained maintenance, storage growth, outages, disk and power loss, failover and coordinated restore on the proposed deployment. Document recovery objectives, unsupported topologies and measured capacity. Require independent direct evidence for the proposed scope and route candidate packaging, both architectures, the 24-hour soak, security and signing through the [release gates](release.md). A passing journal suite cannot qualify direct publication. The production release still requires a separate decision.
 
 ### External writer decision after native delivery
 

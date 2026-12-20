@@ -69,7 +69,7 @@ CREATE SUBSCRIPTION local_iceberg
 CONNECTION 'host=127.0.0.1 port=5432 dbname=application user=local_source sslmode=disable'
 PUBLICATION local_iceberg_pub
 WITH (
-    lake_target='iceberg',
+    lake_target='iceberg', lake_publication_mode='journaled',
     lake_target_schema='iceberg_mirror',
     lake_credential_file='/absolute/server/path/local-iceberg.env'
 );

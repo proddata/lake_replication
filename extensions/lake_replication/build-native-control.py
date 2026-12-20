@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the ordered writer template into the opt-in extension SQL."""
+"""Render the ordered writer template into the managed extension SQL."""
 from pathlib import Path
 import re
 import sys
@@ -9,6 +9,7 @@ source = source.split('BEGIN;\n', 1)[1].rsplit('COMMIT;', 1)[0]
 source = re.sub(r'\blake_direct\b', '__control__', source)
 source = source.replace('pg_catalog,__control__ AS', 'pg_catalog,__control__,pg_temp AS')
 source = source.replace('CREATE FUNCTION __control__.bootstrap(', 'CREATE FUNCTION __control__.bootstrap_internal(')
+source = source.replace("USING iceberg',p_target_schema", "USING iceberg WITH (catalog=''postgres'')',p_target_schema")
 start = source.index('CREATE FUNCTION __control__.publish(')
 end = source.index('CREATE FUNCTION __control__.finish_large(', start)
 source = source[:start] + source[end:]

@@ -109,7 +109,7 @@ def main():
     parser.add_argument('--cpuset',default='0-1',help='Shared CPU affinity for source, destination, engine and storage')
     parser.add_argument('--initial-copy-pause-ms',type=int,help='Fairness-only configuration diagnostic; omit to qualify archived defaults')
     parser.add_argument('--toast-compression',choices=['pglz','lz4'],help='Fairness-only PostgreSQL storage configuration diagnostic')
-    parser.add_argument('--cases',nargs='+',choices=['pipeline','checkpoint','managed','locks','pool','schema','rebuild','cancel','upgrade','scale','fairness'],default=['pipeline','managed','locks','pool','schema','rebuild','cancel','upgrade','scale','fairness'])
+    parser.add_argument('--cases',nargs='+',choices=['pipeline','checkpoint','managed','locks','pool','schema','rebuild','cancel','upgrade','scale','fairness'],default=['pipeline','managed','locks','pool','schema','rebuild','cancel','scale','fairness'])
     parser.add_argument('--old-archive',type=Path,default=ROOT/f'dist/release/lake_replication-0.1.0-beta.2-linux-{q.native_architecture()}.tar.gz')
     parser.add_argument('--fairness-copies',type=int,choices=[0,1,4],default=4,help='Zero/one-copy diagnostic control or the unchanged four-copy release case')
     args=parser.parse_args()

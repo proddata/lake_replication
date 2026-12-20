@@ -38,7 +38,7 @@ def main():
             if phase=='removed':q.sql('destination','analytics','DROP EXTENSION lake_replication_push')
             q.check(phase+': optional extension state',q.sql('destination','analytics',
                 "SELECT count(*) FROM pg_extension WHERE extname='lake_replication_push'"),'1' if phase=='installed' else '0')
-            q.verify_upgrade_contract()
+            q.verify_fresh_install_contract()
             q.exercise_replication()
             q.exercise_interrupted_initial_copy()
             if phase=='installed':q.sql('destination','analytics','DROP EXTENSION lake_replication_push')

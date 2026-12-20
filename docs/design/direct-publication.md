@@ -6,7 +6,7 @@ The goal is to mirror ordinary PostgreSQL tables into pg_lake Iceberg tables. A 
 
 | Contract | Journaled publication | Direct publication |
 | --- | --- | --- |
-| Current state | Packaged default beta pipeline | Optional feature-gated prototype; not a managed production mode |
+| Fresh registration | Explicit journaled selection | Default in the fresh-install package |
 | Deployment | Same-instance loopback or remote source | Current qualification covers same-instance/same-database |
 | Data path | Logical decoding → durable PostgreSQL journal → native Iceberg writes | Logical decoding → native Iceberg writes; no durable bulk row-data journal |
 | WAL acknowledgement | After durable journal admission | After final data and publication checkpoint commit together |
@@ -51,7 +51,7 @@ remains open in [release gate G3](../roadmap/release.md).
 
 The optional source-push change-log transport is a different design: capture publishes intermediate logs and an importer feeds the journal. Local direct publication does not require those logs, that importer or another PostgreSQL instance.
 
-## Proposed managed direct ownership (N4)
+## Historical ownership design (N4)
 
 This proposal targets N9. The [transactional SQL model](../../tests/direct_management/ownership.sql) exercises constraints in temporary tables. It does not install a migration or exercise launcher concurrency.
 

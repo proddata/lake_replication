@@ -1,6 +1,6 @@
 # Managed native admission and WAL pressure
 
-This interface is experimental and applies to fresh native registrations with the opt-in bundle on one PostgreSQL 18 primary and database. Install the matching extension and worker binaries together. There is no in-place migration for earlier experimental native registrations. Journaled subscriptions retain their existing controls.
+These controls apply to fresh managed native registrations on one PostgreSQL 18 primary and database. Install the matching extension and worker binaries together. There is no in-place migration for earlier experimental native registrations. Journaled subscriptions retain their existing controls.
 
 ## Inspect pressure
 

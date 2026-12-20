@@ -331,9 +331,9 @@ printf 'uninstall-verified\\n'
     check("uninstaller removes only project program files", "uninstall-verified" in result.stdout, True)
 
 
-def verify_upgrade_contract():
-    database = "upgrade_contract"
-    restore_database = "upgrade_restore"
+def verify_fresh_install_contract():
+    database = "install_contract"
+    restore_database = "install_restore"
     dump_path = "/tmp/lake-upgrade-contract.dump"
     compose("exec", "-T", "destination", "createdb", "-U", "postgres", database)
     try:
@@ -342,7 +342,7 @@ def verify_upgrade_contract():
             database,
             "CREATE EXTENSION pg_lake CASCADE; "
             "CREATE EXTENSION dblink; "
-            "CREATE EXTENSION lake_replication VERSION '0.1.0';",
+            "CREATE EXTENSION lake_replication;",
         )
         subscription_id = sql(
             "destination",
@@ -362,22 +362,6 @@ def verify_upgrade_contract():
             "published_lsn='0/10', acknowledged_lsn='0/10' "
             f"WHERE subscription_id={subscription_id};",
         )
-        check(
-            "development baseline excludes beta observability schema",
-            sql(
-                "destination",
-                database,
-                "SELECT extversion || ':' || "
-                "(to_regclass('lake_replication.subscription_status') IS NULL) "
-                "FROM pg_extension WHERE extname='lake_replication'",
-            ),
-            "0.1.0:true",
-        )
-        sql(
-            "destination",
-            database,
-            f"ALTER EXTENSION lake_replication UPDATE TO '{VERSION}';",
-        )
         sql(
             "destination",
             database,
@@ -392,10 +376,10 @@ def verify_upgrade_contract():
             "destination_database, source_address, destination_address, "
             "destination_schema, desired_state, origin_system_identifier, origin_database_oid) VALUES "
             f"({subscription_id}, 'upgrade_slot', 'upgrade_pub', 'application', "
-            "'upgrade_contract', 'source:5432', '/var/run/postgresql:5432', 'public', 'stopped', (SELECT system_identifier FROM pg_control_system()), (SELECT oid FROM pg_database WHERE datname=current_database()));",
+            "'install_contract', 'source:5432', '/var/run/postgresql:5432', 'public', 'stopped', (SELECT system_identifier FROM pg_control_system()), (SELECT oid FROM pg_database WHERE datname=current_database()));",
         )
         check(
-            "extension upgrades in place and preserves control-plane state",
+            "fresh extension records journal control-plane state",
             sql(
                 "destination",
                 database,
@@ -411,7 +395,7 @@ def verify_upgrade_contract():
             f"{VERSION}:upgrade_fixture:0/10:degraded",
         )
         check(
-            "extension upgrade installs common parameterized type resolution",
+            "fresh extension installs common parameterized type resolution",
             sql(
                 "destination",
                 database,
@@ -422,7 +406,7 @@ def verify_upgrade_contract():
             "numeric(12,2):character varying(32)",
         )
         check(
-            "extension upgrade adds per-subscription credential metadata",
+            "fresh extension provides per-subscription credential metadata",
             sql(
                 "destination",
                 database,
@@ -433,7 +417,7 @@ def verify_upgrade_contract():
             "true:1",
         )
         check(
-            "upgrade registers durable extension state for logical backup",
+            "fresh extension registers durable journal state for logical backup",
             sql(
                 "destination",
                 database,
@@ -505,13 +489,12 @@ def verify_upgrade_contract():
             f"{VERSION}:1:1",
         )
         check(
-            "no unsupported SQL downgrade path is advertised",
+            "no prerelease SQL update path is advertised",
             sql(
                 "destination",
                 database,
                 "SELECT count(*) FROM pg_extension_update_paths('lake_replication') "
-                f"WHERE source='{VERSION}' AND target='0.1.0' "
-                "AND path IS NOT NULL",
+                "WHERE path IS NOT NULL",
             ),
             "0",
         )
@@ -552,7 +535,7 @@ def exercise_replication():
             "destination", "analytics",
             "CREATE SUBSCRIPTION unsupported_lake "
             f"CONNECTION '{connection}' PUBLICATION orders_pub "
-            f"WITH (lake_target = 'iceberg', {option})",
+            f"WITH (lake_target = 'iceberg', lake_publication_mode = 'journaled', {option})",
             check_result=False,
         )
         check(
@@ -565,11 +548,11 @@ def exercise_replication():
     for transaction in (
         "BEGIN; CREATE SUBSCRIPTION rolled_back_lake "
         f"CONNECTION '{connection}' PUBLICATION orders_pub "
-        "WITH (lake_target = 'iceberg'); ROLLBACK;",
+        "WITH (lake_target = 'iceberg', lake_publication_mode = 'journaled'); ROLLBACK;",
         "BEGIN; SAVEPOINT before_subscription; "
         "CREATE SUBSCRIPTION savepoint_lake "
         f"CONNECTION '{connection}' PUBLICATION orders_pub "
-        "WITH (lake_target = 'iceberg'); "
+        "WITH (lake_target = 'iceberg', lake_publication_mode = 'journaled'); "
         "ROLLBACK TO SAVEPOINT before_subscription; COMMIT;",
     ):
         sql("destination", "analytics", transaction)
@@ -593,7 +576,7 @@ def exercise_replication():
 CREATE SUBSCRIPTION orders_to_lake
   CONNECTION '{connection}'
   PUBLICATION orders_pub
-  WITH (lake_target = 'iceberg',
+  WITH (lake_target = 'iceberg', lake_publication_mode = 'journaled',
         lake_credential_file = '/credentials/destination-only.env');
 """,
     )
@@ -1040,7 +1023,7 @@ CREATE SUBSCRIPTION orders_to_lake
         "destination", "analytics",
         "CREATE SUBSCRIPTION native_slot_lake "
         f"CONNECTION '{connection}' PUBLICATION native_slot_pub "
-        "WITH (lake_target = 'iceberg', create_slot = false, "
+        "WITH (lake_target = 'iceberg', lake_publication_mode = 'journaled', create_slot = false, "
         "slot_name = 'native_slot_existing')",
     )
     check(
@@ -1198,7 +1181,7 @@ def main():
             ),
             f"lake_replication:{VERSION}",
         )
-        verify_upgrade_contract()
+        verify_fresh_install_contract()
         exercise_replication()
         exercise_interrupted_initial_copy()
         verify_uninstaller()

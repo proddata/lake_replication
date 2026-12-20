@@ -23,7 +23,7 @@ def create(name):
     connection = (f"postgresql://lake_source:{quote(q.SOURCE_PASSWORD, safe='')}"
                   '@source:5432/application?sslmode=disable')
     destination(f"CREATE SUBSCRIPTION {name} CONNECTION '{connection}' "
-                "PUBLICATION slot_cleanup_pub WITH (lake_target='iceberg', "
+                "PUBLICATION slot_cleanup_pub WITH (lake_target='iceberg', lake_publication_mode = 'journaled', "
                 "lake_credential_file='/credentials/destination-only.env')")
     q.check(name+' initial copy completes', q.wait_for('destination', 'analytics',
             'SELECT count(*) FROM slot_cleanup_items', '3', timeout=90), '3')

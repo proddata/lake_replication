@@ -82,12 +82,15 @@ class ManagedOutage(ManagedNative):
             self.check('eight retries and the final failure are recorded',
                        down['total_failures'] - before['total_failures'], 9)
             starts = self.supervisor_starts(subscription)
+            self.command(self.compose + ['restart', 'postgres'], timeout=90)
+            self.wait('SELECT 1', '1')
             time.sleep(3 * int(self.value('SHOW lake_replication.launcher_naptime_ms')) / 1000)
             parked = sample('after_restore_before_enable')
             for key in ('generation', 'native_failure', 'supervisor_pid', 'total_failures', 'replay_floor',
                         'confirmed_flush_lsn', 'commits', 'publications'):
-                self.check('retry exhaustion after restoration preserves ' + key, parked[key], down[key])
-            self.check('retry exhaustion prevents automatic supervisor starts', self.supervisor_starts(subscription), starts)
+                self.check('retry exhaustion survives database restart and preserves ' + key, parked[key], down[key])
+            self.check('retry exhaustion prevents automatic supervisor starts after restart',
+                       self.supervisor_starts(subscription), starts)
             self.sql('ALTER SUBSCRIPTION managed_native DISABLE')
             self.sql('ALTER SUBSCRIPTION managed_native ENABLE')
 

@@ -36,23 +36,43 @@ class ManagedReaderSoak(ManagedBaseline):
     def setup(self, mirror=False, seed=False):
         super().setup(mirror, seed)
         if self.statement_snapshot:
-            marker = json.loads(self.command(self.compose + ['exec', '-T', 'postgres', 'cat',
-                '/usr/share/pg_lake/lake-direct-read-snapshot.json']).stdout)
-            table_hash, = (entry.split()[0] for entry in self.evidence['native_runtime_library_sha256']
-                           if entry.split()[-1].endswith('/pg_lake_table.so'))
-            self.check('reader snapshot overlay matches the installed library',
-                       table_hash, marker['library_after_sha256'])
+            marker = json.loads(self.command(self.compose + ['exec', '-T', 'postgres', 'sh', '-ec',
+                'cat "$(pg_config --sharedir)/pg_lake/lake-replication-patchset.json"']).stdout)
+            libraries = {entry.split()[-1].rsplit('/', 1)[1].removesuffix('.so'): entry.split()[0]
+                         for entry in self.evidence['native_runtime_library_sha256']}
+            self.check('reader prerequisite matches the installed libraries',
+                       {library: libraries[library] for library in marker['libraries']}, marker['libraries'])
+            self.check('installed runtime contains the reader prerequisite',
+                       marker['patchset'], 'lake-replication-local-catalog-v2')
             self.evidence['reader_snapshot_runtime'] = marker
+
+    def wait_initial_copy(self):
+        super().wait_initial_copy()
+        if self.statement_snapshot:
+            self.sql('''CREATE ROLE managed_mirror_reader LOGIN;
+                GRANT USAGE ON SCHEMA iceberg_mirror TO managed_mirror_reader;
+                GRANT SELECT ON iceberg_mirror.a, iceberg_mirror.b TO managed_mirror_reader;
+                ALTER ROLE managed_mirror_reader IN DATABASE capture
+                    SET lake_direct.statement_snapshot='on';
+                ALTER ROLE managed_mirror_reader IN DATABASE capture
+                    SET default_transaction_read_only=on;''')
+        self.reader_thread = threading.Thread(target=self.read_mirror, name='managed mirror reader')
+        self.reader_thread.start()
+        if not self.reader_ready.wait(15) or self.reader_errors:
+            raise RuntimeError('concurrent mirror reader did not start: ' + repr(self.reader_errors))
 
     def read_mirror(self):
         session = None
         try:
-            session = Session(self.sql_args())
+            args = self.sql_args()
+            if self.statement_snapshot:
+                args[args.index('-U') + 1] = 'managed_mirror_reader'
+            session = Session(args)
             session.query("SET application_name='managed_reader_soak'; "
                           "SET default_transaction_isolation='read committed'; SET statement_timeout='5s'")
-            mode = 'on' if self.statement_snapshot else 'off'
-            self.check('reader session receives the requested statement snapshot setting', session.query(
-                f"SET lake_direct.statement_snapshot='{mode}'; SHOW lake_direct.statement_snapshot"), [mode])
+            if self.statement_snapshot:
+                self.check('fresh authenticated reader session receives the documented role settings',
+                           session.query('SHOW lake_direct.statement_snapshot; SHOW transaction_read_only'), ['on', 'on'])
             self.reader_ready.set()
             while not self.reader_stop.wait(5):
                 started = time.monotonic()
@@ -68,13 +88,6 @@ class ManagedReaderSoak(ManagedBaseline):
         finally:
             if session:
                 session.close()
-
-    def wait_initial_copy(self):
-        super().wait_initial_copy()
-        self.reader_thread = threading.Thread(target=self.read_mirror, name='managed mirror reader')
-        self.reader_thread.start()
-        if not self.reader_ready.wait(15) or self.reader_errors:
-            raise RuntimeError(f'concurrent mirror reader did not start: {self.reader_errors}')
 
     def frontier(self):
         if self.reader_errors:

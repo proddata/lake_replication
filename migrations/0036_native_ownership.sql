@@ -7,13 +7,15 @@ ALTER TABLE lake_replication.worker_launch_config ADD COLUMN publication_mode te
 -- A terminal admission failure follows the reservation until explicit rebuild.
 ALTER TABLE lake_replication.worker_launch_config ADD COLUMN native_failure text
     CHECK (native_failure IS NULL OR (publication_mode='native' AND
-        native_failure IN ('resync_required','invalid_control','incomplete_activation','buffer_limit','retry_exhausted')));
+        native_failure IN ('resync_required','invalid_control','incomplete_activation','buffer_limit','retry_exhausted','startup_failed')));
 
 CREATE TABLE lake_replication.native_registration (
     subscription_id bigint PRIMARY KEY REFERENCES lake_replication.subscriptions ON DELETE CASCADE,
     target_schema name NOT NULL UNIQUE,
     slot_name name NOT NULL UNIQUE,
     publication name NOT NULL,
+    publication_oid oid NOT NULL,
+    source_tables oid[] NOT NULL CHECK (cardinality(source_tables) BETWEEN 1 AND 32),
     generation bigint NOT NULL CHECK (generation > 0),
     worker_oid oid NOT NULL UNIQUE,
     running boolean NOT NULL DEFAULT false,
@@ -24,6 +26,41 @@ CREATE TABLE lake_replication.native_registration (
     CHECK (target_schema::text <> '' AND slot_name::text <> '' AND publication::text <> '')
 );
 REVOKE ALL ON lake_replication.native_registration FROM PUBLIC;
+
+-- Serialize publication DDL with registration. Updating the singleton also
+-- forces an older repeatable-read snapshot to abort after a concurrent change.
+CREATE TABLE lake_replication.native_publication_fence (id boolean PRIMARY KEY CHECK (id));
+INSERT INTO lake_replication.native_publication_fence VALUES (true);
+REVOKE ALL ON lake_replication.native_publication_fence FROM PUBLIC;
+
+CREATE FUNCTION lake_replication.native_publication_tables(p_oid oid, p_name name)
+RETURNS oid[] LANGUAGE sql STABLE SET search_path=pg_catalog,pg_temp AS $$
+    SELECT ARRAY(SELECT r.prrelid FROM pg_publication_rel r
+                 WHERE r.prpubid=p.oid ORDER BY r.prrelid)
+    FROM pg_publication p WHERE p.oid=p_oid AND p.pubname=p_name
+      AND NOT p.puballtables AND NOT p.pubviaroot
+      AND p.pubinsert AND p.pubupdate AND p.pubdelete AND p.pubtruncate
+      AND NOT EXISTS (SELECT FROM pg_publication_namespace WHERE pnpubid=p.oid)
+      AND NOT EXISTS (SELECT FROM pg_publication_rel r WHERE r.prpubid=p.oid
+                      AND (r.prqual IS NOT NULL OR r.prattrs IS NOT NULL));
+$$;
+REVOKE ALL ON FUNCTION lake_replication.native_publication_tables(oid,name) FROM PUBLIC;
+
+CREATE FUNCTION lake_replication.guard_native_publication()
+RETURNS event_trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    UPDATE lake_replication.native_publication_fence SET id=true WHERE id;
+    IF EXISTS (SELECT FROM lake_replication.native_registration n
+               WHERE lake_replication.native_publication_tables(n.publication_oid,n.publication)
+                     IS DISTINCT FROM n.source_tables) THEN
+        RAISE EXCEPTION 'cannot change a publication used by a native Iceberg subscription'
+            USING ERRCODE='55000', HINT='Drop the native subscription before changing its publication. Register a fresh subscription with a new mirror schema.';
+    END IF;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.guard_native_publication() FROM PUBLIC;
+CREATE EVENT TRIGGER guard_native_publication ON ddl_command_end
+WHEN TAG IN ('ALTER PUBLICATION', 'DROP PUBLICATION', 'DROP TABLE', 'DROP SCHEMA', 'DROP OWNED')
+EXECUTE FUNCTION lake_replication.guard_native_publication();
 
 -- Hold both the service and launch fences through the caller's transaction.
 -- The registration follows them in lock order. An admitted caller must still
@@ -320,7 +357,7 @@ BEGIN
     PERFORM lake_replication.lock_target_claim(reservation.target_schema);
     SELECT oid INTO STRICT namespace_oid FROM pg_namespace WHERE nspname=reservation.target_schema;
     IF (reservation.target_namespace IS NOT NULL AND reservation.target_namespace<>namespace_oid)
-       OR coalesce(cardinality(p_targets),0) NOT BETWEEN 1 AND 64
+       OR coalesce(cardinality(p_targets),0) NOT BETWEEN 1 AND 32
        OR (SELECT count(*) FROM pg_class c WHERE c.oid=ANY(p_targets)
            AND c.relnamespace=namespace_oid AND c.relkind='f') <> cardinality(p_targets)
        OR EXISTS (SELECT FROM lake_replication.journal_target_ownership WHERE target_oid=ANY(p_targets))
@@ -520,6 +557,8 @@ DECLARE
     launch lake_replication.worker_launch_config%ROWTYPE;
     source lake_replication.sources%ROWTYPE;
     login_oid oid;
+    pub_oid oid;
+    pub_tables oid[];
 BEGIN
     SELECT * INTO STRICT launch FROM lake_replication.worker_launch_config
     WHERE subscription_id=p_subscription_id FOR UPDATE;
@@ -554,11 +593,18 @@ BEGIN
        OR octet_length(launch.destination_schema)>63 THEN
         RAISE EXCEPTION 'native subscription requires the local PostgreSQL primary and database' USING ERRCODE='55000';
     END IF;
+    UPDATE lake_replication.native_publication_fence SET id=true WHERE id;
+    SELECT oid INTO pub_oid FROM pg_publication WHERE pubname=launch.publication_name;
+    pub_tables := lake_replication.native_publication_tables(pub_oid,launch.publication_name::name);
+    IF coalesce(cardinality(pub_tables),0) NOT BETWEEN 1 AND 32 THEN
+        RAISE EXCEPTION 'native subscription requires an explicit unfiltered publication of 1 to 32 tables with all operations enabled'
+            USING ERRCODE='55000';
+    END IF;
     INSERT INTO lake_replication.native_registration
-        (subscription_id,target_schema,slot_name,publication,generation,worker_oid,running,
+        (subscription_id,target_schema,slot_name,publication,publication_oid,source_tables,generation,worker_oid,running,
          system_identifier,database_oid,timeline)
     VALUES (p_subscription_id,launch.destination_schema,launch.slot_name,launch.publication_name,
-            launch.config_generation,login_oid,true,source.system_identifier,source.database_oid,source.timeline);
+            pub_oid,pub_tables,launch.config_generation,login_oid,true,source.system_identifier,source.database_oid,source.timeline);
     UPDATE lake_replication.worker_launch_config SET publication_mode='native'
     WHERE subscription_id=p_subscription_id;
     INSERT INTO lake_replication.service_status(subscription_id,desired_state,state)
@@ -586,7 +632,7 @@ BEGIN
             RAISE EXCEPTION 'disable native subscription and review transaction limits before retry'
                 USING ERRCODE='55000';
         END IF;
-        IF NEW.native_failure='retry_exhausted' AND NEW.desired_state='running' THEN
+        IF NEW.native_failure IN ('retry_exhausted','startup_failed') AND NEW.desired_state='running' THEN
             RAISE EXCEPTION 'disable native subscription and resolve worker failure before retry'
                 USING ERRCODE='55000';
         END IF;
@@ -602,7 +648,7 @@ BEGIN
         END IF;
         IF NEW.desired_state='stopped' AND OLD.desired_state='running' THEN
             -- Recoverable failures require an explicit stop before another generation can run.
-            IF NEW.native_failure IN ('buffer_limit','retry_exhausted') THEN
+            IF NEW.native_failure IN ('buffer_limit','retry_exhausted','startup_failed') THEN
                 UPDATE lake_replication.worker_launch_config SET native_failure=NULL
                 WHERE subscription_id=NEW.subscription_id;
             END IF;

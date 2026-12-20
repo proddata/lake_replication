@@ -2,7 +2,7 @@
 
 ## Product direction and status
 
-Read [README.md](README.md) for the product overview and [docs/README.md](docs/README.md) for documentation navigation. The primary local deployment is a single PostgreSQL instance mirroring its own application tables into Iceberg. The journaled pipeline is the packaged default; direct publication is an opt-in experimental path with its own checkpoint/acknowledgement contract. Keep intended support, implemented behavior and qualified configurations distinct. Read [the publication contracts](docs/design/direct-publication.md) before changing either path.
+Read [README.md](README.md) for the product overview and [docs/README.md](docs/README.md) for documentation navigation. The primary local deployment is a single PostgreSQL instance mirroring its own application tables into Iceberg. Fresh Iceberg subscriptions select native direct publication by default on the standalone topology. Journaled publication is selected explicitly, including for remote sources. The paths have separate acknowledgement contracts. Keep intended support, implemented behavior and qualified configurations distinct. Read [the publication contracts](docs/design/direct-publication.md) before changing either path.
 
 ## Plans and task lists
 

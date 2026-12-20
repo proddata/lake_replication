@@ -101,7 +101,7 @@ class ManagedPushProbe(LiveProbe):
         self.restore_probe()
         self.sql("CREATE TABLE pull_only(id bigint PRIMARY KEY,note text);INSERT INTO pull_only VALUES(100,'logical');CREATE PUBLICATION managed_pull_pub FOR TABLE pull_only")
         self.destination("CREATE SCHEMA managed_pull_mirror;GRANT USAGE,CREATE ON SCHEMA managed_pull_mirror TO push_runtime")
-        self.destination("CREATE SUBSCRIPTION managed_pull CONNECTION 'host=source port=5432 dbname=capture user=postgres sslmode=disable' PUBLICATION managed_pull_pub WITH(lake_target='iceberg',lake_target_schema='managed_pull_mirror',lake_credential_file='/tmp/managed-push.env')")
+        self.destination("CREATE SUBSCRIPTION managed_pull CONNECTION 'host=source port=5432 dbname=capture user=postgres sslmode=disable' PUBLICATION managed_pull_pub WITH(lake_target='iceberg', lake_publication_mode = 'journaled',lake_target_schema='managed_pull_mirror',lake_credential_file='/tmp/managed-push.env')")
         self.check('default logical pull initializes beside a managed push mirror',self.wait("SELECT to_regclass('managed_pull_mirror.pull_only') IS NOT NULL",'t') and self.wait('SELECT count(*) FROM managed_pull_mirror.pull_only','1'),True)
         self.check('existing subscription syntax retains the logical_pull mode',self.dest("SELECT source_mode FROM lake_replication.subscription_modes WHERE subscription_name='managed_pull'"),'logical_pull')
         self.destination('ALTER SUBSCRIPTION managed_push DISABLE')

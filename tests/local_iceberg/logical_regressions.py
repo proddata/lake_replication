@@ -25,7 +25,7 @@ def main():
         q.EVIDENCE['files_sha256']={str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in
             [Path(__file__),ROOT/'tests/qualification/probe.py',ROOT/'worker/src/supervisor.rs',ROOT/'extensions/lake_replication/lake_replication.c']}
         q.build_storage_images();q.compose('up','-d','--wait','--wait-timeout','300',timeout=600)
-        q.verify_upgrade_contract();q.exercise_replication();q.exercise_interrupted_initial_copy();q.verify_uninstaller()
+        q.verify_fresh_install_contract();q.exercise_replication();q.exercise_interrupted_initial_copy();q.verify_uninstaller()
         q.EVIDENCE['status']='passed';exit_code=0
     except Exception as error:
         q.EVIDENCE.update(status='error',error=str(error));print('ERROR: '+str(error),file=sys.stderr,flush=True)

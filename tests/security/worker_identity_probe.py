@@ -30,7 +30,7 @@ def source(statement):
 def subscription(name, file):
     connection = f"postgresql://lake_source:{quote(q.SOURCE_PASSWORD, safe='')}@source:5432/application?sslmode=disable"
     destination(f'CREATE SUBSCRIPTION {name} CONNECTION {literal(connection)} PUBLICATION identity_pub '
-                f"WITH(lake_target='iceberg',lake_credential_file={literal(file)})")
+                f"WITH(lake_target='iceberg', lake_publication_mode = 'journaled',lake_credential_file={literal(file)})")
     return int(destination('SELECT subscription_id FROM lake_replication.subscriptions '
                            f'WHERE subscription_name={literal(name)}'))
 

@@ -11,7 +11,7 @@ CREATE TABLE lake_replication.native_snapshot_reservations (
     generation bigint NOT NULL,
     backend_pid integer NOT NULL,
     backend_started_at timestamptz NOT NULL,
-    source_tables oid[] NOT NULL CHECK (cardinality(source_tables) BETWEEN 1 AND 64),
+    source_tables oid[] NOT NULL CHECK (cardinality(source_tables) BETWEEN 1 AND 32),
     estimated_copy_bytes bigint NOT NULL CHECK (estimated_copy_bytes >= 0)
 );
 REVOKE ALL ON lake_replication.native_snapshot_limits, lake_replication.native_snapshot_reservations FROM PUBLIC;
@@ -97,11 +97,13 @@ BEGIN
     END IF;
     SELECT array_agg(c.oid ORDER BY c.oid), coalesce(sum(pg_table_size(c.oid)),0)::bigint INTO source_tables,estimate
     FROM pg_publication p JOIN pg_publication_rel pr ON pr.prpubid=p.oid
-    JOIN pg_class c ON c.oid=pr.prrelid WHERE p.pubname=registration.publication AND c.relkind='r';
-    IF coalesce(cardinality(source_tables),0) NOT BETWEEN 1 AND 64 THEN
+    JOIN pg_class c ON c.oid=pr.prrelid
+    WHERE p.oid=registration.publication_oid AND p.pubname=registration.publication AND c.relkind='r';
+    IF coalesce(cardinality(source_tables),0) NOT BETWEEN 1 AND 32 THEN
         RAISE EXCEPTION 'native snapshot has an invalid source table count' USING ERRCODE='55000';
     END IF;
-    IF source_tables IS DISTINCT FROM p_guarded_tables OR p_guard_pid=pg_backend_pid()
+    IF source_tables IS DISTINCT FROM registration.source_tables
+       OR source_tables IS DISTINCT FROM p_guarded_tables OR p_guard_pid=pg_backend_pid()
        OR NOT EXISTS (SELECT FROM pg_stat_activity a WHERE a.pid=p_guard_pid
            AND a.datid=registration.database_oid AND a.usesysid=registration.worker_oid)
        OR EXISTS (SELECT FROM unnest(source_tables) AS t(relation) WHERE NOT EXISTS (

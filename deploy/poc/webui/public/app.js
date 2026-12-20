@@ -10,7 +10,7 @@ const PRESETS = {
     ['-- pick a preset --', ''],
     ['View replicated table', 'SELECT * FROM public.orders ORDER BY id;'],
     ['Create the demo subscription (starts replication)',
-      "CREATE SUBSCRIPTION orders_sub\n  CONNECTION 'host=127.0.0.1 port=5432 dbname=application user=postgres'\n  PUBLICATION orders_pub\n  WITH (lake_target = 'iceberg');"],
+      "CREATE SUBSCRIPTION orders_sub\n  CONNECTION 'host=127.0.0.1 port=5432 dbname=application user=postgres'\n  PUBLICATION orders_pub\n  WITH (lake_target = 'iceberg', lake_publication_mode = 'journaled');"],
     ['Drop the demo subscription (stops replication)', 'DROP SUBSCRIPTION orders_sub;'],
     ['Subscription state', 'SELECT * FROM lake_replication.subscriptions;'],
     ['Iceberg files for orders', "SELECT * FROM lake_iceberg.files(\n  (SELECT metadata_location FROM iceberg_tables\n    WHERE table_namespace = 'public' AND table_name = 'orders'));"],

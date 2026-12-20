@@ -39,7 +39,7 @@ class Safety(ManagedNative):
         self.denied('journal subscription cannot claim native target',
                     "CREATE SUBSCRIPTION conflicting CONNECTION "
                     "'host=127.0.0.1 port=5432 dbname=capture user=local_source sslmode=disable' "
-                    "PUBLICATION managed_native_pub WITH (lake_target='iceberg',lake_target_schema='native_mirror')",
+                    "PUBLICATION managed_native_pub WITH (lake_target='iceberg', lake_publication_mode = 'journaled',lake_target_schema='native_mirror')",
                     'conflicts with a native target claim')
 
 

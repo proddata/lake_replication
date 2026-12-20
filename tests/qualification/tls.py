@@ -59,12 +59,12 @@ done
         sub = 'tls_' + setting
         bad_connection = connection.replace('ca.crt', 'untrusted-ca.crt') if setting == 'bad_ca' else connection + f'&host=wrong.example&hostaddr={source_ip}'
         refusal = q.sql_result('destination', 'analytics',
-            f"CREATE SUBSCRIPTION {sub} CONNECTION '{bad_connection}' PUBLICATION tls_pub WITH(lake_target='iceberg')", check_result=False)
+            f"CREATE SUBSCRIPTION {sub} CONNECTION '{bad_connection}' PUBLICATION tls_pub WITH(lake_target='iceberg', lake_publication_mode = 'journaled')", check_result=False)
         q.check(setting + ' native discovery rejects invalid certificate', refusal.returncode != 0, True)
         sql(f'CREATE SCHEMA {sub}')
         # Corrupt the stored trust before commit to independently exercise the
         # worker check. Ordinary CREATE/ALTER already refuse this connection.
-        sql(f"BEGIN; CREATE SUBSCRIPTION {sub} CONNECTION '{connection}' PUBLICATION tls_pub WITH(lake_target='iceberg',lake_target_schema='{sub}',lake_credential_file='/credentials/tls_{setting}.env'); "
+        sql(f"BEGIN; CREATE SUBSCRIPTION {sub} CONNECTION '{connection}' PUBLICATION tls_pub WITH(lake_target='iceberg', lake_publication_mode = 'journaled',lake_target_schema='{sub}',lake_credential_file='/credentials/tls_{setting}.env'); "
             f"UPDATE lake_replication.source_connections SET conninfo='{bad_connection}' WHERE subscription_id=(SELECT subscription_id FROM lake_replication.subscriptions WHERE subscription_name='{sub}'); COMMIT")
         diagnostic = f"SELECT coalesce(bool_or(ss.last_error LIKE '%initial sync exited%'),false)::text FROM lake_replication.service_status ss JOIN lake_replication.subscriptions s USING(subscription_id) WHERE s.subscription_name='{sub}'"
         q.check(setting + ' failed child is visible in service status', q.wait_for('destination', 'analytics', diagnostic, 'true'), 'true')
