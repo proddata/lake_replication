@@ -150,7 +150,7 @@ The first increment targets fresh managed native subscriptions on one primary an
 
   The [one-hour run on signed 58523e2](../qualification/native-m3-58523e2.md#one-hour-managed-reader-qualification) passed with 28,800 original commits, exact final rows, 717 consistent reader statements and a 1.07-second durable-feedback drain. The run used the private reader-session snapshot setting. Retain the base runtime split-read result and keep broader reader qualification open.
 
-  The [four-mode latency diagnostics](../performance/managed-application-latency.md) passed both smoke protocols and the short controls. The grouped median remained higher in the short controls, with sustained counterbalanced runs required for attribution.
+  The [four-mode latency diagnostics](../performance/managed-application-latency.md) passed all 16 sustained arms. Grouped added 1.38–1.62 ms to median client latency versus ordered in the fixture, while using 69.2–75.7% less combined CPU and draining in 0.28–1.51 seconds. The difference persists in both protocol and order combinations. Per-application-backend WAL and transport attribution remain open.
 
 - [ ] **N12 · Run the managed pilot** (D and integrator, N11 and all prior tasks). Publish an operator runbook and a pinned opt-in pilot build with explicit constraints. Demonstrate clean installation, upgrades with existing journal subscriptions, monitored replication, credential rotation, controlled rebuild and rollback. Rehearse the recovery procedure from the runbook. Record the candidate decision, remaining restrictions and rollback trigger. Leave the default package unchanged.
 

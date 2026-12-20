@@ -1,5 +1,7 @@
 # Managed application latency comparison
 
+All 16 sustained arms passed with 7,200 transactions each at 8/s. Across both protocols and both mode orders, grouped publication raised median client latency by 1.38–1.62 ms versus ordered while using 69.2–75.7% less combined CPU and generating 81.2–81.8% less WAL. The measured latency differences span both the server window and the paired residual. The cause remains unresolved.
+
 This fixture compares application-only, journaled, ordered native and grouped native publication on one PostgreSQL 18.6 instance with pg_lake's local catalog. Each arm installs one opt-in bundle in a fresh Compose project. It offers 7,200 mixed transactions at 8/s with a 20-second Iceberg maintenance interval, then allows up to 90 seconds for final publication and WAL feedback. The PostgreSQL and pgduck services each have one CPU, with 512 MiB and 2 GiB respectively and swap disabled. The transaction SQL and one warmup transaction are the same in every arm. The journaled and native paths use a one-second publication interval and 32-transaction ceiling. The realized batching policies also depend on the worker and the workload.
 
 The [earlier 15-minute pairs](managed-grouped-baseline.md) found that grouped publication raised the median application round trip by about 1.1 ms while consuming less combined CPU. The earlier six-second diagnostics changed both protocol and run order. This four-mode design repeats forward and reverse order within each protocol so that the protocol comparison and order effects can be read independently.
@@ -33,6 +35,52 @@ The gap appeared in every control. Asynchronous application commits reduced both
 In the observed comparison, grouped published 26 batches of 8–10 application commits. Ordered published 15 batches of 8–18. Combined PostgreSQL and pgduck CPU was 4.66 seconds grouped and 13.95 seconds ordered, with 3.76 MB versus 21.02 MB of generated WAL. Idle-session round-trip medians before the two arms were both about 0.24 ms. The paired residual grew during grouped execution even though its combined CPU, generated WAL and observed drain were lower. WAL timings include worker connections, so the reported client-backend totals do not identify the application's own flush cost.
 
 Grouped client p50 exceeded ordered p50 in each 80-transaction third of all four blocks. Across the native arms, the absolute Pearson correlation between client timing and dispatch lateness was at most 0.18. Dispatch lateness measures wakeup before the timed request. Scheduling during request processing remains possible, as do Docker, psql and backend effects within the paired residual.
+
+## Sustained comparison
+
+16 of 16 sustained arms passed, with 368 recorded passing checks. The signed fixture was `973a60ca54d002826056717ff51f9803cb1b47a5` and the installed bundle was built from `1102ca035aecdc3b92f1e7c698b9a5bf36a69b68`. Each arm used a fresh project. Each protocol ran in forward and reverse mode order. [Local evidence](../evidence/2026-12-19-managed-application-latency.json)
+
+| Protocol and order | Mode | Client p50 / p95 / p99 / max (ms) | Backend / residual / dispatch p50 (ms) | Achieved tx/s | Drain (s) | CPU (s) | WAL / retained (MB) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ordinary-forward | application | 4.02 / 4.98 / 6.60 / 29.14 | 2.46 / 1.51 / 4.58 | 8.00 | — | 34.34 | 38.89 / — |
+| ordinary-forward | journaled | 1.33 / 3.31 / 5.65 / 117.38 | 0.74 / 0.58 / 6.33 | 8.00 | 27.28 | 824.67 | 762.10 / 46.03 |
+| ordinary-forward | ordered | 1.38 / 4.51 / 6.43 / 97.27 | 0.78 / 0.60 / 7.07 | 8.00 | 5.02 | 569.98 | 647.31 / 38.64 |
+| ordinary-forward | grouped | 2.97 / 4.88 / 6.58 / 79.02 | 1.73 / 1.21 / 7.19 | 8.00 | 1.30 | 175.56 | 121.95 / 9.00 |
+| single-reverse | application | 3.34 / 4.32 / 4.94 / 23.35 | 1.71 / 1.61 / 5.03 | 8.00 | — | 30.39 | 39.20 / — |
+| single-reverse | journaled | 1.01 / 2.57 / 4.46 / 117.25 | 0.35 / 0.65 / 6.18 | 8.00 | 17.24 | 856.36 | 756.66 / 38.42 |
+| single-reverse | ordered | 1.02 / 3.45 / 4.77 / 82.41 | 0.37 / 0.66 / 6.35 | 8.00 | 2.34 | 564.18 | 651.85 / 62.91 |
+| single-reverse | grouped | 2.40 / 4.24 / 5.33 / 42.99 | 1.06 / 1.32 / 6.72 | 8.00 | 1.30 | 170.62 | 122.23 / 8.98 |
+| single-forward | application | 3.57 / 4.47 / 5.62 / 23.26 | 1.77 / 1.78 / 6.68 | 8.00 | — | 30.45 | 39.67 / — |
+| single-forward | journaled | 1.04 / 2.67 / 4.74 / 102.05 | 0.37 / 0.66 / 4.56 | 8.00 | 48.79 | 910.24 | 768.95 / 68.87 |
+| single-forward | ordered | 1.03 / 3.53 / 4.39 / 90.39 | 0.38 / 0.66 / 6.90 | 8.00 | 45.32 | 717.88 | 666.11 / 70.83 |
+| single-forward | grouped | 2.60 / 4.36 / 6.04 / 33.25 | 1.13 / 1.40 / 5.03 | 8.00 | 1.51 | 174.44 | 121.32 / 9.13 |
+| ordinary-reverse | application | 3.99 / 4.99 / 6.31 / 66.09 | 2.42 / 1.54 / 5.03 | 8.00 | — | 34.39 | 39.83 / — |
+| ordinary-reverse | journaled | 1.34 / 3.48 / 5.90 / 97.14 | 0.76 / 0.58 / 5.02 | 8.00 | 43.61 | 908.53 | 771.11 / 65.48 |
+| ordinary-reverse | ordered | 1.34 / 4.46 / 5.55 / 73.57 | 0.75 / 0.60 / 7.27 | 8.00 | 2.97 | 592.02 | 646.20 / 49.06 |
+| ordinary-reverse | grouped | 2.96 / 4.88 / 6.87 / 51.12 | 1.71 / 1.19 / 6.80 | 8.00 | 0.28 | 176.67 | 121.65 / 9.55 |
+
+### Grouped versus ordered
+
+| Protocol and order | Client p50 / p99 difference (ms) | Backend / residual p50 difference (ms) | CPU difference (s) | Ordered / grouped batches | Ordered / grouped throttled periods (PostgreSQL) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ordinary-forward | +1.59 / +0.15 | +0.95 / +0.61 | -394.41 | 318 / 757 | 10 / 2 |
+| single-reverse | +1.38 / +0.56 | +0.69 / +0.66 | -393.55 | 358 / 758 | 59 / 3 |
+| single-forward | +1.56 / +1.65 | +0.76 / +0.75 | -543.44 | 274 / 754 | 82 / 1 |
+| ordinary-reverse | +1.62 / +1.32 | +0.97 / +0.60 | -415.35 | 307 / 753 | 28 / 2 |
+
+Across 4 complete native pairs, the grouped-minus-ordered client p50 difference ranged from +1.38 to +1.62 ms. The backend and paired-residual columns compare separate medians. Their sum can differ from the client median difference.
+
+Grouped used 69.2–75.7% less combined CPU and generated 81.2–81.8% less WAL. Durable drain was 0.28–1.51 seconds grouped and 2.34–45.32 seconds ordered. Across the native pairs the logs recorded 0 grouped and 58 ordered deadlock retries.
+
+### Latency attribution
+
+Both request protocols and both mode orders reproduced the direction of the client median gap. Changing the protocol removes the local psql exchanges inside the measured server window, so those exchanges and mode order alone cannot explain the observed direction.
+
+The measured median differences place server execution and client transport or scheduling first for follow-up. The backend interval changed by +0.69 to +0.97 ms and the paired residual by +0.60 to +0.75 ms. The backend interval includes waiting and, in ordinary mode, local psql exchanges. The residual includes app, Docker and psql activity outside the server window. The idle round trips include client transport and a small SQL query under lighter load.
+
+Synchronous application commit waiting is a plausible contributor. The short single-request intervention lowered both server medians and changed the client gap from +0.92 to +0.66 ms. WAL I/O records aggregate backend types and do not isolate an individual application commit. Observer, maintenance, quota throttling and deadlocks rank lower as explanations for the recurring median gap because it appeared in short controls without the observer or maintenance and in native arms without observed throttling or retries. Tail stalls may have different causes. Batch sizes and intervals co-vary with the publication strategy and were left at their realized values.
+
+The next comparison should use a persistent direct PostgreSQL client alongside the existing Docker and psql path on the same host. Capture application-backend WAL I/O deltas and repeat both mode orders. This separates transport and client scheduling from the measured server interval while keeping synchronous commit and the publisher unchanged. A separate fixed-cadence run can then test the effect of the different realized publication frequencies.
 
 ## Reproduction
 

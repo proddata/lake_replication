@@ -2616,6 +2616,2790 @@
         }
       },
       "identity_index": 2
+    },
+    "sustained-ordinary-forward": {
+      "path": ".qualification/managed-latency-20261220-083120-08436872/results.json",
+      "sha256": "b150b545a98b51b80092223a5a95ff777437a70819742b847ba60615497688af",
+      "status": "passed",
+      "settings": {
+        "transactions": 7200,
+        "interval": 0.125,
+        "naptime": 20,
+        "single_request": false,
+        "archive_source_revision": "1102ca035aecdc3b92f1e7c698b9a5bf36a69b68",
+        "sample_seconds": 5,
+        "synchronous_commit": "on",
+        "maintenance": "on",
+        "order": [
+          "application",
+          "journaled",
+          "ordered",
+          "grouped"
+        ]
+      },
+      "arms": {
+        "application": {
+          "path": ".qualification/lake-push-probe-20261220-083120-9b44dc6f/results.json",
+          "sha256": "deee8a01a16ca30bec6bfa38803488b04bc292e723b3829862f2727857eff4f5",
+          "checks_passed": 15,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 4.0184165,
+              "p95": 4.976166,
+              "p99": 6.597167,
+              "maximum": 29.143666
+            },
+            "backend_window_ms": {
+              "median": 2.461,
+              "p95": 3.15,
+              "p99": 4.503,
+              "maximum": 27.432
+            },
+            "outside_window_ms": {
+              "median": 1.513,
+              "p95": 1.965625,
+              "p99": 2.264,
+              "maximum": 7.33225
+            },
+            "start_lag_ms": {
+              "median": 4.575437,
+              "p95": 5.043458,
+              "p99": 9.725875,
+              "maximum": 10.07675
+            }
+          },
+          "write_seconds": 899.883550291,
+          "achieved_transactions_per_second": 8.001035242472984,
+          "wal_generated_bytes": 38887384,
+          "sampled_peak_retained_wal_bytes": null,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 25294151,
+              "user_usec": 17215588,
+              "system_usec": 8078562,
+              "nice_usec": 0,
+              "nr_periods": 8897,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 9048055,
+              "user_usec": 6704249,
+              "system_usec": 2343805,
+              "nice_usec": 0,
+              "nr_periods": 1009,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.2432705,
+            "p95": 0.282291,
+            "p99": 0.283666,
+            "maximum": 0.387292
+          },
+          "final_rows_sha256": {
+            "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+            "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+          },
+          "final_observation": {
+            "offered": 7200,
+            "published": null,
+            "drained": null,
+            "confirmed_flush_lsn": null,
+            "published_lsn": null,
+            "replay_lsn": null,
+            "restart_lsn": null
+          },
+          "wait_event_samples": {
+            "autovacuum launcher|None|Activity|AutovacuumMain": 181,
+            "pg_base_extension server starter|None|Client|ClientRead": 181,
+            "logical replication launcher|None|Activity|LogicalLauncherMain": 181,
+            "pg base extension worker|None|Client|ClientRead": 181,
+            "pg base extension worker|None|None|None": 181,
+            "io worker|None|Activity|IoWorkerMain": 543,
+            "checkpointer|None|Activity|CheckpointerMain": 134,
+            "background writer|None|Activity|BgwriterMain": 142,
+            "walwriter|None|Activity|WalWriterMain": 181,
+            "background writer|None|Activity|BgwriterHibernate": 39,
+            "client backend|active|None|None": 4,
+            "checkpointer|None|Timeout|CheckpointWriteDelay": 47,
+            "client backend|active|IO|WalSync": 2,
+            "client backend|idle in transaction|Client|ClientRead": 1,
+            "client backend|idle in transaction|None|None": 2,
+            "client backend|active|Client|ClientRead": 1
+          },
+          "peak_observed_wal_insert_flush_gap_bytes": 16448,
+          "wal_io_delta": {
+            "walwriter": {
+              "fsyncs": 67,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 3751936
+            },
+            "checkpointer": {
+              "fsyncs": 2,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 16384
+            },
+            "client backend": {
+              "fsyncs": 7203,
+              "fsync_ms": 5800.012,
+              "write_ms": 315.8550000000001,
+              "write_bytes": 107675648
+            },
+            "autovacuum worker": {
+              "fsyncs": 55,
+              "fsync_ms": 12.280000000000001,
+              "write_ms": 1.862,
+              "write_bytes": 4014080
+            }
+          }
+        },
+        "journaled": {
+          "path": ".qualification/lake-push-probe-20261220-084642-8c68cd80/results.json",
+          "sha256": "1cf59c7d855bd5eb61c6230280b5ecf9e1fbf9134f6dedefb08516b35818543a",
+          "checks_passed": 21,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 1.3273540000000001,
+              "p95": 3.312542,
+              "p99": 5.6465,
+              "maximum": 117.384292
+            },
+            "backend_window_ms": {
+              "median": 0.744,
+              "p95": 1.986,
+              "p99": 4.28,
+              "maximum": 116.547
+            },
+            "outside_window_ms": {
+              "median": 0.581375,
+              "p95": 1.181583,
+              "p99": 1.745792,
+              "maximum": 3.774042
+            },
+            "start_lag_ms": {
+              "median": 6.3298545,
+              "p95": 10.024167,
+              "p99": 10.034208,
+              "maximum": 10.061208
+            }
+          },
+          "write_seconds": 899.880260333,
+          "achieved_transactions_per_second": 8.001064494220204,
+          "sampled_peak_backlog": 218,
+          "observed_publication_upper_bound_seconds": {
+            "median": 8.30393841653131,
+            "p95": 27.09556579089258,
+            "p99": 29.174968166975304,
+            "maximum": 31.50914824998472
+          },
+          "observed_drain_seconds": 27.276810709037818,
+          "wal_generated_bytes": 762095256,
+          "sampled_peak_retained_wal_bytes": 46030568,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 483317747,
+              "user_usec": 332849647,
+              "system_usec": 150468100,
+              "nice_usec": 0,
+              "nr_periods": 9273,
+              "nr_throttled": 62,
+              "throttled_usec": 2263816,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 341351102,
+              "user_usec": 187900860,
+              "system_usec": 153450241,
+              "nice_usec": 0,
+              "nr_periods": 8663,
+              "nr_throttled": 826,
+              "throttled_usec": 29152121,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 39,
+              "total_seconds": 65.576907,
+              "maximum_seconds": 2.432729
+            },
+            "iceberg_mirror.b": {
+              "count": 39,
+              "total_seconds": 66.929499,
+              "maximum_seconds": 2.075686
+            }
+          },
+          "journal_service": {
+            "reconnections": 0,
+            "total_failures": 4,
+            "publisher_cycles": 1039
+          },
+          "select_one_before_ms": {
+            "median": 0.2578955,
+            "p95": 0.287167,
+            "p99": 0.294917,
+            "maximum": 0.400875
+          },
+          "final_rows_sha256": {
+            "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+            "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+          },
+          "transactions_per_publication": {
+            "8": 90,
+            "7": 810,
+            "6": 135
+          },
+          "final_observation": {
+            "offered": 7200,
+            "published": 7200,
+            "drained": true,
+            "confirmed_flush_lsn": "0/2F09BDE8",
+            "published_lsn": "0/2EB35708",
+            "replay_lsn": "0/2F09BDE8",
+            "restart_lsn": "0/2DAF33A8"
+          },
+          "wait_event_samples": {
+            "autovacuum launcher|None|Activity|AutovacuumMain": 303,
+            "pg_base_extension server starter|None|Client|ClientRead": 303,
+            "logical replication launcher|None|Activity|LogicalLauncherMain": 303,
+            "pg base extension worker|None|Client|ClientRead": 258,
+            "pg base extension worker|None|None|None": 310,
+            "lake_replication supervisor|None|None|None": 303,
+            "walsender|active|Client|WalSenderWaitForWal": 258,
+            "io worker|None|Activity|IoWorkerMain": 909,
+            "checkpointer|None|Activity|CheckpointerMain": 71,
+            "background writer|None|Activity|BgwriterMain": 266,
+            "walwriter|None|Activity|WalWriterMain": 303,
+            "client backend|active|Extension|Extension": 85,
+            "client backend|active|IPC|MessageQueueReceive": 19,
+            "pg_extension_base attached worker|active|None|None": 4,
+            "client backend|active|Lock|advisory": 19,
+            "pg base extension worker|None|Lock|transactionid": 19,
+            "client backend|active|None|None": 107,
+            "pg base extension worker|None|Lock|advisory": 16,
+            "pg_lake cache worker|active|Extension|Extension": 37,
+            "background writer|None|Activity|BgwriterHibernate": 37,
+            "client backend|active|IPC|BgworkerShutdown": 18,
+            "pg_extension_base attached worker|active|IO|WalSync": 5,
+            "pg base extension worker|None|Extension|Extension": 2,
+            "pg_extension_base attached worker|starting|None|None": 10,
+            "checkpointer|None|Timeout|CheckpointWriteDelay": 232,
+            "client backend|idle in transaction|None|None": 1,
+            "walsender|active|None|None": 9,
+            "client backend|active|IPC|BgworkerStartup": 4,
+            "autovacuum worker|active|Timeout|VacuumDelay": 1,
+            "autovacuum worker|active|Timeout|VacuumTruncate": 1,
+            "client backend|active|IO|WalSync": 1,
+            "client backend|active|IPC|MessageQueueInternal": 1,
+            "client backend|starting|None|None": 1,
+            "client backend|active|Lock|transactionid": 2,
+            "pg base extension worker|None|IPC|MessageQueueReceive": 1,
+            "client backend|active|Client|ClientRead": 1
+          },
+          "peak_observed_wal_insert_flush_gap_bytes": 190416,
+          "wal_io_delta": {
+            "walwriter": {
+              "fsyncs": 991,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 19120128
+            },
+            "checkpointer": {
+              "fsyncs": 13,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 303104
+            },
+            "client backend": {
+              "fsyncs": 40789,
+              "fsync_ms": 9161.182,
+              "write_ms": 317.603,
+              "write_bytes": 597303296
+            },
+            "autovacuum worker": {
+              "fsyncs": 402,
+              "fsync_ms": 115.464,
+              "write_ms": 4.03,
+              "write_bytes": 15269888
+            },
+            "background worker": {
+              "fsyncs": 70472,
+              "fsync_ms": 14006.814000000002,
+              "write_ms": 564.994,
+              "write_bytes": 1489215488
+            }
+          }
+        },
+        "ordered": {
+          "path": ".qualification/lake-push-probe-20261220-090240-f6fa1052/results.json",
+          "sha256": "64f20a3601f8523ed2aaaa48eead701d80bfa01ab79f182db236dfae00c6d049",
+          "checks_passed": 28,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 1.380271,
+              "p95": 4.51,
+              "p99": 6.433208,
+              "maximum": 97.272792
+            },
+            "backend_window_ms": {
+              "median": 0.783,
+              "p95": 2.743,
+              "p99": 4.612,
+              "maximum": 96.021
+            },
+            "outside_window_ms": {
+              "median": 0.604625,
+              "p95": 1.79,
+              "p99": 2.042042,
+              "maximum": 8.856834
+            },
+            "start_lag_ms": {
+              "median": 7.0691465,
+              "p95": 10.031959,
+              "p99": 10.041459,
+              "maximum": 10.209084
+            }
+          },
+          "write_seconds": 899.879808375,
+          "achieved_transactions_per_second": 8.001068512695863,
+          "sampled_peak_backlog": 130,
+          "observed_publication_upper_bound_seconds": {
+            "median": 5.917756166483741,
+            "p95": 11.24734937492758,
+            "p99": 17.680985042010434,
+            "maximum": 21.195483583025634
+          },
+          "observed_drain_seconds": 5.015941041987389,
+          "wal_generated_bytes": 647309320,
+          "sampled_peak_retained_wal_bytes": 38641352,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 400518952,
+              "user_usec": 288290490,
+              "system_usec": 112228462,
+              "nice_usec": 0,
+              "nr_periods": 9030,
+              "nr_throttled": 10,
+              "throttled_usec": 97795,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 169457387,
+              "user_usec": 123082677,
+              "system_usec": 46374709,
+              "nice_usec": 0,
+              "nr_periods": 6923,
+              "nr_throttled": 35,
+              "throttled_usec": 1255363,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "transactions_per_publication": {
+            "8": 1,
+            "12": 1,
+            "14": 1,
+            "15": 1,
+            "16": 2,
+            "17": 18,
+            "24": 22,
+            "19": 32,
+            "18": 23,
+            "22": 24,
+            "27": 9,
+            "21": 33,
+            "20": 53,
+            "25": 8,
+            "30": 4,
+            "23": 25,
+            "32": 36,
+            "28": 14,
+            "26": 7,
+            "31": 1,
+            "29": 3
+          },
+          "deadlock_retries": 3,
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 39,
+              "total_seconds": 27.873407,
+              "maximum_seconds": 6.718419
+            },
+            "iceberg_mirror.b": {
+              "count": 39,
+              "total_seconds": 83.692465,
+              "maximum_seconds": 8.907574
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.250917,
+            "p95": 0.291167,
+            "p99": 0.381708,
+            "maximum": 0.670583
+          },
+          "final_rows_sha256": {
+            "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+            "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+          },
+          "final_observation": {
+            "offered": 7200,
+            "published": 7200,
+            "drained": true,
+            "confirmed_flush_lsn": "0/28A8A590",
+            "published_lsn": "0/28A8A590",
+            "replay_lsn": "0/28A8A590",
+            "restart_lsn": "0/27FEF480"
+          },
+          "wait_event_samples": {
+            "autovacuum launcher|None|Activity|AutovacuumMain": 205,
+            "pg_base_extension server starter|None|Client|ClientRead": 205,
+            "logical replication launcher|None|Activity|LogicalLauncherMain": 205,
+            "pg base extension worker|None|Client|ClientRead": 175,
+            "pg base extension worker|None|None|None": 205,
+            "lake_replication supervisor|None|None|None": 205,
+            "walsender|active|Client|WalSenderWaitForWal": 203,
+            "io worker|None|Activity|IoWorkerMain": 615,
+            "checkpointer|None|Activity|CheckpointerMain": 70,
+            "background writer|None|Activity|BgwriterMain": 127,
+            "walwriter|None|Activity|WalWriterMain": 204,
+            "client backend|active|None|None": 64,
+            "client backend|active|Extension|Extension": 44,
+            "client backend|active|IPC|MessageQueueReceive": 10,
+            "pg_extension_base attached worker|starting|None|None": 7,
+            "pg base extension worker|None|IPC|BgworkerShutdown": 1,
+            "client backend|idle in transaction|None|None": 3,
+            "pg_extension_base attached worker|active|None|None": 3,
+            "autovacuum worker|active|None|None": 2,
+            "background writer|None|Activity|BgwriterHibernate": 78,
+            "pg_lake cache worker|active|Extension|Extension": 2,
+            "walsender|active|None|None": 2,
+            "pg base extension worker|None|Lock|advisory": 22,
+            "client backend|active|IO|WalSync": 5,
+            "pg base extension worker|None|Extension|Extension": 5,
+            "autovacuum worker|active|Timeout|VacuumTruncate": 3,
+            "checkpointer|None|Timeout|CheckpointWriteDelay": 135,
+            "pg base extension worker|None|IPC|MessageQueueInternal": 1,
+            "client backend|active|IPC|BgworkerShutdown": 8,
+            "pg base extension worker|None|IPC|MessageQueueReceive": 1,
+            "autovacuum worker|active|LWLock|WALWrite": 1,
+            "walwriter|None|LWLock|WALWrite": 1,
+            "client backend|active|IPC|BgworkerStartup": 2,
+            "client backend|active|IPC|MessageQueueInternal": 2,
+            "autovacuum worker|active|Timeout|VacuumDelay": 1,
+            "pg_extension_base attached worker|active|IO|WalSync": 1
+          },
+          "peak_observed_wal_insert_flush_gap_bytes": 135136,
+          "wal_io_delta": {
+            "walwriter": {
+              "fsyncs": 781,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 13377536
+            },
+            "checkpointer": {
+              "fsyncs": 12,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 327680
+            },
+            "client backend": {
+              "fsyncs": 16398,
+              "fsync_ms": 6883.166000000001,
+              "write_ms": 272.386,
+              "write_bytes": 332709888
+            },
+            "autovacuum worker": {
+              "fsyncs": 254,
+              "fsync_ms": 58.617000000000004,
+              "write_ms": 3.789,
+              "write_bytes": 11599872
+            },
+            "background worker": {
+              "fsyncs": 61983,
+              "fsync_ms": 11247.196,
+              "write_ms": 535.516,
+              "write_bytes": 1328144384
+            }
+          }
+        },
+        "grouped": {
+          "path": ".qualification/lake-push-probe-20261220-091815-8c810e16/results.json",
+          "sha256": "8c240899aaeb0ebd6f9d4f51c17e25392bf7ae05d8466d2cc5d736cfc248d83d",
+          "checks_passed": 28,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 2.969729,
+              "p95": 4.87975,
+              "p99": 6.580959,
+              "maximum": 79.017583
+            },
+            "backend_window_ms": {
+              "median": 1.7349999999999999,
+              "p95": 3.057,
+              "p99": 4.285,
+              "maximum": 44.334
+            },
+            "outside_window_ms": {
+              "median": 1.214667,
+              "p95": 1.937708,
+              "p99": 2.316083,
+              "maximum": 77.878583
+            },
+            "start_lag_ms": {
+              "median": 7.191625,
+              "p95": 10.037292,
+              "p99": 10.048542,
+              "maximum": 10.449083
+            }
+          },
+          "write_seconds": 899.881140625,
+          "achieved_transactions_per_second": 8.001056667327576,
+          "sampled_peak_backlog": 12,
+          "observed_publication_upper_bound_seconds": {
+            "median": 3.282274562458042,
+            "p95": 5.625588583992794,
+            "p99": 6.035225040977821,
+            "maximum": 6.421546082943678
+          },
+          "observed_drain_seconds": 1.3021053329575807,
+          "wal_generated_bytes": 121947280,
+          "sampled_peak_retained_wal_bytes": 9002328,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 109608340,
+              "user_usec": 65135433,
+              "system_usec": 44472906,
+              "nice_usec": 0,
+              "nr_periods": 8977,
+              "nr_throttled": 2,
+              "throttled_usec": 21880,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 65955908,
+              "user_usec": 43919740,
+              "system_usec": 22036167,
+              "nice_usec": 0,
+              "nr_periods": 3463,
+              "nr_throttled": 6,
+              "throttled_usec": 321971,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "transactions_per_publication": {
+            "8": 1,
+            "9": 367,
+            "10": 381,
+            "11": 7,
+            "2": 1
+          },
+          "deadlock_retries": 0,
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 43,
+              "total_seconds": 8.508848,
+              "maximum_seconds": 0.288873
+            },
+            "iceberg_mirror.b": {
+              "count": 43,
+              "total_seconds": 10.256678,
+              "maximum_seconds": 0.367221
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.25764549999999997,
+            "p95": 0.295584,
+            "p99": 0.37175,
+            "maximum": 0.412583
+          },
+          "final_rows_sha256": {
+            "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+            "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+          },
+          "final_observation": {
+            "offered": 7200,
+            "published": 7200,
+            "drained": true,
+            "confirmed_flush_lsn": "0/98D9730",
+            "published_lsn": "0/98D9730",
+            "replay_lsn": "0/98D9730",
+            "restart_lsn": "0/964FCA0"
+          },
+          "wait_event_samples": {
+            "autovacuum launcher|None|Activity|AutovacuumMain": 187,
+            "pg_base_extension server starter|None|Client|ClientRead": 187,
+            "logical replication launcher|None|Activity|LogicalLauncherMain": 187,
+            "pg base extension worker|None|Client|ClientRead": 183,
+            "pg base extension worker|None|None|None": 189,
+            "lake_replication supervisor|None|None|None": 187,
+            "walsender|active|Client|WalSenderWaitForWal": 186,
+            "io worker|None|Activity|IoWorkerMain": 561,
+            "checkpointer|None|Activity|CheckpointerMain": 111,
+            "background writer|None|Activity|BgwriterMain": 148,
+            "walwriter|None|Activity|WalWriterMain": 187,
+            "client backend|active|Extension|Extension": 12,
+            "client backend|active|None|None": 13,
+            "background writer|None|Activity|BgwriterHibernate": 39,
+            "client backend|active|IO|WalSync": 5,
+            "client backend|active|IPC|MessageQueueReceive": 2,
+            "pg_extension_base attached worker|active|None|None": 1,
+            "client backend|idle in transaction|IO|WalWrite": 1,
+            "autovacuum worker|active|None|None": 1,
+            "pg base extension worker|None|Extension|Extension": 2,
+            "checkpointer|None|Timeout|CheckpointWriteDelay": 76,
+            "client backend|active|Client|ClientRead": 2,
+            "walsender|active|None|None": 1,
+            "pg_lake cache worker|active|Extension|Extension": 3,
+            "client backend|active|IPC|BgworkerShutdown": 1,
+            "client backend|active|IPC|BgworkerStartup": 1,
+            "pg_extension_base attached worker|starting|None|None": 1,
+            "client backend|idle in transaction|None|None": 1,
+            "client backend|active|LWLock|WALWrite": 1
+          },
+          "peak_observed_wal_insert_flush_gap_bytes": 23528,
+          "wal_io_delta": {
+            "walwriter": {
+              "fsyncs": 154,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 7028736
+            },
+            "checkpointer": {
+              "fsyncs": 5,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 65536
+            },
+            "client backend": {
+              "fsyncs": 16592,
+              "fsync_ms": 9116.304,
+              "write_ms": 426.88,
+              "write_bytes": 231735296
+            },
+            "autovacuum worker": {
+              "fsyncs": 270,
+              "fsync_ms": 52.544000000000004,
+              "write_ms": 9.617999999999999,
+              "write_bytes": 26140672
+            },
+            "background worker": {
+              "fsyncs": 15670,
+              "fsync_ms": 2759.866,
+              "write_ms": 124.667,
+              "write_bytes": 190390272
+            }
+          }
+        }
+      },
+      "identity_index": 2
+    },
+    "sustained-single-reverse": {
+      "path": ".qualification/managed-latency-20261220-093345-7caaab1a/results.json",
+      "sha256": "2483081d405cebd874f27977299e328f2b386f0fb48c316dd285b6322d63fb5d",
+      "status": "passed",
+      "settings": {
+        "transactions": 7200,
+        "interval": 0.125,
+        "naptime": 20,
+        "single_request": true,
+        "archive_source_revision": "1102ca035aecdc3b92f1e7c698b9a5bf36a69b68",
+        "sample_seconds": 5,
+        "synchronous_commit": "on",
+        "maintenance": "on",
+        "order": [
+          "grouped",
+          "ordered",
+          "journaled",
+          "application"
+        ]
+      },
+      "arms": {
+        "grouped": {
+          "path": ".qualification/lake-push-probe-20261220-093345-fbfb2104/results.json",
+          "sha256": "f6c602261139f62b0baae9457f1cca45727d76f32daef1a10ec057c63e1b18bc",
+          "checks_passed": 28,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 2.400792,
+              "p95": 4.242584,
+              "p99": 5.328958,
+              "maximum": 42.992625
+            },
+            "backend_window_ms": {
+              "median": 1.061,
+              "p95": 2.179,
+              "p99": 3.592,
+              "maximum": 41.552
+            },
+            "outside_window_ms": {
+              "median": 1.3158124999999998,
+              "p95": 2.128958,
+              "p99": 2.427458,
+              "maximum": 11.707833
+            },
+            "start_lag_ms": {
+              "median": 6.721875,
+              "p95": 10.037083,
+              "p99": 10.056125,
+              "maximum": 10.564958
+            }
+          },
+          "write_seconds": 899.883779125,
+          "achieved_transactions_per_second": 8.001033207867025,
+          "sampled_peak_backlog": 11,
+          "observed_publication_upper_bound_seconds": {
+            "median": 3.272606229002122,
+            "p95": 5.6017111669061705,
+            "p99": 6.0259933329652995,
+            "maximum": 6.3840914169559255
+          },
+          "observed_drain_seconds": 1.2994682079879567,
+          "wal_generated_bytes": 122233576,
+          "sampled_peak_retained_wal_bytes": 8982296,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 104659838,
+              "user_usec": 62411140,
+              "system_usec": 42248699,
+              "nice_usec": 0,
+              "nr_periods": 8923,
+              "nr_throttled": 3,
+              "throttled_usec": 6907,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 65964062,
+              "user_usec": 43901849,
+              "system_usec": 22062213,
+              "nice_usec": 0,
+              "nr_periods": 3472,
+              "nr_throttled": 6,
+              "throttled_usec": 95495,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "transactions_per_publication": {
+            "8": 2,
+            "9": 370,
+            "10": 382,
+            "11": 3,
+            "1": 1
+          },
+          "deadlock_retries": 0,
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 43,
+              "total_seconds": 8.787791,
+              "maximum_seconds": 0.33413
+            },
+            "iceberg_mirror.b": {
+              "count": 43,
+              "total_seconds": 9.731081,
+              "maximum_seconds": 0.329819
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.2458955,
+            "p95": 0.274333,
+            "p99": 0.277667,
+            "maximum": 0.388375
+          },
+          "final_rows_sha256": {
+            "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+            "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+          },
+          "final_observation": {
+            "offered": 7200,
+            "published": 7200,
+            "drained": true,
+            "confirmed_flush_lsn": "0/99117A8",
+            "published_lsn": "0/99117A8",
+            "replay_lsn": "0/99117A8",
+            "restart_lsn": "0/9754DC8"
+          },
+          "wait_event_samples": {
+            "autovacuum launcher|None|Activity|AutovacuumMain": 187,
+            "pg_base_extension server starter|None|Client|ClientRead": 187,
+            "logical replication launcher|None|Activity|LogicalLauncherMain": 187,
+            "pg base extension worker|None|Client|ClientRead": 185,
+            "pg base extension worker|None|None|None": 189,
+            "lake_replication supervisor|None|None|None": 187,
+            "walsender|active|Client|WalSenderWaitForWal": 184,
+            "io worker|None|Activity|IoWorkerMain": 561,
+            "checkpointer|None|Activity|CheckpointerMain": 110,
+            "background writer|None|Activity|BgwriterMain": 142,
+            "walwriter|None|Activity|WalWriterMain": 187,
+            "client backend|active|Extension|Extension": 10,
+            "background writer|None|Activity|BgwriterHibernate": 45,
+            "autovacuum worker|active|IO|WalSync": 1,
+            "client backend|active|None|None": 8,
+            "walsender|active|None|None": 3,
+            "client backend|active|IPC|MessageQueueReceive": 2,
+            "pg_extension_base attached worker|active|IO|WalSync": 2,
+            "client backend|active|IO|WalSync": 4,
+            "checkpointer|None|Timeout|CheckpointWriteDelay": 77,
+            "client backend|active|IPC|BgworkerStartup": 1,
+            "client backend|active|IPC|BgworkerShutdown": 2,
+            "client backend|active|Client|ClientRead": 1,
+            "pg_lake cache worker|active|Extension|Extension": 1
+          },
+          "peak_observed_wal_insert_flush_gap_bytes": 14208,
+          "wal_io_delta": {
+            "walwriter": {
+              "fsyncs": 147,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 6545408
+            },
+            "checkpointer": {
+              "fsyncs": 3,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 73728
+            },
+            "client backend": {
+              "fsyncs": 16589,
+              "fsync_ms": 9224.353000000001,
+              "write_ms": 399.718,
+              "write_bytes": 215236608
+            },
+            "autovacuum worker": {
+              "fsyncs": 279,
+              "fsync_ms": 72.907,
+              "write_ms": 14.068000000000001,
+              "write_bytes": 26640384
+            },
+            "background worker": {
+              "fsyncs": 15706,
+              "fsync_ms": 2765.9640000000004,
+              "write_ms": 121.33999999999999,
+              "write_bytes": 207331328
+            }
+          }
+        },
+        "ordered": {
+          "path": ".qualification/lake-push-probe-20261220-094915-816dc9ff/results.json",
+          "sha256": "ae87dff83d0343db02c6fdb587ebed7ce4429395ffe999ca62607d4e34e6581f",
+          "checks_passed": 28,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 1.024,
+              "p95": 3.445667,
+              "p99": 4.767667,
+              "maximum": 82.405875
+            },
+            "backend_window_ms": {
+              "median": 0.367,
+              "p95": 1.792,
+              "p99": 2.905,
+              "maximum": 81.415
+            },
+            "outside_window_ms": {
+              "median": 0.6607704999999999,
+              "p95": 1.718875,
+              "p99": 2.029792,
+              "maximum": 6.230666
+            },
+            "start_lag_ms": {
+              "median": 6.354209,
+              "p95": 10.030709,
+              "p99": 10.059459,
+              "maximum": 10.223667
+            }
+          },
+          "write_seconds": 899.888482667,
+          "achieved_transactions_per_second": 8.000991388023277,
+          "sampled_peak_backlog": 240,
+          "observed_publication_upper_bound_seconds": {
+            "median": 6.0483339370111935,
+            "p95": 28.76624833291862,
+            "p99": 32.438643499976024,
+            "maximum": 34.938194916932844
+          },
+          "observed_drain_seconds": 2.341180416988209,
+          "wal_generated_bytes": 651849432,
+          "sampled_peak_retained_wal_bytes": 62907368,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 398204386,
+              "user_usec": 292675323,
+              "system_usec": 105529064,
+              "nice_usec": 0,
+              "nr_periods": 8986,
+              "nr_throttled": 59,
+              "throttled_usec": 691438,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 165973533,
+              "user_usec": 118137562,
+              "system_usec": 47835972,
+              "nice_usec": 0,
+              "nr_periods": 6698,
+              "nr_throttled": 51,
+              "throttled_usec": 1963291,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "transactions_per_publication": {
+            "8": 1,
+            "12": 1,
+            "14": 1,
+            "15": 13,
+            "16": 106,
+            "17": 109,
+            "18": 30,
+            "25": 4,
+            "32": 76,
+            "28": 1,
+            "27": 1,
+            "24": 3,
+            "21": 1,
+            "20": 4,
+            "19": 5,
+            "26": 1,
+            "1": 1
+          },
+          "deadlock_retries": 17,
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 38,
+              "total_seconds": 65.706503,
+              "maximum_seconds": 7.869641
+            },
+            "iceberg_mirror.b": {
+              "count": 38,
+              "total_seconds": 63.109010000000005,
+              "maximum_seconds": 10.433113
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.246604,
+            "p95": 0.267916,
+            "p99": 0.279667,
+            "maximum": 0.388125
+          },
+          "final_rows_sha256": {
+            "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+            "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+          },
+          "final_observation": {
+            "offered": 7200,
+            "published": 7200,
+            "drained": true,
+            "confirmed_flush_lsn": "0/290E6B28",
+            "published_lsn": "0/290E6B28",
+            "replay_lsn": "0/290E6B28",
+            "restart_lsn": "0/2888B318"
+          },
+          "wait_event_samples": {
+            "autovacuum launcher|None|Activity|AutovacuumMain": 192,
+            "pg_base_extension server starter|None|Client|ClientRead": 192,
+            "logical replication launcher|None|Activity|LogicalLauncherMain": 192,
+            "pg base extension worker|None|Client|ClientRead": 167,
+            "pg base extension worker|None|None|None": 193,
+            "lake_replication supervisor|None|None|None": 192,
+            "walsender|active|Client|WalSenderWaitForWal": 191,
+            "io worker|None|Activity|IoWorkerMain": 576,
+            "checkpointer|None|Activity|CheckpointerMain": 71,
+            "background writer|None|Activity|BgwriterMain": 131,
+            "walwriter|None|Activity|WalWriterMain": 192,
+            "client backend|active|None|None": 55,
+            "client backend|active|Extension|Extension": 40,
+            "client backend|active|IPC|BgworkerShutdown": 10,
+            "client backend|active|IPC|MessageQueueReceive": 13,
+            "walsender|active|None|None": 1,
+            "client backend|active|IO|WalSync": 4,
+            "pg_extension_base attached worker|active|LWLock|WALWrite": 1,
+            "client backend|active|Lock|advisory": 6,
+            "pg base extension worker|None|Lock|transactionid": 6,
+            "pg_extension_base attached worker|starting|None|None": 9,
+            "client backend|active|IPC|BgworkerStartup": 4,
+            "autovacuum worker|active|Timeout|VacuumDelay": 4,
+            "background writer|None|Activity|BgwriterHibernate": 61,
+            "pg base extension worker|None|Lock|advisory": 17,
+            "autovacuum worker|active|None|None": 1,
+            "pg_extension_base attached worker|active|None|None": 2,
+            "checkpointer|None|Timeout|CheckpointWriteDelay": 121,
+            "autovacuum worker|active|Timeout|VacuumTruncate": 3,
+            "pg base extension worker|None|Extension|Extension": 1,
+            "pg_lake cache worker|active|Extension|Extension": 1
+          },
+          "peak_observed_wal_insert_flush_gap_bytes": 130904,
+          "wal_io_delta": {
+            "walwriter": {
+              "fsyncs": 757,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 15319040
+            },
+            "checkpointer": {
+              "fsyncs": 8,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 122880
+            },
+            "client backend": {
+              "fsyncs": 16386,
+              "fsync_ms": 6843.445,
+              "write_ms": 228.711,
+              "write_bytes": 278937600
+            },
+            "autovacuum worker": {
+              "fsyncs": 253,
+              "fsync_ms": 43.655,
+              "write_ms": 5.484,
+              "write_bytes": 12451840
+            },
+            "background worker": {
+              "fsyncs": 62802,
+              "fsync_ms": 10368.619,
+              "write_ms": 552.901,
+              "write_bytes": 1410621440
+            }
+          }
+        },
+        "journaled": {
+          "path": ".qualification/lake-push-probe-20261220-100447-cd1df999/results.json",
+          "sha256": "26353f47e565be1e2ec8984b7b2d36c07c641bfebe03154c16c4796b607cda5a",
+          "checks_passed": 21,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 1.013583,
+              "p95": 2.567708,
+              "p99": 4.461,
+              "maximum": 117.253125
+            },
+            "backend_window_ms": {
+              "median": 0.352,
+              "p95": 1.158,
+              "p99": 2.753,
+              "maximum": 116.36
+            },
+            "outside_window_ms": {
+              "median": 0.654854,
+              "p95": 1.227584,
+              "p99": 1.747416,
+              "maximum": 16.982833
+            },
+            "start_lag_ms": {
+              "median": 6.1813335,
+              "p95": 10.027292,
+              "p99": 10.037959,
+              "maximum": 10.592334
+            }
+          },
+          "write_seconds": 899.876920209,
+          "achieved_transactions_per_second": 8.001094192223277,
+          "sampled_peak_backlog": 137,
+          "observed_publication_upper_bound_seconds": {
+            "median": 5.4769776039756835,
+            "p95": 16.621176499989815,
+            "p99": 19.36221520800609,
+            "maximum": 22.16088966606185
+          },
+          "observed_drain_seconds": 17.243249332997948,
+          "wal_generated_bytes": 756660008,
+          "sampled_peak_retained_wal_bytes": 38419424,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 465398846,
+              "user_usec": 324770729,
+              "system_usec": 140628117,
+              "nice_usec": 0,
+              "nr_periods": 9161,
+              "nr_throttled": 38,
+              "throttled_usec": 1603745,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 390963575,
+              "user_usec": 194389929,
+              "system_usec": 196573647,
+              "nice_usec": 0,
+              "nr_periods": 8537,
+              "nr_throttled": 1354,
+              "throttled_usec": 48820549,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 39,
+              "total_seconds": 64.861841,
+              "maximum_seconds": 2.419343
+            },
+            "iceberg_mirror.b": {
+              "count": 39,
+              "total_seconds": 53.977461,
+              "maximum_seconds": 1.99924
+            }
+          },
+          "journal_service": {
+            "reconnections": 0,
+            "total_failures": 9,
+            "publisher_cycles": 1039
+          },
+          "select_one_before_ms": {
+            "median": 0.24395850000000002,
+            "p95": 0.278167,
+            "p99": 0.280292,
+            "maximum": 0.388417
+          },
+          "final_rows_sha256": {
+            "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+            "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+          },
+          "transactions_per_publication": {
+            "8": 68,
+            "7": 842,
+            "6": 127
+          },
+          "final_observation": {
+            "offered": 7200,
+            "published": 7200,
+            "drained": true,
+            "confirmed_flush_lsn": "0/2E9DB708",
+            "published_lsn": "0/2E9DB708",
+            "replay_lsn": "0/2E9DB708",
+            "restart_lsn": "0/2D134700"
+          },
+          "wait_event_samples": {
+            "autovacuum launcher|None|Activity|AutovacuumMain": 258,
+            "pg_base_extension server starter|None|Client|ClientRead": 258,
+            "logical replication launcher|None|Activity|LogicalLauncherMain": 258,
+            "pg base extension worker|None|Client|ClientRead": 227,
+            "pg base extension worker|None|None|None": 261,
+            "lake_replication supervisor|None|None|None": 258,
+            "walsender|active|Client|WalSenderWaitForWal": 215,
+            "io worker|None|Activity|IoWorkerMain": 774,
+            "checkpointer|None|Activity|CheckpointerMain": 71,
+            "background writer|None|Activity|BgwriterMain": 220,
+            "walwriter|None|Activity|WalWriterMain": 258,
+            "client backend|active|None|None": 83,
+            "client backend|active|IPC|MessageQueueReceive": 22,
+            "pg_extension_base attached worker|active|IO|WalSync": 2,
+            "client backend|active|Extension|Extension": 76,
+            "pg base extension worker|None|Lock|advisory": 8,
+            "pg_extension_base attached worker|active|None|None": 8,
+            "client backend|active|Lock|advisory": 17,
+            "pg base extension worker|None|Lock|transactionid": 17,
+            "background writer|None|Activity|BgwriterHibernate": 38,
+            "pg base extension worker|None|Extension|Extension": 3,
+            "client backend|active|IPC|BgworkerShutdown": 10,
+            "pg_lake cache worker|active|Extension|Extension": 65,
+            "pg_extension_base attached worker|starting|None|None": 11,
+            "walsender|active|IO|ReorderBufferWrite": 2,
+            "client backend|active|IPC|MessageQueueInternal": 3,
+            "checkpointer|None|Timeout|CheckpointWriteDelay": 187,
+            "autovacuum worker|active|Timeout|VacuumTruncate": 1,
+            "client backend|None|None|None": 1,
+            "autovacuum worker|active|Timeout|VacuumDelay": 1,
+            "walsender|active|None|None": 2,
+            "client backend|active|IO|WalSync": 1,
+            "client backend|active|IPC|BgworkerStartup": 6
+          },
+          "peak_observed_wal_insert_flush_gap_bytes": 321096,
+          "wal_io_delta": {
+            "walwriter": {
+              "fsyncs": 955,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 17129472
+            },
+            "checkpointer": {
+              "fsyncs": 19,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 720896
+            },
+            "client backend": {
+              "fsyncs": 40354,
+              "fsync_ms": 9443.337000000001,
+              "write_ms": 244.335,
+              "write_bytes": 603865088
+            },
+            "autovacuum worker": {
+              "fsyncs": 395,
+              "fsync_ms": 60.702,
+              "write_ms": 6.372,
+              "write_bytes": 29523968
+            },
+            "background worker": {
+              "fsyncs": 70530,
+              "fsync_ms": 13537.902,
+              "write_ms": 520.494,
+              "write_bytes": 1428414464
+            }
+          }
+        },
+        "application": {
+          "path": ".qualification/lake-push-probe-20261220-102036-6959f5cf/results.json",
+          "sha256": "504c295429b195ec98ff8bcb083b2abb124abecf69d2b1a42693a31b01d4e872",
+          "checks_passed": 15,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 3.3436244999999998,
+              "p95": 4.32325,
+              "p99": 4.941625,
+              "maximum": 23.349292
+            },
+            "backend_window_ms": {
+              "median": 1.712,
+              "p95": 2.291,
+              "p99": 2.781,
+              "maximum": 21.322
+            },
+            "outside_window_ms": {
+              "median": 1.605667,
+              "p95": 2.14875,
+              "p99": 2.4325,
+              "maximum": 15.176084
+            },
+            "start_lag_ms": {
+              "median": 5.030542,
+              "p95": 10.034375,
+              "p99": 10.063708,
+              "maximum": 19.030875
+            }
+          },
+          "write_seconds": 899.881956375,
+          "achieved_transactions_per_second": 8.00104941430741,
+          "wal_generated_bytes": 39195352,
+          "sampled_peak_retained_wal_bytes": null,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 21418783,
+              "user_usec": 15293494,
+              "system_usec": 6125290,
+              "nice_usec": 0,
+              "nr_periods": 8526,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 8967348,
+              "user_usec": 6684401,
+              "system_usec": 2282947,
+              "nice_usec": 0,
+              "nr_periods": 982,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.239729,
+            "p95": 0.258208,
+            "p99": 0.28275,
+            "maximum": 0.352959
+          },
+          "final_rows_sha256": {
+            "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+            "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+          },
+          "final_observation": {
+            "offered": 7200,
+            "published": null,
+            "drained": null,
+            "confirmed_flush_lsn": null,
+            "published_lsn": null,
+            "replay_lsn": null,
+            "restart_lsn": null
+          },
+          "wait_event_samples": {
+            "autovacuum launcher|None|Activity|AutovacuumMain": 181,
+            "pg_base_extension server starter|None|Client|ClientRead": 181,
+            "logical replication launcher|None|Activity|LogicalLauncherMain": 181,
+            "pg base extension worker|None|Client|ClientRead": 181,
+            "pg base extension worker|None|None|None": 181,
+            "io worker|None|Activity|IoWorkerMain": 543,
+            "background writer|None|Activity|BgwriterMain": 127,
+            "walwriter|None|Activity|WalWriterMain": 181,
+            "checkpointer|None|Activity|CheckpointerMain": 137,
+            "background writer|None|Activity|BgwriterHibernate": 54,
+            "client backend|active|IO|WalSync": 9,
+            "checkpointer|None|Timeout|CheckpointWriteDelay": 44,
+            "client backend|active|None|None": 2
+          },
+          "peak_observed_wal_insert_flush_gap_bytes": 16448,
+          "wal_io_delta": {
+            "walwriter": {
+              "fsyncs": 60,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 5914624
+            },
+            "checkpointer": {
+              "fsyncs": 2,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 16384
+            },
+            "client backend": {
+              "fsyncs": 7202,
+              "fsync_ms": 5796.9929999999995,
+              "write_ms": 346.089,
+              "write_bytes": 107511808
+            },
+            "autovacuum worker": {
+              "fsyncs": 55,
+              "fsync_ms": 15.309000000000001,
+              "write_ms": 1.834,
+              "write_bytes": 2326528
+            }
+          }
+        }
+      },
+      "identity_index": 2
+    },
+    "sustained-single-forward": {
+      "path": ".qualification/managed-latency-20261220-103559-16e11d6b/results.json",
+      "sha256": "f5f71285a0394a5962eedb436d74ea78cefead5042e9382c75063797f3363440",
+      "status": "passed",
+      "settings": {
+        "transactions": 7200,
+        "interval": 0.125,
+        "naptime": 20,
+        "single_request": true,
+        "archive_source_revision": "1102ca035aecdc3b92f1e7c698b9a5bf36a69b68",
+        "sample_seconds": 5,
+        "synchronous_commit": "on",
+        "maintenance": "on",
+        "order": [
+          "application",
+          "journaled",
+          "ordered",
+          "grouped"
+        ]
+      },
+      "arms": {
+        "application": {
+          "path": ".qualification/lake-push-probe-20261220-103559-1f700b7a/results.json",
+          "sha256": "f2176cc0a6d78e6ad1fe4ce8dd35f7d48eae1e345b2d2a8a344f57132db5ea7a",
+          "checks_passed": 15,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 3.5747705,
+              "p95": 4.4665,
+              "p99": 5.622417,
+              "maximum": 23.255125
+            },
+            "backend_window_ms": {
+              "median": 1.768,
+              "p95": 2.333,
+              "p99": 3.329,
+              "maximum": 21.76
+            },
+            "outside_window_ms": {
+              "median": 1.7770625,
+              "p95": 2.206791,
+              "p99": 2.510833,
+              "maximum": 13.312916
+            },
+            "start_lag_ms": {
+              "median": 6.680729,
+              "p95": 10.039333,
+              "p99": 10.050833,
+              "maximum": 10.107333
+            }
+          },
+          "write_seconds": 899.881044333,
+          "achieved_transactions_per_second": 8.001057523482679,
+          "wal_generated_bytes": 39669656,
+          "sampled_peak_retained_wal_bytes": null,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 21510463,
+              "user_usec": 15362374,
+              "system_usec": 6148090,
+              "nice_usec": 0,
+              "nr_periods": 8653,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 8942512,
+              "user_usec": 6698813,
+              "system_usec": 2243699,
+              "nice_usec": 0,
+              "nr_periods": 984,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.246125,
+            "p95": 0.267042,
+            "p99": 0.274625,
+            "maximum": 0.416875
+          },
+          "final_rows_sha256": {
+            "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+            "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+          },
+          "final_observation": {
+            "offered": 7200,
+            "published": null,
+            "drained": null,
+            "confirmed_flush_lsn": null,
+            "published_lsn": null,
+            "replay_lsn": null,
+            "restart_lsn": null
+          },
+          "wait_event_samples": {
+            "autovacuum launcher|None|Activity|AutovacuumMain": 181,
+            "pg_base_extension server starter|None|Client|ClientRead": 181,
+            "logical replication launcher|None|Activity|LogicalLauncherMain": 181,
+            "pg base extension worker|None|Client|ClientRead": 181,
+            "pg base extension worker|None|None|None": 181,
+            "io worker|None|Activity|IoWorkerMain": 543,
+            "checkpointer|None|Activity|CheckpointerMain": 134,
+            "background writer|None|Activity|BgwriterMain": 142,
+            "walwriter|None|Activity|WalWriterMain": 181,
+            "client backend|active|IO|WalSync": 5,
+            "background writer|None|Activity|BgwriterHibernate": 39,
+            "client backend|active|IO|WalWrite": 3,
+            "checkpointer|None|Timeout|CheckpointWriteDelay": 47
+          },
+          "peak_observed_wal_insert_flush_gap_bytes": 16448,
+          "wal_io_delta": {
+            "walwriter": {
+              "fsyncs": 59,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 4390912
+            },
+            "checkpointer": {
+              "fsyncs": 3,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 1843200
+            },
+            "client backend": {
+              "fsyncs": 7202,
+              "fsync_ms": 5958.3820000000005,
+              "write_ms": 358.719,
+              "write_bytes": 106070016
+            },
+            "autovacuum worker": {
+              "fsyncs": 55,
+              "fsync_ms": 16.356,
+              "write_ms": 3.581,
+              "write_bytes": 3842048
+            }
+          }
+        },
+        "journaled": {
+          "path": ".qualification/lake-push-probe-20261220-105122-44ec6f31/results.json",
+          "sha256": "762ee0ef9b60f9a4efe08a4bf6f829ec604cbbe948a8c8699975d4420230cb35",
+          "checks_passed": 21,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 1.0404585,
+              "p95": 2.672458,
+              "p99": 4.739417,
+              "maximum": 102.054542
+            },
+            "backend_window_ms": {
+              "median": 0.374,
+              "p95": 1.289,
+              "p99": 3.174,
+              "maximum": 100.917
+            },
+            "outside_window_ms": {
+              "median": 0.661583,
+              "p95": 1.195709,
+              "p99": 1.970584,
+              "maximum": 5.182959
+            },
+            "start_lag_ms": {
+              "median": 4.555521000000001,
+              "p95": 10.020334,
+              "p99": 10.030709,
+              "maximum": 10.090584
+            }
+          },
+          "write_seconds": 899.88636275,
+          "achieved_transactions_per_second": 8.00101023644499,
+          "sampled_peak_backlog": 351,
+          "observed_publication_upper_bound_seconds": {
+            "median": 7.057066937966738,
+            "p95": 45.37160216702614,
+            "p99": 48.72855075006373,
+            "maximum": 50.12191120791249
+          },
+          "observed_drain_seconds": 48.79329450009391,
+          "wal_generated_bytes": 768950416,
+          "sampled_peak_retained_wal_bytes": 68871024,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 491161968,
+              "user_usec": 338164993,
+              "system_usec": 152996976,
+              "nice_usec": 0,
+              "nr_periods": 9474,
+              "nr_throttled": 75,
+              "throttled_usec": 3260171,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 419081720,
+              "user_usec": 212089405,
+              "system_usec": 206992315,
+              "nice_usec": 0,
+              "nr_periods": 8925,
+              "nr_throttled": 1515,
+              "throttled_usec": 56799062,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 40,
+              "total_seconds": 63.078716,
+              "maximum_seconds": 2.371491
+            },
+            "iceberg_mirror.b": {
+              "count": 40,
+              "total_seconds": 66.566477,
+              "maximum_seconds": 2.202829
+            }
+          },
+          "journal_service": {
+            "reconnections": 0,
+            "total_failures": 7,
+            "publisher_cycles": 1038
+          },
+          "select_one_before_ms": {
+            "median": 0.636417,
+            "p95": 0.794917,
+            "p99": 0.804167,
+            "maximum": 0.876375
+          },
+          "final_rows_sha256": {
+            "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+            "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+          },
+          "transactions_per_publication": {
+            "8": 92,
+            "7": 823,
+            "6": 116,
+            "1": 2,
+            "5": 1
+          },
+          "final_observation": {
+            "offered": 7200,
+            "published": 7200,
+            "drained": true,
+            "confirmed_flush_lsn": "0/2E065B30",
+            "published_lsn": "0/2E065B30",
+            "replay_lsn": "0/2E065B30",
+            "restart_lsn": "0/2CBF4138"
+          },
+          "wait_event_samples": {
+            "autovacuum launcher|None|Activity|AutovacuumMain": 399,
+            "pg_base_extension server starter|None|Client|ClientRead": 399,
+            "logical replication launcher|None|Activity|LogicalLauncherMain": 399,
+            "pg base extension worker|None|Client|ClientRead": 352,
+            "pg base extension worker|None|None|None": 407,
+            "lake_replication supervisor|None|None|None": 399,
+            "walsender|active|Client|WalSenderWaitForWal": 334,
+            "io worker|None|Activity|IoWorkerMain": 1197,
+            "checkpointer|None|Activity|CheckpointerMain": 71,
+            "background writer|None|Activity|BgwriterMain": 329,
+            "walwriter|None|Activity|WalWriterMain": 399,
+            "client backend|active|IPC|BgworkerShutdown": 36,
+            "client backend|active|IO|WalSync": 6,
+            "client backend|active|Extension|Extension": 115,
+            "client backend|active|Lock|advisory": 27,
+            "pg base extension worker|None|Lock|transactionid": 27,
+            "client backend|active|None|None": 117,
+            "client backend|starting|None|None": 2,
+            "pg_lake cache worker|active|Extension|Extension": 145,
+            "pg base extension worker|None|Extension|Extension": 4,
+            "background writer|None|Activity|BgwriterHibernate": 70,
+            "client backend|active|IPC|MessageQueueInternal": 4,
+            "client backend|active|Lock|transactionid": 3,
+            "pg base extension worker|None|IPC|MessageQueueReceive": 1,
+            "pg_extension_base attached worker|starting|None|None": 10,
+            "client backend|active|IPC|BgworkerStartup": 7,
+            "checkpointer|None|Timeout|CheckpointWriteDelay": 327,
+            "client backend|active|IPC|MessageQueueReceive": 22,
+            "pg_extension_base attached worker|active|IO|WalSync": 6,
+            "pg base extension worker|None|Lock|advisory": 6,
+            "walsender|active|None|None": 6,
+            "pg_extension_base attached worker|active|None|None": 6,
+            "walsender|active|IO|ReorderBufferWrite": 1,
+            "walsender|active|Client|ClientRead": 1,
+            "autovacuum worker|active|Timeout|VacuumDelay": 2,
+            "autovacuum worker|active|None|None": 3,
+            "pg base extension worker|None|IPC|BgworkerShutdown": 1,
+            "autovacuum worker|active|Timeout|VacuumTruncate": 1,
+            "checkpointer|None|IO|DataFileFlush": 1
+          },
+          "peak_observed_wal_insert_flush_gap_bytes": 369928,
+          "wal_io_delta": {
+            "walwriter": {
+              "fsyncs": 1029,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 20537344
+            },
+            "checkpointer": {
+              "fsyncs": 17,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 483328
+            },
+            "client backend": {
+              "fsyncs": 40857,
+              "fsync_ms": 9199.173,
+              "write_ms": 311.26800000000003,
+              "write_bytes": 621862912
+            },
+            "autovacuum worker": {
+              "fsyncs": 418,
+              "fsync_ms": 67.56,
+              "write_ms": 44.026,
+              "write_bytes": 15015936
+            },
+            "background worker": {
+              "fsyncs": 70454,
+              "fsync_ms": 13920.06,
+              "write_ms": 566.1,
+              "write_bytes": 1454129152
+            }
+          }
+        },
+        "ordered": {
+          "path": ".qualification/lake-push-probe-20261220-110740-7a9e56dc/results.json",
+          "sha256": "43fec7a45d9e4ff18546e37513d98dd2d9e46d3c0d7c0bc6fc0b476aec3065b1",
+          "checks_passed": 28,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 1.0323755000000001,
+              "p95": 3.528792,
+              "p99": 4.3935,
+              "maximum": 90.390291
+            },
+            "backend_window_ms": {
+              "median": 0.376,
+              "p95": 1.655,
+              "p99": 2.41,
+              "maximum": 89.628
+            },
+            "outside_window_ms": {
+              "median": 0.6552914999999999,
+              "p95": 1.830292,
+              "p99": 2.118459,
+              "maximum": 19.36675
+            },
+            "start_lag_ms": {
+              "median": 6.89875,
+              "p95": 10.028125,
+              "p99": 10.039584,
+              "maximum": 10.541542
+            }
+          },
+          "write_seconds": 899.886183459,
+          "achieved_transactions_per_second": 8.001011830545615,
+          "sampled_peak_backlog": 301,
+          "observed_publication_upper_bound_seconds": {
+            "median": 9.471358833485283,
+            "p95": 36.15568612504285,
+            "p99": 43.34795191697776,
+            "maximum": 47.44881962495856
+          },
+          "observed_drain_seconds": 45.32100662495941,
+          "wal_generated_bytes": 666113536,
+          "sampled_peak_retained_wal_bytes": 70830784,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 539606128,
+              "user_usec": 426424585,
+              "system_usec": 113181544,
+              "nice_usec": 0,
+              "nr_periods": 9431,
+              "nr_throttled": 82,
+              "throttled_usec": 1244950,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 178270795,
+              "user_usec": 129942687,
+              "system_usec": 48328108,
+              "nice_usec": 0,
+              "nr_periods": 8077,
+              "nr_throttled": 64,
+              "throttled_usec": 2629008,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "transactions_per_publication": {
+            "8": 1,
+            "12": 1,
+            "15": 1,
+            "16": 5,
+            "17": 5,
+            "18": 21,
+            "19": 19,
+            "27": 4,
+            "21": 15,
+            "20": 15,
+            "23": 17,
+            "29": 6,
+            "22": 12,
+            "24": 6,
+            "28": 2,
+            "32": 124,
+            "25": 6,
+            "26": 8,
+            "31": 3,
+            "30": 3
+          },
+          "deadlock_retries": 28,
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 34,
+              "total_seconds": 108.888761,
+              "maximum_seconds": 9.103842
+            },
+            "iceberg_mirror.b": {
+              "count": 34,
+              "total_seconds": 132.766387,
+              "maximum_seconds": 11.438052
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.2440205,
+            "p95": 0.279375,
+            "p99": 0.30475,
+            "maximum": 0.448333
+          },
+          "final_rows_sha256": {
+            "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+            "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+          },
+          "final_observation": {
+            "offered": 7200,
+            "published": 7200,
+            "drained": true,
+            "confirmed_flush_lsn": "0/28374508",
+            "published_lsn": "0/28374508",
+            "replay_lsn": "0/28374508",
+            "restart_lsn": "0/26D3F058"
+          },
+          "wait_event_samples": {
+            "autovacuum launcher|None|Activity|AutovacuumMain": 399,
+            "pg_base_extension server starter|None|Client|ClientRead": 399,
+            "logical replication launcher|None|Activity|LogicalLauncherMain": 399,
+            "pg base extension worker|None|Client|ClientRead": 261,
+            "pg base extension worker|None|None|None": 400,
+            "lake_replication supervisor|None|None|None": 399,
+            "walsender|active|Client|WalSenderWaitForWal": 397,
+            "io worker|None|Activity|IoWorkerMain": 1197,
+            "checkpointer|None|Activity|CheckpointerMain": 71,
+            "background writer|None|Activity|BgwriterMain": 139,
+            "walwriter|None|Activity|WalWriterMain": 398,
+            "client backend|active|IPC|BgworkerShutdown": 9,
+            "client backend|active|Extension|Extension": 67,
+            "walsender|active|IO|ReorderBufferWrite": 1,
+            "client backend|active|Lock|advisory": 20,
+            "pg base extension worker|None|Lock|transactionid": 19,
+            "client backend|active|IPC|MessageQueueReceive": 20,
+            "pg_extension_base attached worker|starting|None|None": 5,
+            "client backend|active|IPC|BgworkerStartup": 4,
+            "pg_extension_base attached worker|active|IO|WalSync": 6,
+            "autovacuum worker|active|Timeout|VacuumDelay": 4,
+            "pg base extension worker|None|Lock|advisory": 114,
+            "client backend|active|None|None": 230,
+            "background writer|None|Activity|BgwriterHibernate": 260,
+            "autovacuum worker|active|Timeout|VacuumTruncate": 22,
+            "pg_extension_base attached worker|active|None|None": 5,
+            "checkpointer|None|Timeout|CheckpointWriteDelay": 328,
+            "client backend|active|LWLock|WALWrite": 1,
+            "autovacuum worker|active|LWLock|WALWrite": 1,
+            "pg_extension_base attached worker|active|IO|WalInitSync": 1,
+            "pg_extension_base attached worker|None|None|None": 2,
+            "autovacuum worker|active|None|None": 1,
+            "pg base extension worker|None|Extension|Extension": 4,
+            "client backend|active|IPC|MessageQueueInternal": 4,
+            "pg_lake cache worker|active|Extension|Extension": 2,
+            "walsender|active|None|None": 1,
+            "pg_extension_base attached worker|active|IO|WalWrite": 1,
+            "walwriter|None|IO|WalSync": 1
+          },
+          "peak_observed_wal_insert_flush_gap_bytes": 197176,
+          "wal_io_delta": {
+            "walwriter": {
+              "fsyncs": 1032,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 17760256
+            },
+            "checkpointer": {
+              "fsyncs": 8,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 114688
+            },
+            "client backend": {
+              "fsyncs": 16784,
+              "fsync_ms": 5875.878000000001,
+              "write_ms": 261.22,
+              "write_bytes": 362684416
+            },
+            "autovacuum worker": {
+              "fsyncs": 252,
+              "fsync_ms": 78.358,
+              "write_ms": 8.049,
+              "write_bytes": 10936320
+            },
+            "background worker": {
+              "fsyncs": 61427,
+              "fsync_ms": 11791.285000000002,
+              "write_ms": 584.6310000000001,
+              "write_bytes": 1307156480
+            }
+          }
+        },
+        "grouped": {
+          "path": ".qualification/lake-push-probe-20261220-112356-caaf0e03/results.json",
+          "sha256": "4e950aa3cb5303c6dd4782d7069f21e6239112b9a3b4c26a331e015e271488e6",
+          "checks_passed": 28,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 2.596104,
+              "p95": 4.362792,
+              "p99": 6.044625,
+              "maximum": 33.247583
+            },
+            "backend_window_ms": {
+              "median": 1.134,
+              "p95": 2.266,
+              "p99": 4.079,
+              "maximum": 31.406
+            },
+            "outside_window_ms": {
+              "median": 1.4031665000000002,
+              "p95": 2.19375,
+              "p99": 2.515,
+              "maximum": 18.176541
+            },
+            "start_lag_ms": {
+              "median": 5.025333,
+              "p95": 10.035833,
+              "p99": 10.045333,
+              "maximum": 10.180917
+            }
+          },
+          "write_seconds": 899.886196875,
+          "achieved_transactions_per_second": 8.001011711262114,
+          "sampled_peak_backlog": 13,
+          "observed_publication_upper_bound_seconds": {
+            "median": 3.288800041540526,
+            "p95": 5.622108457959257,
+            "p99": 6.064714457956143,
+            "maximum": 6.600200291955844
+          },
+          "observed_drain_seconds": 1.5065508750267327,
+          "wal_generated_bytes": 121320664,
+          "sampled_peak_retained_wal_bytes": 9130760,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 107188358,
+              "user_usec": 64221156,
+              "system_usec": 42967201,
+              "nice_usec": 0,
+              "nr_periods": 8953,
+              "nr_throttled": 1,
+              "throttled_usec": 11439,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 67253204,
+              "user_usec": 45126002,
+              "system_usec": 22127203,
+              "nice_usec": 0,
+              "nr_periods": 3522,
+              "nr_throttled": 4,
+              "throttled_usec": 230219,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "transactions_per_publication": {
+            "8": 2,
+            "9": 335,
+            "10": 409,
+            "11": 6,
+            "12": 1,
+            "1": 1
+          },
+          "deadlock_retries": 0,
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 43,
+              "total_seconds": 8.589047,
+              "maximum_seconds": 0.301436
+            },
+            "iceberg_mirror.b": {
+              "count": 43,
+              "total_seconds": 10.756928,
+              "maximum_seconds": 0.447654
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.2624165,
+            "p95": 0.395542,
+            "p99": 0.419792,
+            "maximum": 0.44375
+          },
+          "final_rows_sha256": {
+            "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+            "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+          },
+          "final_observation": {
+            "offered": 7200,
+            "published": 7200,
+            "drained": true,
+            "confirmed_flush_lsn": "0/982C620",
+            "published_lsn": "0/982C620",
+            "replay_lsn": "0/982C620",
+            "restart_lsn": "0/965BDE8"
+          },
+          "wait_event_samples": {
+            "autovacuum launcher|None|Activity|AutovacuumMain": 188,
+            "logical replication launcher|None|Activity|LogicalLauncherMain": 188,
+            "pg_base_extension server starter|None|Client|ClientRead": 188,
+            "pg base extension worker|None|Client|ClientRead": 183,
+            "pg base extension worker|None|None|None": 190,
+            "lake_replication supervisor|None|None|None": 188,
+            "walsender|active|Client|WalSenderWaitForWal": 185,
+            "io worker|None|Activity|IoWorkerMain": 564,
+            "checkpointer|None|Activity|CheckpointerMain": 113,
+            "background writer|None|Activity|BgwriterMain": 146,
+            "walwriter|None|Activity|WalWriterMain": 188,
+            "client backend|active|Extension|Extension": 7,
+            "walsender|active|None|None": 3,
+            "client backend|active|IPC|BgworkerShutdown": 4,
+            "autovacuum worker|active|Timeout|VacuumTruncate": 1,
+            "background writer|None|Activity|BgwriterHibernate": 42,
+            "client backend|active|None|None": 11,
+            "pg base extension worker|None|IPC|MessageQueueReceive": 1,
+            "pg_extension_base attached worker|starting|None|None": 2,
+            "client backend|active|IPC|MessageQueueReceive": 2,
+            "client backend|active|IO|WalSync": 6,
+            "client backend|active|LWLock|WALWrite": 1,
+            "client backend|active|Client|ClientRead": 2,
+            "client backend|active|IPC|MessageQueueInternal": 2,
+            "checkpointer|None|Timeout|CheckpointWriteDelay": 75,
+            "pg base extension worker|None|IPC|BgworkerShutdown": 1,
+            "pg_extension_base attached worker|active|IO|WalSync": 1,
+            "pg base extension worker|None|Lock|advisory": 1
+          },
+          "peak_observed_wal_insert_flush_gap_bytes": 37464,
+          "wal_io_delta": {
+            "walwriter": {
+              "fsyncs": 167,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 4702208
+            },
+            "checkpointer": {
+              "fsyncs": 4,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 65536
+            },
+            "client backend": {
+              "fsyncs": 16631,
+              "fsync_ms": 9447.306,
+              "write_ms": 441.152,
+              "write_bytes": 198950912
+            },
+            "autovacuum worker": {
+              "fsyncs": 279,
+              "fsync_ms": 64.751,
+              "write_ms": 10.963000000000001,
+              "write_bytes": 28319744
+            },
+            "background worker": {
+              "fsyncs": 15617,
+              "fsync_ms": 2896.961,
+              "write_ms": 139.735,
+              "write_bytes": 222502912
+            }
+          }
+        }
+      },
+      "identity_index": 2
+    },
+    "sustained-ordinary-reverse": {
+      "path": ".qualification/managed-latency-20261220-113926-57be1509/results.json",
+      "sha256": "2e8fd1280c6ab9c47c2cec882239d935651b0644abd3cae18044ca6fdac4bad2",
+      "status": "passed",
+      "settings": {
+        "transactions": 7200,
+        "interval": 0.125,
+        "naptime": 20,
+        "single_request": false,
+        "archive_source_revision": "1102ca035aecdc3b92f1e7c698b9a5bf36a69b68",
+        "sample_seconds": 5,
+        "synchronous_commit": "on",
+        "maintenance": "on",
+        "order": [
+          "grouped",
+          "ordered",
+          "journaled",
+          "application"
+        ]
+      },
+      "arms": {
+        "grouped": {
+          "path": ".qualification/lake-push-probe-20261220-113926-495c7ad1/results.json",
+          "sha256": "2cb77caa4a8fb91eb9542d5188efd54fd584b4208722896f9a7fac84f52dcb84",
+          "checks_passed": 28,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 2.9562295,
+              "p95": 4.877292,
+              "p99": 6.872792,
+              "maximum": 51.118375
+            },
+            "backend_window_ms": {
+              "median": 1.714,
+              "p95": 3.065,
+              "p99": 4.855,
+              "maximum": 49.664
+            },
+            "outside_window_ms": {
+              "median": 1.1936665,
+              "p95": 1.909042,
+              "p99": 2.216209,
+              "maximum": 15.948542
+            },
+            "start_lag_ms": {
+              "median": 6.8009795,
+              "p95": 10.038625,
+              "p99": 10.052084,
+              "maximum": 11.43625
+            }
+          },
+          "write_seconds": 899.891799584,
+          "achieved_transactions_per_second": 8.00096189711741,
+          "sampled_peak_backlog": 12,
+          "observed_publication_upper_bound_seconds": {
+            "median": 3.3046086250105873,
+            "p95": 5.63401395897381,
+            "p99": 6.063109582988545,
+            "maximum": 6.443248915951699
+          },
+          "observed_drain_seconds": 0.28299874998629093,
+          "wal_generated_bytes": 121650776,
+          "sampled_peak_retained_wal_bytes": 9547256,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 109485299,
+              "user_usec": 64849480,
+              "system_usec": 44635819,
+              "nice_usec": 0,
+              "nr_periods": 8980,
+              "nr_throttled": 2,
+              "throttled_usec": 5849,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 67180266,
+              "user_usec": 44876101,
+              "system_usec": 22304165,
+              "nice_usec": 0,
+              "nr_periods": 3511,
+              "nr_throttled": 2,
+              "throttled_usec": 123928,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "transactions_per_publication": {
+            "8": 2,
+            "9": 330,
+            "10": 417,
+            "11": 4
+          },
+          "deadlock_retries": 0,
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 43,
+              "total_seconds": 8.605033,
+              "maximum_seconds": 0.306573
+            },
+            "iceberg_mirror.b": {
+              "count": 43,
+              "total_seconds": 10.644966,
+              "maximum_seconds": 0.341731
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.2492295,
+            "p95": 0.279583,
+            "p99": 0.29275,
+            "maximum": 0.453542
+          },
+          "final_rows_sha256": {
+            "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+            "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+          },
+          "final_observation": {
+            "offered": 7200,
+            "published": 7200,
+            "drained": true,
+            "confirmed_flush_lsn": "0/9890948",
+            "published_lsn": "0/9890948",
+            "replay_lsn": "0/9890948",
+            "restart_lsn": "0/9774598"
+          },
+          "wait_event_samples": {
+            "autovacuum launcher|None|Activity|AutovacuumMain": 182,
+            "pg_base_extension server starter|None|Client|ClientRead": 182,
+            "logical replication launcher|None|Activity|LogicalLauncherMain": 182,
+            "pg base extension worker|None|Client|ClientRead": 176,
+            "pg base extension worker|None|None|None": 184,
+            "lake_replication supervisor|None|None|None": 182,
+            "walsender|active|Client|WalSenderWaitForWal": 181,
+            "io worker|None|Activity|IoWorkerMain": 546,
+            "checkpointer|None|Activity|CheckpointerMain": 110,
+            "background writer|None|Activity|BgwriterMain": 136,
+            "walwriter|None|Activity|WalWriterMain": 182,
+            "client backend|active|IPC|BgworkerStartup": 2,
+            "client backend|idle in transaction|Client|ClientRead": 2,
+            "client backend|active|None|None": 16,
+            "autovacuum worker|active|Timeout|VacuumDelay": 1,
+            "client backend|active|Extension|Extension": 9,
+            "background writer|None|Activity|BgwriterHibernate": 46,
+            "pg base extension worker|None|IPC|BgworkerShutdown": 3,
+            "client backend|active|IPC|MessageQueueReceive": 2,
+            "pg_extension_base attached worker|starting|None|None": 2,
+            "walsender|active|None|None": 1,
+            "client backend|active|Lock|advisory": 1,
+            "checkpointer|None|Timeout|CheckpointWriteDelay": 72,
+            "pg_extension_base attached worker|active|None|None": 1,
+            "client backend|active|IO|WalSync": 4,
+            "client backend|active|Client|ClientRead": 2,
+            "client backend|idle in transaction|None|None": 1,
+            "client backend|active|IPC|BgworkerShutdown": 1,
+            "pg base extension worker|None|IPC|MessageQueueReceive": 1
+          },
+          "peak_observed_wal_insert_flush_gap_bytes": 37944,
+          "wal_io_delta": {
+            "walwriter": {
+              "fsyncs": 133,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 6152192
+            },
+            "checkpointer": {
+              "fsyncs": 3,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 24576
+            },
+            "client backend": {
+              "fsyncs": 16580,
+              "fsync_ms": 9439.124999999998,
+              "write_ms": 433.966,
+              "write_bytes": 198189056
+            },
+            "autovacuum worker": {
+              "fsyncs": 279,
+              "fsync_ms": 46.614000000000004,
+              "write_ms": 5.6450000000000005,
+              "write_bytes": 11182080
+            },
+            "background worker": {
+              "fsyncs": 15604,
+              "fsync_ms": 2903.495,
+              "write_ms": 145.807,
+              "write_bytes": 238755840
+            }
+          }
+        },
+        "ordered": {
+          "path": ".qualification/lake-push-probe-20261220-115453-85f0550d/results.json",
+          "sha256": "48800ffa184983e1988b2f05ad4ed2e5068bc0467473743bc70f7109f9fa8a46",
+          "checks_passed": 28,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 1.335417,
+              "p95": 4.464041,
+              "p99": 5.554209,
+              "maximum": 73.569
+            },
+            "backend_window_ms": {
+              "median": 0.747,
+              "p95": 2.716,
+              "p99": 3.573,
+              "maximum": 72.12
+            },
+            "outside_window_ms": {
+              "median": 0.5971044999999999,
+              "p95": 1.778541,
+              "p99": 2.029625,
+              "maximum": 5.774416
+            },
+            "start_lag_ms": {
+              "median": 7.268104,
+              "p95": 10.031,
+              "p99": 10.041166,
+              "maximum": 10.254375
+            }
+          },
+          "write_seconds": 899.886262583,
+          "achieved_transactions_per_second": 8.00101112704331,
+          "sampled_peak_backlog": 241,
+          "observed_publication_upper_bound_seconds": {
+            "median": 6.301116000046022,
+            "p95": 22.444580083945766,
+            "p99": 29.064834666904062,
+            "maximum": 35.04546383395791
+          },
+          "observed_drain_seconds": 2.972660875064321,
+          "wal_generated_bytes": 646197544,
+          "sampled_peak_retained_wal_bytes": 49061624,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 422069665,
+              "user_usec": 310980526,
+              "system_usec": 111089140,
+              "nice_usec": 0,
+              "nr_periods": 9014,
+              "nr_throttled": 28,
+              "throttled_usec": 327654,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 169948571,
+              "user_usec": 123332276,
+              "system_usec": 46616295,
+              "nice_usec": 0,
+              "nr_periods": 7073,
+              "nr_throttled": 47,
+              "throttled_usec": 2098678,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "transactions_per_publication": {
+            "8": 1,
+            "12": 1,
+            "14": 1,
+            "15": 2,
+            "16": 3,
+            "32": 61,
+            "23": 22,
+            "19": 32,
+            "18": 15,
+            "17": 15,
+            "25": 8,
+            "20": 46,
+            "21": 27,
+            "28": 8,
+            "22": 26,
+            "26": 4,
+            "27": 11,
+            "31": 1,
+            "24": 17,
+            "29": 6
+          },
+          "deadlock_retries": 10,
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 37,
+              "total_seconds": 40.352261,
+              "maximum_seconds": 7.979174
+            },
+            "iceberg_mirror.b": {
+              "count": 37,
+              "total_seconds": 94.207671,
+              "maximum_seconds": 10.840559
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.246687,
+            "p95": 0.268667,
+            "p99": 0.296792,
+            "maximum": 0.400167
+          },
+          "final_rows_sha256": {
+            "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+            "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+          },
+          "final_observation": {
+            "offered": 7200,
+            "published": 7200,
+            "drained": true,
+            "confirmed_flush_lsn": "0/28B75F80",
+            "published_lsn": "0/28B75F80",
+            "replay_lsn": "0/28B75F80",
+            "restart_lsn": "0/27828160"
+          },
+          "wait_event_samples": {
+            "autovacuum launcher|None|Activity|AutovacuumMain": 195,
+            "pg_base_extension server starter|None|Client|ClientRead": 195,
+            "logical replication launcher|None|Activity|LogicalLauncherMain": 195,
+            "pg base extension worker|None|Client|ClientRead": 172,
+            "pg base extension worker|None|None|None": 195,
+            "lake_replication supervisor|None|None|None": 195,
+            "walsender|active|Client|WalSenderWaitForWal": 192,
+            "io worker|None|Activity|IoWorkerMain": 585,
+            "checkpointer|None|Activity|CheckpointerMain": 71,
+            "background writer|None|Activity|BgwriterMain": 122,
+            "walwriter|None|Activity|WalWriterMain": 195,
+            "client backend|active|Extension|Extension": 50,
+            "client backend|active|Lock|advisory": 3,
+            "autovacuum worker|active|Timeout|VacuumDelay": 4,
+            "pg base extension worker|None|Lock|transactionid": 3,
+            "client backend|active|None|None": 63,
+            "client backend|active|IPC|BgworkerShutdown": 8,
+            "pg base extension worker|None|Lock|advisory": 19,
+            "client backend|active|IO|WalSync": 2,
+            "background writer|None|Activity|BgwriterHibernate": 73,
+            "client backend|active|IPC|MessageQueueReceive": 10,
+            "pg_extension_base attached worker|active|None|None": 4,
+            "checkpointer|None|Timeout|CheckpointWriteDelay": 124,
+            "pg_extension_base attached worker|starting|None|None": 4,
+            "pg base extension worker|None|Extension|Extension": 1,
+            "autovacuum worker|active|Timeout|VacuumTruncate": 2,
+            "pg_extension_base attached worker|active|IO|WalSync": 2,
+            "walsender|active|None|None": 3,
+            "client backend|active|IPC|BgworkerStartup": 1,
+            "client backend|active|IPC|MessageQueueInternal": 3,
+            "client backend|idle in transaction|Client|ClientRead": 1,
+            "autovacuum worker|active|None|None": 1,
+            "client backend|idle in transaction|None|None": 1
+          },
+          "peak_observed_wal_insert_flush_gap_bytes": 56664,
+          "wal_io_delta": {
+            "walwriter": {
+              "fsyncs": 849,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 13631488
+            },
+            "checkpointer": {
+              "fsyncs": 12,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 294912
+            },
+            "client backend": {
+              "fsyncs": 16370,
+              "fsync_ms": 6086.566000000001,
+              "write_ms": 298.059,
+              "write_bytes": 333062144
+            },
+            "autovacuum worker": {
+              "fsyncs": 267,
+              "fsync_ms": 64.805,
+              "write_ms": 6.6530000000000005,
+              "write_bytes": 13443072
+            },
+            "background worker": {
+              "fsyncs": 61835,
+              "fsync_ms": 10748.151,
+              "write_ms": 544.777,
+              "write_bytes": 1307099136
+            }
+          }
+        },
+        "journaled": {
+          "path": ".qualification/lake-push-probe-20261220-121026-a3992b2b/results.json",
+          "sha256": "74febd8e26d7dbfdd9d5b35b0a4b664be52ab11d87beb7b35f7c2aa3dfc51be0",
+          "checks_passed": 21,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 1.3447710000000002,
+              "p95": 3.476416,
+              "p99": 5.900166,
+              "maximum": 97.141208
+            },
+            "backend_window_ms": {
+              "median": 0.759,
+              "p95": 2.079,
+              "p99": 3.955,
+              "maximum": 96.246
+            },
+            "outside_window_ms": {
+              "median": 0.583542,
+              "p95": 1.2225,
+              "p99": 1.798083,
+              "maximum": 21.700458
+            },
+            "start_lag_ms": {
+              "median": 5.0165,
+              "p95": 10.023375,
+              "p99": 10.03475,
+              "maximum": 10.360208
+            }
+          },
+          "write_seconds": 899.884174375,
+          "achieved_transactions_per_second": 8.001029693627675,
+          "sampled_peak_backlog": 325,
+          "observed_publication_upper_bound_seconds": {
+            "median": 8.459598333516624,
+            "p95": 40.49594891699962,
+            "p99": 43.213892208063044,
+            "maximum": 44.30696412501857
+          },
+          "observed_drain_seconds": 43.6122176659992,
+          "wal_generated_bytes": 771107848,
+          "sampled_peak_retained_wal_bytes": 65481296,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 487998340,
+              "user_usec": 334604180,
+              "system_usec": 153394160,
+              "nice_usec": 0,
+              "nr_periods": 9432,
+              "nr_throttled": 62,
+              "throttled_usec": 2460449,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 420532315,
+              "user_usec": 212291122,
+              "system_usec": 208241193,
+              "nice_usec": 0,
+              "nr_periods": 8845,
+              "nr_throttled": 1509,
+              "throttled_usec": 56276945,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 40,
+              "total_seconds": 67.45420299999999,
+              "maximum_seconds": 2.338602
+            },
+            "iceberg_mirror.b": {
+              "count": 40,
+              "total_seconds": 66.264647,
+              "maximum_seconds": 2.088973
+            }
+          },
+          "journal_service": {
+            "reconnections": 0,
+            "total_failures": 3,
+            "publisher_cycles": 1040
+          },
+          "select_one_before_ms": {
+            "median": 0.2374375,
+            "p95": 0.263833,
+            "p99": 0.275584,
+            "maximum": 0.390042
+          },
+          "final_rows_sha256": {
+            "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+            "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+          },
+          "transactions_per_publication": {
+            "8": 88,
+            "7": 826,
+            "6": 119
+          },
+          "final_observation": {
+            "offered": 7200,
+            "published": 7200,
+            "drained": true,
+            "confirmed_flush_lsn": "0/2E5E0F10",
+            "published_lsn": "0/2E048278",
+            "replay_lsn": "0/2E5E0F10",
+            "restart_lsn": "0/2CFB2640"
+          },
+          "wait_event_samples": {
+            "autovacuum launcher|None|Activity|AutovacuumMain": 380,
+            "pg_base_extension server starter|None|Client|ClientRead": 380,
+            "logical replication launcher|None|Activity|LogicalLauncherMain": 380,
+            "pg base extension worker|None|Client|ClientRead": 342,
+            "pg base extension worker|None|None|None": 384,
+            "lake_replication supervisor|None|None|None": 380,
+            "walsender|active|Client|WalSenderWaitForWal": 322,
+            "io worker|None|Activity|IoWorkerMain": 1140,
+            "checkpointer|None|Activity|CheckpointerMain": 71,
+            "background writer|None|Activity|BgwriterMain": 342,
+            "walwriter|None|Activity|WalWriterMain": 379,
+            "client backend|active|None|None": 117,
+            "client backend|active|Extension|Extension": 127,
+            "pg base extension worker|None|Lock|advisory": 10,
+            "pg_lake cache worker|active|Extension|Extension": 156,
+            "client backend|active|IPC|MessageQueueReceive": 25,
+            "pg_extension_base attached worker|starting|None|None": 14,
+            "client backend|active|IPC|MessageQueueInternal": 7,
+            "pg_extension_base attached worker|active|None|None": 9,
+            "client backend|active|Client|ClientRead": 1,
+            "client backend|active|IPC|BgworkerStartup": 3,
+            "background writer|None|Activity|BgwriterHibernate": 38,
+            "client backend|active|IPC|BgworkerShutdown": 20,
+            "walsender|active|None|None": 8,
+            "pg base extension worker|None|Extension|Extension": 5,
+            "client backend|active|Lock|advisory": 18,
+            "pg base extension worker|None|Lock|transactionid": 18,
+            "checkpointer|None|Timeout|CheckpointWriteDelay": 309,
+            "pg_extension_base attached worker|active|IO|WalSync": 1,
+            "autovacuum worker|active|Timeout|VacuumDelay": 3,
+            "autovacuum worker|active|Timeout|VacuumTruncate": 1,
+            "client backend|starting|None|None": 1,
+            "autovacuum worker|starting|None|None": 1,
+            "pg_extension_base attached worker|None|None|None": 1,
+            "client backend|active|IO|WalSync": 4,
+            "walwriter|None|IO|WalSync": 1,
+            "pg base extension worker|None|IPC|BgworkerShutdown": 1,
+            "walsender|active|IO|WalRead": 1
+          },
+          "peak_observed_wal_insert_flush_gap_bytes": 61264,
+          "wal_io_delta": {
+            "walwriter": {
+              "fsyncs": 1048,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 18145280
+            },
+            "checkpointer": {
+              "fsyncs": 16,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 262144
+            },
+            "client backend": {
+              "fsyncs": 40729,
+              "fsync_ms": 9269.628,
+              "write_ms": 314.50700000000006,
+              "write_bytes": 617144320
+            },
+            "autovacuum worker": {
+              "fsyncs": 427,
+              "fsync_ms": 68.95700000000001,
+              "write_ms": 3.989,
+              "write_bytes": 15409152
+            },
+            "background worker": {
+              "fsyncs": 70412,
+              "fsync_ms": 14410.481,
+              "write_ms": 574.6350000000001,
+              "write_bytes": 1478131712
+            }
+          }
+        },
+        "application": {
+          "path": ".qualification/lake-push-probe-20261220-122639-9effed56/results.json",
+          "sha256": "63cf76608a9a45061f76cfceb0f91ff47f1748c6e2de366b290e03172840f33d",
+          "checks_passed": 15,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 3.9896665000000002,
+              "p95": 4.986958,
+              "p99": 6.306042,
+              "maximum": 66.08625
+            },
+            "backend_window_ms": {
+              "median": 2.423,
+              "p95": 3.137,
+              "p99": 4.028,
+              "maximum": 18.58
+            },
+            "outside_window_ms": {
+              "median": 1.54475,
+              "p95": 1.965334,
+              "p99": 2.258291,
+              "maximum": 64.37325
+            },
+            "start_lag_ms": {
+              "median": 5.0329795,
+              "p95": 10.035459,
+              "p99": 10.045917,
+              "maximum": 17.627125
+            }
+          },
+          "write_seconds": 899.883666084,
+          "achieved_transactions_per_second": 8.0010342129356,
+          "wal_generated_bytes": 39832504,
+          "sampled_peak_retained_wal_bytes": null,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 25451880,
+              "user_usec": 17521551,
+              "system_usec": 7930330,
+              "nice_usec": 0,
+              "nr_periods": 8918,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 8934589,
+              "user_usec": 6626652,
+              "system_usec": 2307937,
+              "nice_usec": 0,
+              "nr_periods": 981,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.233854,
+            "p95": 0.266292,
+            "p99": 0.276417,
+            "maximum": 0.38025
+          },
+          "final_rows_sha256": {
+            "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+            "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+          },
+          "final_observation": {
+            "offered": 7200,
+            "published": null,
+            "drained": null,
+            "confirmed_flush_lsn": null,
+            "published_lsn": null,
+            "replay_lsn": null,
+            "restart_lsn": null
+          },
+          "wait_event_samples": {
+            "autovacuum launcher|None|Activity|AutovacuumMain": 181,
+            "pg_base_extension server starter|None|Client|ClientRead": 181,
+            "logical replication launcher|None|Activity|LogicalLauncherMain": 181,
+            "pg base extension worker|None|Client|ClientRead": 181,
+            "pg base extension worker|None|None|None": 181,
+            "io worker|None|Activity|IoWorkerMain": 543,
+            "checkpointer|None|Activity|CheckpointerMain": 134,
+            "background writer|None|Activity|BgwriterMain": 133,
+            "walwriter|None|Activity|WalWriterMain": 181,
+            "client backend|active|None|None": 5,
+            "client backend|idle in transaction|Client|ClientRead": 6,
+            "background writer|None|Activity|BgwriterHibernate": 48,
+            "client backend|active|IO|WalSync": 2,
+            "checkpointer|None|Timeout|CheckpointWriteDelay": 47,
+            "client backend|active|Client|ClientRead": 1,
+            "client backend|idle in transaction|None|None": 2
+          },
+          "peak_observed_wal_insert_flush_gap_bytes": 16448,
+          "wal_io_delta": {
+            "walwriter": {
+              "fsyncs": 61,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 3284992
+            },
+            "checkpointer": {
+              "fsyncs": 3,
+              "fsync_ms": 0,
+              "write_ms": 0,
+              "write_bytes": 876544
+            },
+            "client backend": {
+              "fsyncs": 7203,
+              "fsync_ms": 5632.7210000000005,
+              "write_ms": 331.596,
+              "write_bytes": 108658688
+            },
+            "autovacuum worker": {
+              "fsyncs": 55,
+              "fsync_ms": 20.067,
+              "write_ms": 3.548,
+              "write_bytes": 3473408
+            }
+          }
+        }
+      },
+      "identity_index": 2
     }
   },
   "identities": [
