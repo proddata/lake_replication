@@ -1,0 +1,2794 @@
+{
+  "_retention": {
+    "availability": "Local only under /private/tmp/lake-m3-b-1102ca0/.qualification"
+  },
+  "runs": {
+    "smoke-ordinary": {
+      "path": ".qualification/managed-latency-20261219-224935-6ce0a25f/results.json",
+      "sha256": "09b442b9a9befb11953ea2f622602ccfa3c41761526e6f4c07eb335d5cf82626",
+      "status": "error",
+      "settings": {
+        "transactions": 48,
+        "interval": 0.125,
+        "naptime": 5,
+        "single_request": false,
+        "sample_seconds": 5,
+        "synchronous_commit": "on",
+        "maintenance": "on",
+        "order": [
+          "application",
+          "journaled",
+          "ordered",
+          "grouped"
+        ]
+      },
+      "arms": {
+        "application": {
+          "path": ".qualification/lake-push-probe-20261219-224935-e1086f77/results.json",
+          "sha256": "35cdee7b0a623dd26cfa38391521bc305580c8a059a66bca79f5064d03ebb5a9",
+          "checks_passed": 0,
+          "failed_checks": [],
+          "status": "error",
+          "error": "permission denied while trying to connect to the docker API at unix:///Users/georg/.docker/run/docker.sock",
+          "cleanup_returncode": 1
+        },
+        "journaled": {
+          "path": ".qualification/lake-push-probe-20261219-224935-b5dde60f/results.json",
+          "sha256": "ae99585e9f9f1717fd838fe6c7804977b2fb02a597a2a55a0beef24376d9114c",
+          "checks_passed": 0,
+          "failed_checks": [],
+          "status": "error",
+          "error": "permission denied while trying to connect to the docker API at unix:///Users/georg/.docker/run/docker.sock",
+          "cleanup_returncode": 1
+        },
+        "ordered": {
+          "path": ".qualification/lake-push-probe-20261219-224936-27f9e750/results.json",
+          "sha256": "900eba3dbd8ab7602dde133664677e04ee2d78fc782204881eabfe4ab4501215",
+          "checks_passed": 0,
+          "failed_checks": [],
+          "status": "error",
+          "error": "permission denied while trying to connect to the docker API at unix:///Users/georg/.docker/run/docker.sock",
+          "cleanup_returncode": 1
+        },
+        "grouped": {
+          "path": ".qualification/lake-push-probe-20261219-224937-426c63dd/results.json",
+          "sha256": "4f8a258335a1dc5cb1a72bbc530be332171ba61e5b21533c434e543e89959e1c",
+          "checks_passed": 0,
+          "failed_checks": [],
+          "status": "error",
+          "error": "permission denied while trying to connect to the docker API at unix:///Users/georg/.docker/run/docker.sock",
+          "cleanup_returncode": 1
+        }
+      },
+      "error": "application fixture failed: permission denied while trying to connect to the docker API at unix:///Users/georg/.docker/run/docker.sock | journaled fixture failed: permission denied while trying to connect to the docker API at unix:///Users/georg/.docker/run/docker.sock | ordered fixture failed: permission denied while trying to connect to the docker API at unix:///Users/georg/.docker/run/docker.sock | grouped fixture failed: permission denied while trying to connect to the docker API at unix:///Users/georg/.docker/run/docker.sock"
+    },
+    "smoke-ordinary-escalated": {
+      "path": ".qualification/managed-latency-20261219-225030-ddbd2d9c/results.json",
+      "sha256": "9a171cbe796ff64433609260e0f3f007b752c3119d4b37d8d38ede37cf61516e",
+      "status": "passed",
+      "settings": {
+        "transactions": 48,
+        "interval": 0.125,
+        "naptime": 5,
+        "single_request": false,
+        "sample_seconds": 5,
+        "synchronous_commit": "on",
+        "maintenance": "on",
+        "order": [
+          "application",
+          "journaled",
+          "ordered",
+          "grouped"
+        ]
+      },
+      "arms": {
+        "application": {
+          "path": ".qualification/lake-push-probe-20261219-225030-5f17d6dc/results.json",
+          "sha256": "301a69b9c71ef8fb560a7742564e5d0032176edd45cd69003cf694850992a506",
+          "checks_passed": 15,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 4.025854000000001,
+              "p95": 4.707667,
+              "p99": 5.044416,
+              "maximum": 5.569083
+            },
+            "backend_window_ms": {
+              "median": 2.6105,
+              "p95": 3.02,
+              "p99": 3.283,
+              "maximum": 4.03
+            },
+            "outside_window_ms": {
+              "median": 1.3918545,
+              "p95": 1.744459,
+              "p99": 1.780667,
+              "maximum": 2.074375
+            },
+            "start_lag_ms": {
+              "median": 4.958729,
+              "p95": 5.056208,
+              "p99": 5.069875,
+              "maximum": 5.093083
+            }
+          },
+          "write_seconds": 5.885114291,
+          "achieved_transactions_per_second": 8.156171252851545,
+          "wal_generated_bytes": 219192,
+          "sampled_peak_retained_wal_bytes": null,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 208024,
+              "user_usec": 137637,
+              "system_usec": 70387,
+              "nice_usec": 0,
+              "nr_periods": 60,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 74814,
+              "user_usec": 58144,
+              "system_usec": 16670,
+              "nice_usec": 0,
+              "nr_periods": 10,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.2420415,
+            "p95": 0.283291,
+            "p99": 0.312291,
+            "maximum": 0.378875
+          },
+          "final_rows_sha256": {
+            "a": "9ed72dcfacd191310b8659b70ee5dec684bc3aace6f389b971b580f80e7d9e5a",
+            "b": "3845c617a8c3ba0e216898a05afa6b402b2034c3fc6f8b4cbd123ba2e0a2eada"
+          },
+          "final_observation": {
+            "offered": 48,
+            "published": null,
+            "drained": null,
+            "confirmed_flush_lsn": null,
+            "published_lsn": null,
+            "replay_lsn": null,
+            "restart_lsn": null
+          }
+        },
+        "journaled": {
+          "path": ".qualification/lake-push-probe-20261219-225059-2d1ef177/results.json",
+          "sha256": "3c5c63040c8312f7f7407c53661536122dfb1158c5fb7f5abea425dc5ce20ef0",
+          "checks_passed": 21,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 1.9253955,
+              "p95": 4.328,
+              "p99": 4.457792,
+              "maximum": 4.62075
+            },
+            "backend_window_ms": {
+              "median": 1.1245,
+              "p95": 2.631,
+              "p99": 2.768,
+              "maximum": 2.83
+            },
+            "outside_window_ms": {
+              "median": 0.7631045,
+              "p95": 1.689792,
+              "p99": 1.89275,
+              "maximum": 2.108167
+            },
+            "start_lag_ms": {
+              "median": 4.2339579999999994,
+              "p95": 5.037833,
+              "p99": 5.044083,
+              "maximum": 5.08075
+            }
+          },
+          "write_seconds": 5.877055583,
+          "achieved_transactions_per_second": 8.167355118921291,
+          "sampled_peak_backlog": 12,
+          "observed_publication_upper_bound_seconds": {
+            "median": 2.8851388749899343,
+            "p95": 4.525509207975119,
+            "p99": 4.773042917018756,
+            "maximum": 4.902856625034474
+          },
+          "observed_drain_seconds": 3.3187017500167713,
+          "wal_generated_bytes": 4728176,
+          "sampled_peak_retained_wal_bytes": 4722200,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 2122357,
+              "user_usec": 1205814,
+              "system_usec": 916544,
+              "nice_usec": 0,
+              "nr_periods": 94,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 1196225,
+              "user_usec": 853955,
+              "system_usec": 342269,
+              "nice_usec": 0,
+              "nr_periods": 55,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 2,
+              "total_seconds": 0.099967,
+              "maximum_seconds": 0.090619
+            },
+            "iceberg_mirror.b": {
+              "count": 2,
+              "total_seconds": 1.4523160000000002,
+              "maximum_seconds": 1.449324
+            }
+          },
+          "journal_service": {
+            "reconnections": 0,
+            "total_failures": 1,
+            "publisher_cycles": 8
+          },
+          "select_one_before_ms": {
+            "median": 0.267292,
+            "p95": 0.723875,
+            "p99": 0.736083,
+            "maximum": 0.750292
+          },
+          "final_rows_sha256": {
+            "a": "9ed72dcfacd191310b8659b70ee5dec684bc3aace6f389b971b580f80e7d9e5a",
+            "b": "3845c617a8c3ba0e216898a05afa6b402b2034c3fc6f8b4cbd123ba2e0a2eada"
+          },
+          "transactions_per_publication": {
+            "8": 2,
+            "7": 4,
+            "4": 1
+          },
+          "final_observation": {
+            "offered": 48,
+            "published": 48,
+            "drained": true,
+            "confirmed_flush_lsn": "0/28BCBB8",
+            "published_lsn": "0/2860428",
+            "replay_lsn": "0/28BCBB8",
+            "restart_lsn": "0/28696A0"
+          }
+        },
+        "ordered": {
+          "path": ".qualification/lake-push-probe-20261219-225133-46cb0711/results.json",
+          "sha256": "6d782f90fd03232317bf1a838c435e03cf68b19eb6e5926a4c069fdd1376a395",
+          "checks_passed": 28,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 2.5887915,
+              "p95": 4.417542,
+              "p99": 5.378125,
+              "maximum": 5.465042
+            },
+            "backend_window_ms": {
+              "median": 1.5135,
+              "p95": 2.747,
+              "p99": 3.241,
+              "maximum": 3.569
+            },
+            "outside_window_ms": {
+              "median": 0.9667290000000001,
+              "p95": 1.896042,
+              "p99": 2.033834,
+              "maximum": 2.137125
+            },
+            "start_lag_ms": {
+              "median": 4.539542,
+              "p95": 5.03825,
+              "p99": 5.052125,
+              "maximum": 5.056542
+            }
+          },
+          "write_seconds": 5.881222417,
+          "achieved_transactions_per_second": 8.161568564598634,
+          "sampled_peak_backlog": 32,
+          "observed_publication_upper_bound_seconds": {
+            "median": 4.233583812485449,
+            "p95": 5.297537999926135,
+            "p99": 5.5501642499584705,
+            "maximum": 5.678422124939971
+          },
+          "observed_drain_seconds": 2.3007757919840515,
+          "wal_generated_bytes": 4031160,
+          "sampled_peak_retained_wal_bytes": 4131432,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 1807811,
+              "user_usec": 994148,
+              "system_usec": 813663,
+              "nice_usec": 0,
+              "nr_periods": 84,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 1127971,
+              "user_usec": 820087,
+              "system_usec": 307884,
+              "nice_usec": 0,
+              "nr_periods": 45,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "transactions_per_publication": {
+            "8": 1,
+            "12": 1,
+            "28": 1
+          },
+          "deadlock_retries": 0,
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 2,
+              "total_seconds": 1.075886,
+              "maximum_seconds": 1.072187
+            },
+            "iceberg_mirror.b": {
+              "count": 2,
+              "total_seconds": 1.860914,
+              "maximum_seconds": 1.858859
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.2405205,
+            "p95": 0.283583,
+            "p99": 0.2865,
+            "maximum": 0.383041
+          },
+          "final_rows_sha256": {
+            "a": "9ed72dcfacd191310b8659b70ee5dec684bc3aace6f389b971b580f80e7d9e5a",
+            "b": "3845c617a8c3ba0e216898a05afa6b402b2034c3fc6f8b4cbd123ba2e0a2eada"
+          },
+          "final_observation": {
+            "offered": 48,
+            "published": 48,
+            "drained": true,
+            "confirmed_flush_lsn": "0/265C9E0",
+            "published_lsn": "0/265C9E0",
+            "replay_lsn": "0/265C9E0",
+            "restart_lsn": "0/248B770"
+          }
+        },
+        "grouped": {
+          "path": ".qualification/lake-push-probe-20261219-225209-54f75d0d/results.json",
+          "sha256": "cb9271a19cc18248e2e17ca3e1ba2419134101ae9bb9040e47b90be196131ea0",
+          "checks_passed": 28,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 3.2524794999999997,
+              "p95": 4.79375,
+              "p99": 4.96375,
+              "maximum": 5.176166
+            },
+            "backend_window_ms": {
+              "median": 1.835,
+              "p95": 2.789,
+              "p99": 3.157,
+              "maximum": 3.472
+            },
+            "outside_window_ms": {
+              "median": 1.32675,
+              "p95": 1.975083,
+              "p99": 2.16975,
+              "maximum": 2.215042
+            },
+            "start_lag_ms": {
+              "median": 3.8341035000000003,
+              "p95": 5.045416,
+              "p99": 5.068041,
+              "maximum": 5.155791
+            }
+          },
+          "write_seconds": 5.881901708,
+          "achieved_transactions_per_second": 8.160625998682534,
+          "sampled_peak_backlog": 4,
+          "observed_publication_upper_bound_seconds": {
+            "median": 1.97054412541911,
+            "p95": 4.530034999945201,
+            "p99": 4.786021249950863,
+            "maximum": 4.913326959009282
+          },
+          "observed_drain_seconds": 1.2595417919801548,
+          "wal_generated_bytes": 739728,
+          "sampled_peak_retained_wal_bytes": 840408,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 814400,
+              "user_usec": 460327,
+              "system_usec": 354072,
+              "nice_usec": 0,
+              "nr_periods": 74,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 453581,
+              "user_usec": 314375,
+              "system_usec": 139205,
+              "nice_usec": 0,
+              "nr_periods": 32,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "transactions_per_publication": {
+            "8": 1,
+            "9": 3,
+            "10": 1,
+            "3": 1
+          },
+          "deadlock_retries": 0,
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 3,
+              "total_seconds": 0.161545,
+              "maximum_seconds": 0.142287
+            },
+            "iceberg_mirror.b": {
+              "count": 3,
+              "total_seconds": 0.086673,
+              "maximum_seconds": 0.077756
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.251229,
+            "p95": 0.297291,
+            "p99": 0.301917,
+            "maximum": 0.35725
+          },
+          "final_rows_sha256": {
+            "a": "9ed72dcfacd191310b8659b70ee5dec684bc3aace6f389b971b580f80e7d9e5a",
+            "b": "3845c617a8c3ba0e216898a05afa6b402b2034c3fc6f8b4cbd123ba2e0a2eada"
+          },
+          "final_observation": {
+            "offered": 48,
+            "published": 48,
+            "drained": true,
+            "confirmed_flush_lsn": "0/252E6B0",
+            "published_lsn": "0/252E6B0",
+            "replay_lsn": "0/252E6B0",
+            "restart_lsn": "0/248B770"
+          }
+        }
+      },
+      "identity_index": 0
+    },
+    "smoke-single": {
+      "path": ".qualification/managed-latency-20261219-225312-77478066/results.json",
+      "sha256": "54dfa596199df54e801f69f83503bd2f6dc97a5404080b62f6918b0611b32082",
+      "status": "passed",
+      "settings": {
+        "transactions": 48,
+        "interval": 0.125,
+        "naptime": 5,
+        "single_request": true,
+        "archive_source_revision": null,
+        "sample_seconds": 5,
+        "synchronous_commit": "on",
+        "maintenance": "on",
+        "order": [
+          "grouped",
+          "ordered",
+          "journaled",
+          "application"
+        ]
+      },
+      "arms": {
+        "grouped": {
+          "path": ".qualification/lake-push-probe-20261219-225312-fcfe62fc/results.json",
+          "sha256": "5a9a10dd82359cef42dce1240783bdc433c178b73fe7238e7fc3cf702012ee39",
+          "checks_passed": 28,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 2.3939585,
+              "p95": 3.790083,
+              "p99": 4.053667,
+              "maximum": 4.083708
+            },
+            "backend_window_ms": {
+              "median": 1.0554999999999999,
+              "p95": 1.883,
+              "p99": 2.054,
+              "maximum": 2.074
+            },
+            "outside_window_ms": {
+              "median": 1.3079585,
+              "p95": 1.979667,
+              "p99": 2.131,
+              "maximum": 2.454708
+            },
+            "start_lag_ms": {
+              "median": 4.0513745,
+              "p95": 5.046625,
+              "p99": 5.057791,
+              "maximum": 5.06225
+            }
+          },
+          "write_seconds": 5.876613583,
+          "achieved_transactions_per_second": 8.1679694133464,
+          "sampled_peak_backlog": 4,
+          "observed_publication_upper_bound_seconds": {
+            "median": 1.9646252084639855,
+            "p95": 4.527114000055008,
+            "p99": 4.777228667051531,
+            "maximum": 4.907986375037581
+          },
+          "observed_drain_seconds": 1.0583135830238461,
+          "wal_generated_bytes": 699000,
+          "sampled_peak_retained_wal_bytes": 799896,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 734658,
+              "user_usec": 449368,
+              "system_usec": 285291,
+              "nice_usec": 0,
+              "nr_periods": 72,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 457479,
+              "user_usec": 319827,
+              "system_usec": 137652,
+              "nice_usec": 0,
+              "nr_periods": 29,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "transactions_per_publication": {
+            "8": 1,
+            "9": 3,
+            "10": 1,
+            "3": 1
+          },
+          "deadlock_retries": 0,
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 3,
+              "total_seconds": 0.10233800000000001,
+              "maximum_seconds": 0.082655
+            },
+            "iceberg_mirror.b": {
+              "count": 3,
+              "total_seconds": 0.128118,
+              "maximum_seconds": 0.119701
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.24677100000000002,
+            "p95": 0.283,
+            "p99": 0.28825,
+            "maximum": 0.389875
+          },
+          "final_rows_sha256": {
+            "a": "9ed72dcfacd191310b8659b70ee5dec684bc3aace6f389b971b580f80e7d9e5a",
+            "b": "3845c617a8c3ba0e216898a05afa6b402b2034c3fc6f8b4cbd123ba2e0a2eada"
+          },
+          "final_observation": {
+            "offered": 48,
+            "published": 48,
+            "drained": true,
+            "confirmed_flush_lsn": "0/252E750",
+            "published_lsn": "0/252E750",
+            "replay_lsn": "0/252E750",
+            "restart_lsn": "0/248B770"
+          }
+        },
+        "ordered": {
+          "path": ".qualification/lake-push-probe-20261219-225347-9dccd324/results.json",
+          "sha256": "556e2db415794e3c0308a66f5e114f0cbbf25a0fce22b695aa1da2e5d584d37d",
+          "checks_passed": 28,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 1.904625,
+              "p95": 3.643416,
+              "p99": 3.996,
+              "maximum": 4.034459
+            },
+            "backend_window_ms": {
+              "median": 0.9764999999999999,
+              "p95": 1.89,
+              "p99": 2.092,
+              "maximum": 2.132
+            },
+            "outside_window_ms": {
+              "median": 1.0111045,
+              "p95": 1.952292,
+              "p99": 2.041792,
+              "maximum": 2.068
+            },
+            "start_lag_ms": {
+              "median": 3.6391039999999997,
+              "p95": 5.04175,
+              "p99": 5.042416,
+              "maximum": 5.076208
+            }
+          },
+          "write_seconds": 5.878051333,
+          "achieved_transactions_per_second": 8.165971557703646,
+          "sampled_peak_backlog": 32,
+          "observed_publication_upper_bound_seconds": {
+            "median": 4.157328021014109,
+            "p95": 5.076732959016226,
+            "p99": 5.326498792041093,
+            "maximum": 5.4536163749871776
+          },
+          "observed_drain_seconds": 2.0797831669915468,
+          "wal_generated_bytes": 4028952,
+          "sampled_peak_retained_wal_bytes": 4129008,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 1675793,
+              "user_usec": 922948,
+              "system_usec": 752845,
+              "nice_usec": 0,
+              "nr_periods": 82,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 1063421,
+              "user_usec": 751993,
+              "system_usec": 311428,
+              "nice_usec": 0,
+              "nr_periods": 43,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "transactions_per_publication": {
+            "8": 1,
+            "12": 1,
+            "28": 1
+          },
+          "deadlock_retries": 0,
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 2,
+              "total_seconds": 1.0774700000000001,
+              "maximum_seconds": 1.073498
+            },
+            "iceberg_mirror.b": {
+              "count": 2,
+              "total_seconds": 1.748125,
+              "maximum_seconds": 1.746178
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.24625,
+            "p95": 0.276541,
+            "p99": 0.307542,
+            "maximum": 0.373709
+          },
+          "final_rows_sha256": {
+            "a": "9ed72dcfacd191310b8659b70ee5dec684bc3aace6f389b971b580f80e7d9e5a",
+            "b": "3845c617a8c3ba0e216898a05afa6b402b2034c3fc6f8b4cbd123ba2e0a2eada"
+          },
+          "final_observation": {
+            "offered": 48,
+            "published": 48,
+            "drained": true,
+            "confirmed_flush_lsn": "0/265CC58",
+            "published_lsn": "0/265CC58",
+            "replay_lsn": "0/265CC58",
+            "restart_lsn": "0/248B770"
+          }
+        },
+        "journaled": {
+          "path": ".qualification/lake-push-probe-20261219-225422-d063b0ef/results.json",
+          "sha256": "267c6517339489854aacdd48f27cb691ce682c0c62732ac6dc17d0be03eb5b21",
+          "checks_passed": 21,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 1.2460415,
+              "p95": 3.64275,
+              "p99": 3.733084,
+              "maximum": 3.8045
+            },
+            "backend_window_ms": {
+              "median": 0.478,
+              "p95": 1.62,
+              "p99": 1.952,
+              "maximum": 1.982
+            },
+            "outside_window_ms": {
+              "median": 0.817979,
+              "p95": 1.912166,
+              "p99": 2.059917,
+              "maximum": 2.104208
+            },
+            "start_lag_ms": {
+              "median": 4.315875,
+              "p95": 5.03725,
+              "p99": 5.037417,
+              "maximum": 5.037917
+            }
+          },
+          "write_seconds": 5.880937167,
+          "achieved_transactions_per_second": 8.161964434740916,
+          "sampled_peak_backlog": 18,
+          "observed_publication_upper_bound_seconds": {
+            "median": 2.5917400415055454,
+            "p95": 4.535427917027846,
+            "p99": 4.785923333023675,
+            "maximum": 4.916093125008047
+          },
+          "observed_drain_seconds": 1.8709844580153003,
+          "wal_generated_bytes": 4691728,
+          "sampled_peak_retained_wal_bytes": 4866784,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 1995328,
+              "user_usec": 1093764,
+              "system_usec": 901564,
+              "nice_usec": 0,
+              "nr_periods": 81,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 1170786,
+              "user_usec": 852252,
+              "system_usec": 318535,
+              "nice_usec": 0,
+              "nr_periods": 52,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 2,
+              "total_seconds": 0.079644,
+              "maximum_seconds": 0.075661
+            },
+            "iceberg_mirror.b": {
+              "count": 2,
+              "total_seconds": 1.062115,
+              "maximum_seconds": 1.060125
+            }
+          },
+          "journal_service": {
+            "reconnections": 0,
+            "total_failures": 0,
+            "publisher_cycles": 8
+          },
+          "select_one_before_ms": {
+            "median": 0.27031249999999996,
+            "p95": 0.33225,
+            "p99": 0.389458,
+            "maximum": 0.398375
+          },
+          "final_rows_sha256": {
+            "a": "9ed72dcfacd191310b8659b70ee5dec684bc3aace6f389b971b580f80e7d9e5a",
+            "b": "3845c617a8c3ba0e216898a05afa6b402b2034c3fc6f8b4cbd123ba2e0a2eada"
+          },
+          "transactions_per_publication": {
+            "8": 2,
+            "7": 4,
+            "4": 1
+          },
+          "final_observation": {
+            "offered": 48,
+            "published": 48,
+            "drained": true,
+            "confirmed_flush_lsn": "0/28B3F08",
+            "published_lsn": "0/28585E8",
+            "replay_lsn": "0/28B3F08",
+            "restart_lsn": "0/2410208"
+          }
+        },
+        "application": {
+          "path": ".qualification/lake-push-probe-20261219-225451-a12a3d27/results.json",
+          "sha256": "c6ffd3b0203fe67a9c4fba91933db26cbab0abbc0f04f176842aada75f7b0ab1",
+          "checks_passed": 15,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 3.440458,
+              "p95": 4.107875,
+              "p99": 5.212625,
+              "maximum": 6.049375
+            },
+            "backend_window_ms": {
+              "median": 1.7494999999999998,
+              "p95": 2.166,
+              "p99": 3.674,
+              "maximum": 4.218
+            },
+            "outside_window_ms": {
+              "median": 1.6924165,
+              "p95": 2.010334,
+              "p99": 2.050791,
+              "maximum": 2.384959
+            },
+            "start_lag_ms": {
+              "median": 3.442958,
+              "p95": 5.044083,
+              "p99": 5.048,
+              "maximum": 5.04825
+            }
+          },
+          "write_seconds": 5.880705583,
+          "achieved_transactions_per_second": 8.162285855418244,
+          "wal_generated_bytes": 219192,
+          "sampled_peak_retained_wal_bytes": null,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 177259,
+              "user_usec": 126948,
+              "system_usec": 50311,
+              "nice_usec": 0,
+              "nr_periods": 60,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 73815,
+              "user_usec": 52784,
+              "system_usec": 21032,
+              "nice_usec": 0,
+              "nr_periods": 11,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.2560205,
+            "p95": 0.29,
+            "p99": 0.306292,
+            "maximum": 0.386042
+          },
+          "final_rows_sha256": {
+            "a": "9ed72dcfacd191310b8659b70ee5dec684bc3aace6f389b971b580f80e7d9e5a",
+            "b": "3845c617a8c3ba0e216898a05afa6b402b2034c3fc6f8b4cbd123ba2e0a2eada"
+          },
+          "final_observation": {
+            "offered": 48,
+            "published": null,
+            "drained": null,
+            "confirmed_flush_lsn": null,
+            "published_lsn": null,
+            "replay_lsn": null,
+            "restart_lsn": null
+          }
+        }
+      },
+      "identity_index": 1
+    },
+    "no-observer": {
+      "path": ".qualification/managed-latency-20261219-225734-bc136a66/results.json",
+      "sha256": "ba3cfb90daf4220354780476269e398d1ea2e3e4c3fd027f02502ea2a1de3330",
+      "status": "passed",
+      "settings": {
+        "transactions": 240,
+        "interval": 0.125,
+        "naptime": 20,
+        "single_request": true,
+        "archive_source_revision": "1102ca035aecdc3b92f1e7c698b9a5bf36a69b68",
+        "sample_seconds": 0.0,
+        "synchronous_commit": "on",
+        "maintenance": "on",
+        "order": [
+          "application",
+          "journaled",
+          "ordered",
+          "grouped"
+        ]
+      },
+      "arms": {
+        "application": {
+          "path": ".qualification/lake-push-probe-20261219-225734-663c83bd/results.json",
+          "sha256": "089681b43bfb737464f4d2ead3be403884985a87213dc8d430928a6bc2f5c6df",
+          "checks_passed": 15,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 3.394479,
+              "p95": 4.438541,
+              "p99": 6.115958,
+              "maximum": 7.622375
+            },
+            "backend_window_ms": {
+              "median": 1.6075,
+              "p95": 2.361,
+              "p99": 4.09,
+              "maximum": 5.781
+            },
+            "outside_window_ms": {
+              "median": 1.7070205,
+              "p95": 2.12875,
+              "p99": 2.274625,
+              "maximum": 2.720417
+            },
+            "start_lag_ms": {
+              "median": 4.371708,
+              "p95": 5.04175,
+              "p99": 5.046125,
+              "maximum": 5.062916
+            }
+          },
+          "write_seconds": 29.87689825,
+          "achieved_transactions_per_second": 8.032962390933603,
+          "wal_generated_bytes": 1395552,
+          "sampled_peak_retained_wal_bytes": null,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 719053,
+              "user_usec": 525087,
+              "system_usec": 193967,
+              "nice_usec": 0,
+              "nr_periods": 283,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 333900,
+              "user_usec": 237747,
+              "system_usec": 96153,
+              "nice_usec": 0,
+              "nr_periods": 36,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.2472915,
+            "p95": 0.287834,
+            "p99": 0.299959,
+            "maximum": 0.432084
+          },
+          "final_rows_sha256": {
+            "a": "122ae5dd6676413ea52876e83a8c8171fb8ee15113c599d1dca9029fb43e8f04",
+            "b": "a4f452cfbd2d6f231efcadac37869eb3a2056014b6e881696c2927907051cb2c"
+          },
+          "final_observation": {
+            "offered": 240,
+            "published": null,
+            "drained": null,
+            "confirmed_flush_lsn": null,
+            "published_lsn": null,
+            "replay_lsn": null,
+            "restart_lsn": null
+          }
+        },
+        "journaled": {
+          "path": ".qualification/lake-push-probe-20261219-225827-6e6c9d98/results.json",
+          "sha256": "d83cc87dd93e6c2d9887c44563a157c7f4017a80d742ad7efa519e12feab5c9b",
+          "checks_passed": 21,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 1.0789585000000002,
+              "p95": 3.6695,
+              "p99": 4.297,
+              "maximum": 5.02775
+            },
+            "backend_window_ms": {
+              "median": 0.3955,
+              "p95": 1.932,
+              "p99": 2.141,
+              "maximum": 3.484
+            },
+            "outside_window_ms": {
+              "median": 0.676396,
+              "p95": 1.8965,
+              "p99": 2.049792,
+              "maximum": 2.336375
+            },
+            "start_lag_ms": {
+              "median": 4.6413340000000005,
+              "p95": 5.037709,
+              "p99": 5.0655,
+              "maximum": 5.098834
+            }
+          },
+          "write_seconds": 29.880958125,
+          "achieved_transactions_per_second": 8.031870965984965,
+          "observed_drain_seconds": 1.8815385840134695,
+          "wal_generated_bytes": 24484736,
+          "sampled_peak_retained_wal_bytes": 18422576,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 10956281,
+              "user_usec": 6427256,
+              "system_usec": 4529026,
+              "nice_usec": 0,
+              "nr_periods": 320,
+              "nr_throttled": 1,
+              "throttled_usec": 5716,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 6194564,
+              "user_usec": 4291880,
+              "system_usec": 1902683,
+              "nice_usec": 0,
+              "nr_periods": 244,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 1,
+              "total_seconds": 0.169219,
+              "maximum_seconds": 0.169219
+            },
+            "iceberg_mirror.b": {
+              "count": 1,
+              "total_seconds": 1.156145,
+              "maximum_seconds": 1.156145
+            }
+          },
+          "journal_service": {
+            "reconnections": 0,
+            "total_failures": 1,
+            "publisher_cycles": 36
+          },
+          "select_one_before_ms": {
+            "median": 0.25316649999999996,
+            "p95": 0.283125,
+            "p99": 0.286541,
+            "maximum": 0.477917
+          },
+          "final_rows_sha256": {
+            "a": "122ae5dd6676413ea52876e83a8c8171fb8ee15113c599d1dca9029fb43e8f04",
+            "b": "a4f452cfbd2d6f231efcadac37869eb3a2056014b6e881696c2927907051cb2c"
+          },
+          "transactions_per_publication": {
+            "8": 2,
+            "7": 28,
+            "6": 4,
+            "4": 1
+          },
+          "final_observation": {
+            "offered": 240,
+            "published": 240,
+            "drained": true,
+            "confirmed_flush_lsn": "0/3B8EC38",
+            "published_lsn": "0/3B26E18",
+            "replay_lsn": "0/3B8EC38",
+            "restart_lsn": "0/29FD6D0"
+          }
+        },
+        "ordered": {
+          "path": ".qualification/lake-push-probe-20261219-225918-37fdbe81/results.json",
+          "sha256": "037cc100fc3f6af10b5b296af1f7147c2310d787614c97d302fe464370662657",
+          "checks_passed": 28,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 1.3529795,
+              "p95": 4.097833,
+              "p99": 4.833167,
+              "maximum": 18.809666
+            },
+            "backend_window_ms": {
+              "median": 0.5225,
+              "p95": 2.14,
+              "p99": 2.434,
+              "maximum": 17.037
+            },
+            "outside_window_ms": {
+              "median": 0.7829165,
+              "p95": 2.158834,
+              "p99": 2.40775,
+              "maximum": 4.041167
+            },
+            "start_lag_ms": {
+              "median": 4.7441875,
+              "p95": 5.041292,
+              "p99": 5.053292,
+              "maximum": 5.081708
+            }
+          },
+          "write_seconds": 29.88216275,
+          "achieved_transactions_per_second": 8.031547181102212,
+          "observed_drain_seconds": 1.687540499959141,
+          "wal_generated_bytes": 21012680,
+          "sampled_peak_retained_wal_bytes": 6542400,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 9432548,
+              "user_usec": 5702387,
+              "system_usec": 3730162,
+              "nice_usec": 0,
+              "nr_periods": 317,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 5227754,
+              "user_usec": 3811794,
+              "system_usec": 1415961,
+              "nice_usec": 0,
+              "nr_periods": 204,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "transactions_per_publication": {
+            "8": 1,
+            "12": 1,
+            "15": 1,
+            "16": 4,
+            "24": 1,
+            "20": 3,
+            "19": 3
+          },
+          "deadlock_retries": 0,
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 1,
+              "total_seconds": 0.147498,
+              "maximum_seconds": 0.147498
+            },
+            "iceberg_mirror.b": {
+              "count": 1,
+              "total_seconds": 1.964276,
+              "maximum_seconds": 1.964276
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.2445,
+            "p95": 0.279583,
+            "p99": 0.288083,
+            "maximum": 0.370458
+          },
+          "final_rows_sha256": {
+            "a": "122ae5dd6676413ea52876e83a8c8171fb8ee15113c599d1dca9029fb43e8f04",
+            "b": "a4f452cfbd2d6f231efcadac37869eb3a2056014b6e881696c2927907051cb2c"
+          },
+          "final_observation": {
+            "offered": 240,
+            "published": 240,
+            "drained": true,
+            "confirmed_flush_lsn": "0/3734040",
+            "published_lsn": "0/3734040",
+            "replay_lsn": "0/3734040",
+            "restart_lsn": "0/3270770"
+          }
+        },
+        "grouped": {
+          "path": ".qualification/lake-push-probe-20261219-230016-da1e7f02/results.json",
+          "sha256": "9720e80dcccfdb1fd0c593d26d8bcf1bab38bd6c215557440ea58a59b6b4b263",
+          "checks_passed": 28,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 2.226479,
+              "p95": 4.072042,
+              "p99": 4.512375,
+              "maximum": 15.52175
+            },
+            "backend_window_ms": {
+              "median": 1.009,
+              "p95": 2.089,
+              "p99": 2.225,
+              "maximum": 2.615
+            },
+            "outside_window_ms": {
+              "median": 1.2072915,
+              "p95": 2.086875,
+              "p99": 2.305375,
+              "maximum": 14.33075
+            },
+            "start_lag_ms": {
+              "median": 4.4315,
+              "p95": 5.040292,
+              "p99": 5.067083,
+              "maximum": 5.082458
+            }
+          },
+          "write_seconds": 29.883209417,
+          "achieved_transactions_per_second": 8.031265874122225,
+          "observed_drain_seconds": 0.45047995808999985,
+          "wal_generated_bytes": 3760264,
+          "sampled_peak_retained_wal_bytes": 994416,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 3028117,
+              "user_usec": 1838075,
+              "system_usec": 1190042,
+              "nice_usec": 0,
+              "nr_periods": 304,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 1732655,
+              "user_usec": 1210236,
+              "system_usec": 522418,
+              "nice_usec": 0,
+              "nr_periods": 116,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "transactions_per_publication": {
+            "8": 2,
+            "9": 16,
+            "10": 8
+          },
+          "deadlock_retries": 0,
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 1,
+              "total_seconds": 0.138259,
+              "maximum_seconds": 0.138259
+            },
+            "iceberg_mirror.b": {
+              "count": 1,
+              "total_seconds": 0.105023,
+              "maximum_seconds": 0.105023
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.2498955,
+            "p95": 0.290584,
+            "p99": 0.29375,
+            "maximum": 0.413959
+          },
+          "final_rows_sha256": {
+            "a": "122ae5dd6676413ea52876e83a8c8171fb8ee15113c599d1dca9029fb43e8f04",
+            "b": "a4f452cfbd2d6f231efcadac37869eb3a2056014b6e881696c2927907051cb2c"
+          },
+          "final_observation": {
+            "offered": 240,
+            "published": 240,
+            "drained": true,
+            "confirmed_flush_lsn": "0/2824A20",
+            "published_lsn": "0/2824A20",
+            "replay_lsn": "0/2824A20",
+            "restart_lsn": "0/2747378"
+          }
+        }
+      },
+      "identity_index": 2
+    },
+    "sampled-control": {
+      "path": ".qualification/managed-latency-20261219-230108-6df44283/results.json",
+      "sha256": "1b3c260f9e25ee204cb7f04e07ec1e29868918dfde229fcc806691e74608e0a8",
+      "status": "passed",
+      "settings": {
+        "transactions": 240,
+        "interval": 0.125,
+        "naptime": 20,
+        "single_request": true,
+        "archive_source_revision": "1102ca035aecdc3b92f1e7c698b9a5bf36a69b68",
+        "sample_seconds": 5,
+        "synchronous_commit": "on",
+        "maintenance": "on",
+        "order": [
+          "application",
+          "journaled",
+          "ordered",
+          "grouped"
+        ]
+      },
+      "arms": {
+        "application": {
+          "path": ".qualification/lake-push-probe-20261219-230108-2e39942d/results.json",
+          "sha256": "618a013cd1be0dbaf2b1a16f1ba870546438d7ad4df7dc5a9fdeb39c75bae62f",
+          "checks_passed": 15,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 3.5237705,
+              "p95": 4.267334,
+              "p99": 5.4355,
+              "maximum": 7.152083
+            },
+            "backend_window_ms": {
+              "median": 1.794,
+              "p95": 2.255,
+              "p99": 3.559,
+              "maximum": 5.231
+            },
+            "outside_window_ms": {
+              "median": 1.794292,
+              "p95": 2.128917,
+              "p99": 2.205917,
+              "maximum": 2.7805
+            },
+            "start_lag_ms": {
+              "median": 4.2119374999999994,
+              "p95": 5.040917,
+              "p99": 5.049792,
+              "maximum": 5.054792
+            }
+          },
+          "write_seconds": 29.880416,
+          "achieved_transactions_per_second": 8.032016689459745,
+          "wal_generated_bytes": 1395552,
+          "sampled_peak_retained_wal_bytes": null,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 731059,
+              "user_usec": 519421,
+              "system_usec": 211638,
+              "nice_usec": 0,
+              "nr_periods": 292,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 325698,
+              "user_usec": 238183,
+              "system_usec": 87516,
+              "nice_usec": 0,
+              "nr_periods": 35,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.23604150000000002,
+            "p95": 0.282292,
+            "p99": 0.289542,
+            "maximum": 0.3895
+          },
+          "final_rows_sha256": {
+            "a": "122ae5dd6676413ea52876e83a8c8171fb8ee15113c599d1dca9029fb43e8f04",
+            "b": "a4f452cfbd2d6f231efcadac37869eb3a2056014b6e881696c2927907051cb2c"
+          },
+          "final_observation": {
+            "offered": 240,
+            "published": null,
+            "drained": null,
+            "confirmed_flush_lsn": null,
+            "published_lsn": null,
+            "replay_lsn": null,
+            "restart_lsn": null
+          }
+        },
+        "journaled": {
+          "path": ".qualification/lake-push-probe-20261219-230201-e60fc05b/results.json",
+          "sha256": "ff6f7ed33589db56de80307d6cff763f5799ae6a99d5ddac3bb31da18801a174",
+          "checks_passed": 21,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 1.1721045,
+              "p95": 3.535625,
+              "p99": 4.110042,
+              "maximum": 7.977625
+            },
+            "backend_window_ms": {
+              "median": 0.422,
+              "p95": 1.592,
+              "p99": 2.161,
+              "maximum": 6.243
+            },
+            "outside_window_ms": {
+              "median": 0.7128540000000001,
+              "p95": 1.890875,
+              "p99": 2.084042,
+              "maximum": 2.178584
+            },
+            "start_lag_ms": {
+              "median": 2.6110005000000003,
+              "p95": 5.033125,
+              "p99": 5.041042,
+              "maximum": 5.042709
+            }
+          },
+          "write_seconds": 29.881086,
+          "achieved_transactions_per_second": 8.031836593890864,
+          "sampled_peak_backlog": 15,
+          "observed_publication_upper_bound_seconds": {
+            "median": 3.4066268335445784,
+            "p95": 5.8051064579049125,
+            "p99": 6.424800832988694,
+            "maximum": 6.797681915923022
+          },
+          "observed_drain_seconds": 1.8898396670119837,
+          "wal_generated_bytes": 24433216,
+          "sampled_peak_retained_wal_bytes": 18454312,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 11089231,
+              "user_usec": 6452529,
+              "system_usec": 4636701,
+              "nice_usec": 0,
+              "nr_periods": 319,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 6237909,
+              "user_usec": 4307719,
+              "system_usec": 1930190,
+              "nice_usec": 0,
+              "nr_periods": 254,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 1,
+              "total_seconds": 0.17783,
+              "maximum_seconds": 0.17783
+            },
+            "iceberg_mirror.b": {
+              "count": 1,
+              "total_seconds": 1.171161,
+              "maximum_seconds": 1.171161
+            }
+          },
+          "journal_service": {
+            "reconnections": 0,
+            "total_failures": 0,
+            "publisher_cycles": 36
+          },
+          "select_one_before_ms": {
+            "median": 0.2450205,
+            "p95": 0.279666,
+            "p99": 0.29325,
+            "maximum": 0.388292
+          },
+          "final_rows_sha256": {
+            "a": "122ae5dd6676413ea52876e83a8c8171fb8ee15113c599d1dca9029fb43e8f04",
+            "b": "a4f452cfbd2d6f231efcadac37869eb3a2056014b6e881696c2927907051cb2c"
+          },
+          "transactions_per_publication": {
+            "8": 1,
+            "7": 30,
+            "6": 3,
+            "4": 1
+          },
+          "final_observation": {
+            "offered": 240,
+            "published": 240,
+            "drained": true,
+            "confirmed_flush_lsn": "0/3B874A8",
+            "published_lsn": "0/3B211F8",
+            "replay_lsn": "0/3B874A8",
+            "restart_lsn": "0/29EE530"
+          }
+        },
+        "ordered": {
+          "path": ".qualification/lake-push-probe-20261219-230252-343b1b8e/results.json",
+          "sha256": "3dde69bd90c78de53eb058b0ff5a5948429bfb1619b6afbb5f11ec7ab77b9ad6",
+          "checks_passed": 28,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 1.3817295,
+              "p95": 3.404791,
+              "p99": 4.203292,
+              "maximum": 28.651084
+            },
+            "backend_window_ms": {
+              "median": 0.536,
+              "p95": 1.651,
+              "p99": 2.02,
+              "maximum": 27.74
+            },
+            "outside_window_ms": {
+              "median": 0.796,
+              "p95": 1.847625,
+              "p99": 2.305834,
+              "maximum": 2.510292
+            },
+            "start_lag_ms": {
+              "median": 4.013854,
+              "p95": 5.039792,
+              "p99": 5.063042,
+              "maximum": 5.101625
+            }
+          },
+          "write_seconds": 29.880648,
+          "achieved_transactions_per_second": 8.031954327094914,
+          "sampled_peak_backlog": 25,
+          "observed_publication_upper_bound_seconds": {
+            "median": 4.537613624997903,
+            "p95": 7.285405958071351,
+            "p99": 7.673517542076297,
+            "maximum": 8.052299458999187
+          },
+          "observed_drain_seconds": 1.8793816670076922,
+          "wal_generated_bytes": 21016624,
+          "sampled_peak_retained_wal_bytes": 12975816,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 8832225,
+              "user_usec": 5242341,
+              "system_usec": 3589885,
+              "nice_usec": 0,
+              "nr_periods": 319,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 5115105,
+              "user_usec": 3713212,
+              "system_usec": 1401894,
+              "nice_usec": 0,
+              "nr_periods": 184,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "transactions_per_publication": {
+            "8": 1,
+            "12": 1,
+            "14": 1,
+            "15": 3,
+            "16": 4,
+            "17": 4,
+            "18": 1,
+            "11": 1
+          },
+          "deadlock_retries": 0,
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 1,
+              "total_seconds": 0.96528,
+              "maximum_seconds": 0.96528
+            },
+            "iceberg_mirror.b": {
+              "count": 1,
+              "total_seconds": 0.112389,
+              "maximum_seconds": 0.112389
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.244187,
+            "p95": 0.294334,
+            "p99": 0.302041,
+            "maximum": 0.444458
+          },
+          "final_rows_sha256": {
+            "a": "122ae5dd6676413ea52876e83a8c8171fb8ee15113c599d1dca9029fb43e8f04",
+            "b": "a4f452cfbd2d6f231efcadac37869eb3a2056014b6e881696c2927907051cb2c"
+          },
+          "final_observation": {
+            "offered": 240,
+            "published": 240,
+            "drained": true,
+            "confirmed_flush_lsn": "0/37D1998",
+            "published_lsn": "0/37D1998",
+            "replay_lsn": "0/37D1998",
+            "restart_lsn": "0/324D040"
+          }
+        },
+        "grouped": {
+          "path": ".qualification/lake-push-probe-20261219-230351-bdcf54ce/results.json",
+          "sha256": "c9e092fa867039775cdff524031fe7a9185b8f87e3b5df2cdf4f76f9e6bcb256",
+          "checks_passed": 28,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 2.3020625,
+              "p95": 3.703042,
+              "p99": 4.286166,
+              "maximum": 4.808875
+            },
+            "backend_window_ms": {
+              "median": 1.037,
+              "p95": 1.95,
+              "p99": 2.197,
+              "maximum": 3.473
+            },
+            "outside_window_ms": {
+              "median": 1.186604,
+              "p95": 1.875166,
+              "p99": 2.128166,
+              "maximum": 2.448416
+            },
+            "start_lag_ms": {
+              "median": 5.0195419999999995,
+              "p95": 5.063417,
+              "p99": 5.075875,
+              "maximum": 8.97675
+            }
+          },
+          "write_seconds": 29.882398417,
+          "achieved_transactions_per_second": 8.03148384044919,
+          "sampled_peak_backlog": 10,
+          "observed_publication_upper_bound_seconds": {
+            "median": 3.039960562484339,
+            "p95": 5.4104656669078395,
+            "p99": 5.668632082990371,
+            "maximum": 5.916501916013658
+          },
+          "observed_drain_seconds": 0.2383997499709949,
+          "wal_generated_bytes": 3758136,
+          "sampled_peak_retained_wal_bytes": 1913680,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 2941737,
+              "user_usec": 1749384,
+              "system_usec": 1192352,
+              "nice_usec": 0,
+              "nr_periods": 301,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 1717845,
+              "user_usec": 1216122,
+              "system_usec": 501723,
+              "nice_usec": 0,
+              "nr_periods": 109,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "transactions_per_publication": {
+            "8": 1,
+            "9": 18,
+            "10": 7
+          },
+          "deadlock_retries": 0,
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 1,
+              "total_seconds": 0.232903,
+              "maximum_seconds": 0.232903
+            },
+            "iceberg_mirror.b": {
+              "count": 1,
+              "total_seconds": 0.114204,
+              "maximum_seconds": 0.114204
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.244792,
+            "p95": 0.275958,
+            "p99": 0.28975,
+            "maximum": 0.394958
+          },
+          "final_rows_sha256": {
+            "a": "122ae5dd6676413ea52876e83a8c8171fb8ee15113c599d1dca9029fb43e8f04",
+            "b": "a4f452cfbd2d6f231efcadac37869eb3a2056014b6e881696c2927907051cb2c"
+          },
+          "final_observation": {
+            "offered": 240,
+            "published": 240,
+            "drained": true,
+            "confirmed_flush_lsn": "0/2825DB8",
+            "published_lsn": "0/2825DB8",
+            "replay_lsn": "0/2825DB8",
+            "restart_lsn": "0/2763570"
+          }
+        }
+      },
+      "identity_index": 2
+    },
+    "async-commit": {
+      "path": ".qualification/managed-latency-20261219-230442-769c6702/results.json",
+      "sha256": "3a0c2e726781182bf920b772c0eb9113652c838a05c2333a27f36f4c8a874fc3",
+      "status": "passed",
+      "settings": {
+        "transactions": 240,
+        "interval": 0.125,
+        "naptime": 20,
+        "single_request": true,
+        "archive_source_revision": "1102ca035aecdc3b92f1e7c698b9a5bf36a69b68",
+        "sample_seconds": 5,
+        "synchronous_commit": "off",
+        "maintenance": "on",
+        "order": [
+          "application",
+          "journaled",
+          "ordered",
+          "grouped"
+        ]
+      },
+      "arms": {
+        "application": {
+          "path": ".qualification/lake-push-probe-20261219-230442-c284cb28/results.json",
+          "sha256": "d2ca4df9cb3d827890fd0095e6dc7e2aedf987d01622d54166d6a3c28c0c556a",
+          "checks_passed": 15,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 2.028667,
+              "p95": 2.918416,
+              "p99": 3.026417,
+              "maximum": 3.741792
+            },
+            "backend_window_ms": {
+              "median": 0.6935,
+              "p95": 0.996,
+              "p99": 1.103,
+              "maximum": 1.206
+            },
+            "outside_window_ms": {
+              "median": 1.3594374999999999,
+              "p95": 1.914917,
+              "p99": 2.12075,
+              "maximum": 2.535792
+            },
+            "start_lag_ms": {
+              "median": 5.017875,
+              "p95": 5.0545,
+              "p99": 5.068542,
+              "maximum": 5.08675
+            }
+          },
+          "write_seconds": 29.882511417,
+          "achieved_transactions_per_second": 8.031453469585735,
+          "wal_generated_bytes": 1395552,
+          "sampled_peak_retained_wal_bytes": null,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 653396,
+              "user_usec": 478760,
+              "system_usec": 174635,
+              "nice_usec": 0,
+              "nr_periods": 259,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 315705,
+              "user_usec": 244429,
+              "system_usec": 71276,
+              "nice_usec": 0,
+              "nr_periods": 35,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.2515625,
+            "p95": 0.287083,
+            "p99": 0.287167,
+            "maximum": 0.396042
+          },
+          "final_rows_sha256": {
+            "a": "122ae5dd6676413ea52876e83a8c8171fb8ee15113c599d1dca9029fb43e8f04",
+            "b": "a4f452cfbd2d6f231efcadac37869eb3a2056014b6e881696c2927907051cb2c"
+          },
+          "final_observation": {
+            "offered": 240,
+            "published": null,
+            "drained": null,
+            "confirmed_flush_lsn": null,
+            "published_lsn": null,
+            "replay_lsn": null,
+            "restart_lsn": null
+          }
+        },
+        "journaled": {
+          "path": ".qualification/lake-push-probe-20261219-230534-0bed557c/results.json",
+          "sha256": "019e2e35232dbc1acfbba59973ff4fa7fe7a57934694ecae880a9a3c1b0c503e",
+          "checks_passed": 21,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 0.9015415,
+              "p95": 2.2835,
+              "p99": 2.714208,
+              "maximum": 4.92925
+            },
+            "backend_window_ms": {
+              "median": 0.197,
+              "p95": 0.729,
+              "p99": 0.854,
+              "maximum": 2.374
+            },
+            "outside_window_ms": {
+              "median": 0.695354,
+              "p95": 1.548084,
+              "p99": 2.143208,
+              "maximum": 2.62675
+            },
+            "start_lag_ms": {
+              "median": 4.8021455,
+              "p95": 5.036666,
+              "p99": 10.019625,
+              "maximum": 10.028125
+            }
+          },
+          "write_seconds": 29.880286458,
+          "achieved_transactions_per_second": 8.03205151119773,
+          "sampled_peak_backlog": 15,
+          "observed_publication_upper_bound_seconds": {
+            "median": 3.5459117920254357,
+            "p95": 5.945658833021298,
+            "p99": 6.446095374994911,
+            "maximum": 6.817480374942534
+          },
+          "observed_drain_seconds": 2.1121989170787856,
+          "wal_generated_bytes": 24408400,
+          "sampled_peak_retained_wal_bytes": 15873400,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 10886551,
+              "user_usec": 6406088,
+              "system_usec": 4480462,
+              "nice_usec": 0,
+              "nr_periods": 322,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 6146594,
+              "user_usec": 4318016,
+              "system_usec": 1828579,
+              "nice_usec": 0,
+              "nr_periods": 248,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 1,
+              "total_seconds": 0.413574,
+              "maximum_seconds": 0.413574
+            },
+            "iceberg_mirror.b": {
+              "count": 1,
+              "total_seconds": 1.161157,
+              "maximum_seconds": 1.161157
+            }
+          },
+          "journal_service": {
+            "reconnections": 0,
+            "total_failures": 0,
+            "publisher_cycles": 36
+          },
+          "select_one_before_ms": {
+            "median": 0.23975,
+            "p95": 0.270958,
+            "p99": 0.29025,
+            "maximum": 0.371084
+          },
+          "final_rows_sha256": {
+            "a": "122ae5dd6676413ea52876e83a8c8171fb8ee15113c599d1dca9029fb43e8f04",
+            "b": "a4f452cfbd2d6f231efcadac37869eb3a2056014b6e881696c2927907051cb2c"
+          },
+          "transactions_per_publication": {
+            "8": 1,
+            "7": 30,
+            "6": 3,
+            "4": 1
+          },
+          "final_observation": {
+            "offered": 240,
+            "published": 240,
+            "drained": true,
+            "confirmed_flush_lsn": "0/3B81638",
+            "published_lsn": "0/3B1ED98",
+            "replay_lsn": "0/3B81638",
+            "restart_lsn": "0/35D76A0"
+          }
+        },
+        "ordered": {
+          "path": ".qualification/lake-push-probe-20261219-230626-983d128f/results.json",
+          "sha256": "594937dfccbd61f0720e8bf2318cc9a4639d7c7863b37c0e9f5aae5cdab8a915",
+          "checks_passed": 28,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 1.0247705,
+              "p95": 2.792458,
+              "p99": 3.929625,
+              "maximum": 11.12825
+            },
+            "backend_window_ms": {
+              "median": 0.24,
+              "p95": 0.883,
+              "p99": 1.094,
+              "maximum": 1.148
+            },
+            "outside_window_ms": {
+              "median": 0.758791,
+              "p95": 1.908292,
+              "p99": 2.994625,
+              "maximum": 10.51225
+            },
+            "start_lag_ms": {
+              "median": 8.381604,
+              "p95": 10.03325,
+              "p99": 10.038667,
+              "maximum": 10.0725
+            }
+          },
+          "write_seconds": 29.885868417,
+          "achieved_transactions_per_second": 8.030551317808808,
+          "sampled_peak_backlog": 26,
+          "observed_publication_upper_bound_seconds": {
+            "median": 4.549823312496301,
+            "p95": 7.190413584001362,
+            "p99": 7.553062458988279,
+            "maximum": 7.803687084000558
+          },
+          "observed_drain_seconds": 2.333959290990606,
+          "wal_generated_bytes": 21056880,
+          "sampled_peak_retained_wal_bytes": 12716936,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 9110716,
+              "user_usec": 5559558,
+              "system_usec": 3551158,
+              "nice_usec": 0,
+              "nr_periods": 322,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 4998913,
+              "user_usec": 3565889,
+              "system_usec": 1433023,
+              "nice_usec": 0,
+              "nr_periods": 196,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "transactions_per_publication": {
+            "8": 1,
+            "12": 1,
+            "14": 1,
+            "15": 2,
+            "16": 1,
+            "17": 1,
+            "24": 1,
+            "20": 1,
+            "19": 2,
+            "18": 3,
+            "7": 1
+          },
+          "deadlock_retries": 0,
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 1,
+              "total_seconds": 2.13412,
+              "maximum_seconds": 2.13412
+            },
+            "iceberg_mirror.b": {
+              "count": 1,
+              "total_seconds": 0.120019,
+              "maximum_seconds": 0.120019
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.24512450000000002,
+            "p95": 0.269709,
+            "p99": 0.286709,
+            "maximum": 0.403208
+          },
+          "final_rows_sha256": {
+            "a": "122ae5dd6676413ea52876e83a8c8171fb8ee15113c599d1dca9029fb43e8f04",
+            "b": "a4f452cfbd2d6f231efcadac37869eb3a2056014b6e881696c2927907051cb2c"
+          },
+          "final_observation": {
+            "offered": 240,
+            "published": 240,
+            "drained": true,
+            "confirmed_flush_lsn": "0/3792C08",
+            "published_lsn": "0/3792C08",
+            "replay_lsn": "0/3792C08",
+            "restart_lsn": "0/32383E0"
+          }
+        },
+        "grouped": {
+          "path": ".qualification/lake-push-probe-20261219-230726-b9dd11b6/results.json",
+          "sha256": "392e566b34765a798813d7dcb5065c2d2e20bb11b3abffcd1d389e5adad91b05",
+          "checks_passed": 28,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 1.6879795,
+              "p95": 2.803375,
+              "p99": 3.091125,
+              "maximum": 3.273959
+            },
+            "backend_window_ms": {
+              "median": 0.469,
+              "p95": 0.928,
+              "p99": 1.056,
+              "maximum": 1.188
+            },
+            "outside_window_ms": {
+              "median": 1.1604165,
+              "p95": 1.956167,
+              "p99": 2.173458,
+              "maximum": 2.282
+            },
+            "start_lag_ms": {
+              "median": 7.955125,
+              "p95": 10.052792,
+              "p99": 10.083833,
+              "maximum": 10.090542
+            }
+          },
+          "write_seconds": 29.8829645,
+          "achieved_transactions_per_second": 8.031331697362221,
+          "sampled_peak_backlog": 10,
+          "observed_publication_upper_bound_seconds": {
+            "median": 3.120577791472897,
+            "p95": 5.437812500051223,
+            "p99": 5.825748750008643,
+            "maximum": 6.193368584034033
+          },
+          "observed_drain_seconds": 0.6676871669478714,
+          "wal_generated_bytes": 3766464,
+          "sampled_peak_retained_wal_bytes": 2030296,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 2920449,
+              "user_usec": 1734964,
+              "system_usec": 1185485,
+              "nice_usec": 0,
+              "nr_periods": 304,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 1708354,
+              "user_usec": 1225451,
+              "system_usec": 482904,
+              "nice_usec": 0,
+              "nr_periods": 113,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "transactions_per_publication": {
+            "8": 2,
+            "9": 16,
+            "10": 8
+          },
+          "deadlock_retries": 0,
+          "vacuum_events": {
+            "iceberg_mirror.a": {
+              "count": 1,
+              "total_seconds": 0.147319,
+              "maximum_seconds": 0.147319
+            },
+            "iceberg_mirror.b": {
+              "count": 1,
+              "total_seconds": 0.102646,
+              "maximum_seconds": 0.102646
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.24483300000000002,
+            "p95": 0.274208,
+            "p99": 0.277333,
+            "maximum": 0.3615
+          },
+          "final_rows_sha256": {
+            "a": "122ae5dd6676413ea52876e83a8c8171fb8ee15113c599d1dca9029fb43e8f04",
+            "b": "a4f452cfbd2d6f231efcadac37869eb3a2056014b6e881696c2927907051cb2c"
+          },
+          "final_observation": {
+            "offered": 240,
+            "published": 240,
+            "drained": true,
+            "confirmed_flush_lsn": "0/2826B08",
+            "published_lsn": "0/2826B08",
+            "replay_lsn": "0/2826B08",
+            "restart_lsn": "0/2746110"
+          }
+        }
+      },
+      "identity_index": 2
+    },
+    "maintenance-off": {
+      "path": ".qualification/managed-latency-20261219-230817-a5f50a93/results.json",
+      "sha256": "56cf8ab049ef9e87e88383aac4348c54370be2fcb3bf82ab4ef57f064adb8fb7",
+      "status": "passed",
+      "settings": {
+        "transactions": 240,
+        "interval": 0.125,
+        "naptime": 20,
+        "single_request": true,
+        "archive_source_revision": "1102ca035aecdc3b92f1e7c698b9a5bf36a69b68",
+        "sample_seconds": 5,
+        "synchronous_commit": "on",
+        "maintenance": "off",
+        "order": [
+          "application",
+          "journaled",
+          "ordered",
+          "grouped"
+        ]
+      },
+      "arms": {
+        "application": {
+          "path": ".qualification/lake-push-probe-20261219-230817-b5dbd281/results.json",
+          "sha256": "2f8ebba9218acfe77a0ff05c5691913dd64c79371cc8baefa56abe2940f81163",
+          "checks_passed": 15,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 2.9849585000000003,
+              "p95": 4.13475,
+              "p99": 4.509416,
+              "maximum": 5.227083
+            },
+            "backend_window_ms": {
+              "median": 1.5550000000000002,
+              "p95": 2.17,
+              "p99": 2.352,
+              "maximum": 3.551
+            },
+            "outside_window_ms": {
+              "median": 1.4197294999999999,
+              "p95": 2.059375,
+              "p99": 2.216583,
+              "maximum": 2.497083
+            },
+            "start_lag_ms": {
+              "median": 8.795313,
+              "p95": 10.038584,
+              "p99": 10.063917,
+              "maximum": 10.098417
+            }
+          },
+          "write_seconds": 29.882674959,
+          "achieved_transactions_per_second": 8.031409515021256,
+          "wal_generated_bytes": 1395552,
+          "sampled_peak_retained_wal_bytes": null,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 703327,
+              "user_usec": 514328,
+              "system_usec": 189000,
+              "nice_usec": 0,
+              "nr_periods": 278,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 312853,
+              "user_usec": 236082,
+              "system_usec": 76770,
+              "nice_usec": 0,
+              "nr_periods": 35,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "select_one_before_ms": {
+            "median": 0.2518335,
+            "p95": 0.286375,
+            "p99": 0.292084,
+            "maximum": 0.413041
+          },
+          "final_rows_sha256": {
+            "a": "122ae5dd6676413ea52876e83a8c8171fb8ee15113c599d1dca9029fb43e8f04",
+            "b": "a4f452cfbd2d6f231efcadac37869eb3a2056014b6e881696c2927907051cb2c"
+          },
+          "final_observation": {
+            "offered": 240,
+            "published": null,
+            "drained": null,
+            "confirmed_flush_lsn": null,
+            "published_lsn": null,
+            "replay_lsn": null,
+            "restart_lsn": null
+          }
+        },
+        "journaled": {
+          "path": ".qualification/lake-push-probe-20261219-230910-448359be/results.json",
+          "sha256": "3322376a9d964d3c00252370f2c59cced642c9e3a02a1a0e1f4b8b3cfd593dce",
+          "checks_passed": 21,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 1.0984790000000002,
+              "p95": 2.665292,
+              "p99": 3.471375,
+              "maximum": 4.602
+            },
+            "backend_window_ms": {
+              "median": 0.3755,
+              "p95": 1.384,
+              "p99": 1.823,
+              "maximum": 2.308
+            },
+            "outside_window_ms": {
+              "median": 0.7038960000000001,
+              "p95": 1.453167,
+              "p99": 1.708375,
+              "maximum": 2.294
+            },
+            "start_lag_ms": {
+              "median": 6.875417,
+              "p95": 10.033792,
+              "p99": 10.053334,
+              "maximum": 10.099667
+            }
+          },
+          "write_seconds": 29.885333,
+          "achieved_transactions_per_second": 8.0306951908483,
+          "sampled_peak_backlog": 11,
+          "observed_publication_upper_bound_seconds": {
+            "median": 3.3007153744692914,
+            "p95": 5.692040374968201,
+            "p99": 6.050959333078936,
+            "maximum": 6.285005541052669
+          },
+          "observed_drain_seconds": 2.1224607499316335,
+          "wal_generated_bytes": 24454384,
+          "sampled_peak_retained_wal_bytes": 10234464,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 11919231,
+              "user_usec": 7450487,
+              "system_usec": 4468744,
+              "nice_usec": 0,
+              "nr_periods": 323,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 6417273,
+              "user_usec": 4425194,
+              "system_usec": 1992079,
+              "nice_usec": 0,
+              "nr_periods": 256,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "vacuum_events": [],
+          "journal_service": {
+            "reconnections": 0,
+            "total_failures": 0,
+            "publisher_cycles": 36
+          },
+          "select_one_before_ms": {
+            "median": 0.247667,
+            "p95": 0.279417,
+            "p99": 0.296958,
+            "maximum": 0.384791
+          },
+          "final_rows_sha256": {
+            "a": "122ae5dd6676413ea52876e83a8c8171fb8ee15113c599d1dca9029fb43e8f04",
+            "b": "a4f452cfbd2d6f231efcadac37869eb3a2056014b6e881696c2927907051cb2c"
+          },
+          "transactions_per_publication": {
+            "8": 1,
+            "7": 32,
+            "6": 1,
+            "2": 1
+          },
+          "final_observation": {
+            "offered": 240,
+            "published": 240,
+            "drained": true,
+            "confirmed_flush_lsn": "0/3B8CC10",
+            "published_lsn": "0/3B52BC0",
+            "replay_lsn": "0/3B8CC10",
+            "restart_lsn": "0/3531FF0"
+          }
+        },
+        "ordered": {
+          "path": ".qualification/lake-push-probe-20261219-231002-b6d33898/results.json",
+          "sha256": "1fe220363e47b5d95f2f7a0ed06770e558fd374d4bf3d460067e5adfa5ac1e93",
+          "checks_passed": 28,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 1.322646,
+              "p95": 3.45175,
+              "p99": 4.15475,
+              "maximum": 28.466
+            },
+            "backend_window_ms": {
+              "median": 0.513,
+              "p95": 1.761,
+              "p99": 2.156,
+              "maximum": 27.559
+            },
+            "outside_window_ms": {
+              "median": 0.7608125,
+              "p95": 1.761292,
+              "p99": 1.987083,
+              "maximum": 2.552083
+            },
+            "start_lag_ms": {
+              "median": 6.6613545,
+              "p95": 10.031834,
+              "p99": 10.0415,
+              "maximum": 10.064459
+            }
+          },
+          "write_seconds": 29.881277,
+          "achieved_transactions_per_second": 8.031785254693098,
+          "sampled_peak_backlog": 25,
+          "observed_publication_upper_bound_seconds": {
+            "median": 4.4889975834521465,
+            "p95": 7.175253959023394,
+            "p99": 7.562879916979,
+            "maximum": 7.940641707973555
+          },
+          "observed_drain_seconds": 2.3237810839200392,
+          "wal_generated_bytes": 20821320,
+          "sampled_peak_retained_wal_bytes": 17708232,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 9385892,
+              "user_usec": 5963129,
+              "system_usec": 3422764,
+              "nice_usec": 0,
+              "nr_periods": 324,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 4989404,
+              "user_usec": 3675520,
+              "system_usec": 1313884,
+              "nice_usec": 0,
+              "nr_periods": 197,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "transactions_per_publication": {
+            "8": 1,
+            "12": 1,
+            "14": 1,
+            "15": 2,
+            "16": 4,
+            "17": 3,
+            "18": 2,
+            "19": 1,
+            "6": 1
+          },
+          "deadlock_retries": 0,
+          "vacuum_events": [],
+          "select_one_before_ms": {
+            "median": 0.4148755,
+            "p95": 0.545084,
+            "p99": 0.789875,
+            "maximum": 0.792583
+          },
+          "final_rows_sha256": {
+            "a": "122ae5dd6676413ea52876e83a8c8171fb8ee15113c599d1dca9029fb43e8f04",
+            "b": "a4f452cfbd2d6f231efcadac37869eb3a2056014b6e881696c2927907051cb2c"
+          },
+          "final_observation": {
+            "offered": 240,
+            "published": 240,
+            "drained": true,
+            "confirmed_flush_lsn": "0/373B600",
+            "published_lsn": "0/373B600",
+            "replay_lsn": "0/373B600",
+            "restart_lsn": "0/279DB60"
+          }
+        },
+        "grouped": {
+          "path": ".qualification/lake-push-probe-20261219-231102-7f2e47d2/results.json",
+          "sha256": "1ccb9fc3698d87f0e06dec0b3de348b7994e26d79fe5c50d9b6ef46ad93db583",
+          "checks_passed": 28,
+          "failed_checks": [],
+          "status": "passed",
+          "cleanup_returncode": 0,
+          "latency": {
+            "client_ms": {
+              "median": 2.1376045,
+              "p95": 3.490583,
+              "p99": 4.378542,
+              "maximum": 5.281834
+            },
+            "backend_window_ms": {
+              "median": 0.97,
+              "p95": 1.824,
+              "p99": 2.46,
+              "maximum": 3.32
+            },
+            "outside_window_ms": {
+              "median": 1.1346875,
+              "p95": 1.93825,
+              "p99": 2.243542,
+              "maximum": 3.514625
+            },
+            "start_lag_ms": {
+              "median": 5.3603955,
+              "p95": 10.038708,
+              "p99": 10.065167,
+              "maximum": 10.07525
+            }
+          },
+          "write_seconds": 29.886032917,
+          "achieved_transactions_per_second": 8.030507115699567,
+          "sampled_peak_backlog": 9,
+          "observed_publication_upper_bound_seconds": {
+            "median": 2.9307867084862664,
+            "p95": 5.295453249942511,
+            "p99": 5.676711624953896,
+            "maximum": 6.048449374968186
+          },
+          "observed_drain_seconds": 1.2958277500001714,
+          "wal_generated_bytes": 3708336,
+          "sampled_peak_retained_wal_bytes": 1978784,
+          "cpu_stat_delta": {
+            "postgres": {
+              "usage_usec": 3206700,
+              "user_usec": 2007104,
+              "system_usec": 1199596,
+              "nice_usec": 0,
+              "nr_periods": 308,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            },
+            "pgduck": {
+              "usage_usec": 1947273,
+              "user_usec": 1327528,
+              "system_usec": 619744,
+              "nice_usec": 0,
+              "nr_periods": 118,
+              "nr_throttled": 0,
+              "throttled_usec": 0,
+              "nr_bursts": 0,
+              "burst_usec": 0
+            }
+          },
+          "transactions_per_publication": {
+            "8": 1,
+            "9": 10,
+            "10": 14,
+            "2": 1
+          },
+          "deadlock_retries": 0,
+          "vacuum_events": [],
+          "select_one_before_ms": {
+            "median": 0.23625,
+            "p95": 0.270042,
+            "p99": 0.28575,
+            "maximum": 0.383916
+          },
+          "final_rows_sha256": {
+            "a": "122ae5dd6676413ea52876e83a8c8171fb8ee15113c599d1dca9029fb43e8f04",
+            "b": "a4f452cfbd2d6f231efcadac37869eb3a2056014b6e881696c2927907051cb2c"
+          },
+          "final_observation": {
+            "offered": 240,
+            "published": 240,
+            "drained": true,
+            "confirmed_flush_lsn": "0/2815C88",
+            "published_lsn": "0/2815C88",
+            "replay_lsn": "0/2815C88",
+            "restart_lsn": "0/2718AE8"
+          }
+        }
+      },
+      "identity_index": 2
+    }
+  },
+  "identities": [
+    {
+      "source_commit": "1102ca035aecdc3b92f1e7c698b9a5bf36a69b68",
+      "archive_source_revision": "1102ca035aecdc3b92f1e7c698b9a5bf36a69b68",
+      "archive_sha256": "1d8a7ba60998e3fa8abd69d40266ba5fd30ea0c8e47c6044e56bc651f4e1ff66",
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": {
+          "reference": "lake-local-iceberg:m1-native-a4fc1d5",
+          "id": "sha256:08fcf26c771d16dac420434856d231a08653b9b5ad1aa1e5a48537f40ef15d95",
+          "architecture": "arm64",
+          "digests": [
+            "lake-local-iceberg@sha256:08fcf26c771d16dac420434856d231a08653b9b5ad1aa1e5a48537f40ef15d95"
+          ]
+        },
+        "PUSH_STORAGE_IMAGE": {
+          "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+          "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+          "architecture": "arm64",
+          "digests": [
+            "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+          ]
+        },
+        "PUSH_STORAGE_INIT_IMAGE": {
+          "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+          "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+          "architecture": "arm64",
+          "digests": [
+            "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+          ]
+        }
+      },
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "postgresql_version": "18.6 (Debian 18.6-1.pgdg12+2)",
+      "installed_native_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct.real",
+        "ce80ad02b2e025dc70d00354a7b52570dd0ff50cbabb6ebc7369ccae0b556740  /usr/local/bin/lake-replication-direct-init"
+      ],
+      "installed_journal_binary_sha256": [
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "eaefe60286e67f44debe0e4a502c5db93d36ab8f4f2abf41df6acb2da88315d5  /usr/local/bin/lake-replication-supervisor"
+      ],
+      "native_runtime_library_sha256": [
+        "a389330c196ff3e314bd0f2db73e65f435411cbf6ed36b4520974f5050cc38d4  /usr/lib/postgresql/18/lib/pg_lake.so",
+        "9978153e18af2d8f878ef25a120fee083d82e8680059feaa245f4939ba15c311  /usr/lib/postgresql/18/lib/pg_lake_copy.so",
+        "7c7b882c27c91382117bfc4bf4d43167878dfc7879a5f8846c38d75a34374380  /usr/lib/postgresql/18/lib/pg_lake_engine.so",
+        "9f50d2821ee197d3b8b275d9ed2376b024370ce051162682ddde72b945527ea4  /usr/lib/postgresql/18/lib/pg_lake_iceberg.so",
+        "3ee74ab3e71c025fd09715ea7f90d1656dc24f6080a321086a5d42d4de515fc8  /usr/lib/postgresql/18/lib/pg_lake_table.so"
+      ],
+      "host": {
+        "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+        "python": "3.14.7",
+        "docker": "{\"Client\":{\"Version\":\"29.6.1\",\"ApiVersion\":\"1.55\",\"DefaultAPIVersion\":\"1.55\",\"GitCommit\":\"8900f1d\",\"GoVersion\":\"go1.26.4\",\"Os\":\"darwin\",\"Arch\":\"arm64\",\"BuildTime\":\"Fri Jun 26 11:39:35 2026\",\"Context\":\"desktop-linux\"},\"Server\":{\"Platform\":{\"Name\":\"Docker Desktop 4.81.0 (232925)\"},\"Version\":\"29.6.1\",\"ApiVersion\":\"1.55\",\"MinAPIVersion\":\"1.40\",\"Os\":\"linux\",\"Arch\":\"arm64\",\"Components\":[{\"Name\":\"Engine\",\"Version\":\"29.6.1\",\"Details\":{\"ApiVersion\":\"1.55\",\"Arch\":\"arm64\",\"BuildTime\":\"Fri Jun 26 11:39:58 2026\",\"Experimental\":\"false\",\"GitCommit\":\"8ec5ab3\",\"GoVersion\":\"go1.26.4\",\"KernelVersion\":\"6.12.76-linuxkit\",\"MinAPIVersion\":\"1.40\",\"Module\":\"github.com/moby/moby/v2\",\"ModuleVersion\":\"v2.0.0+unknown\",\"Os\":\"linux\"}},{\"Name\":\"containerd\",\"Version\":\"v2.2.5\",\"Details\":{\"GitCommit\":\"e53c7c1516c3b2bff98eb76f1f4117477e6f4e66\"}},{\"Name\":\"runc\",\"Version\":\"1.3.6\",\"Details\":{\"GitCommit\":\"v1.3.6-0-g491b69ba\"}},{\"Name\":\"docker-init\",\"Version\":\"0.19.0\",\"Details\":{\"GitCommit\":\"de40ad0\"}}],\"GitCommit\":\"8ec5ab3\",\"GoVersion\":\"go1.26.4\",\"KernelVersion\":\"6.12.76-linuxkit\",\"BuildTime\":\"2026-06-26T11:39:58.000000000+00:00\"}}",
+        "vm": "18 CPUs; 8319213568 bytes; 6.12.76-linuxkit; aarch64"
+      },
+      "tracked_worktree_diff_sha256": "ab6e360fc52d964198700780b8f3fa175aa4cb5f1d71bb46946e7738515ff340",
+      "fixture_sha256": "73999f59739eaaa7a8dc2084c6a7791b648d878036158255b3ff416a9dbb8484"
+    },
+    {
+      "source_commit": "1102ca035aecdc3b92f1e7c698b9a5bf36a69b68",
+      "archive_source_revision": "1102ca035aecdc3b92f1e7c698b9a5bf36a69b68",
+      "archive_sha256": "1d8a7ba60998e3fa8abd69d40266ba5fd30ea0c8e47c6044e56bc651f4e1ff66",
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": {
+          "reference": "lake-local-iceberg:m1-native-a4fc1d5",
+          "id": "sha256:08fcf26c771d16dac420434856d231a08653b9b5ad1aa1e5a48537f40ef15d95",
+          "architecture": "arm64",
+          "digests": [
+            "lake-local-iceberg@sha256:08fcf26c771d16dac420434856d231a08653b9b5ad1aa1e5a48537f40ef15d95"
+          ]
+        },
+        "PUSH_STORAGE_IMAGE": {
+          "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+          "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+          "architecture": "arm64",
+          "digests": [
+            "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+          ]
+        },
+        "PUSH_STORAGE_INIT_IMAGE": {
+          "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+          "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+          "architecture": "arm64",
+          "digests": [
+            "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+          ]
+        }
+      },
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "postgresql_version": "18.6 (Debian 18.6-1.pgdg12+2)",
+      "installed_native_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct.real",
+        "ce80ad02b2e025dc70d00354a7b52570dd0ff50cbabb6ebc7369ccae0b556740  /usr/local/bin/lake-replication-direct-init"
+      ],
+      "installed_journal_binary_sha256": [
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "eaefe60286e67f44debe0e4a502c5db93d36ab8f4f2abf41df6acb2da88315d5  /usr/local/bin/lake-replication-supervisor"
+      ],
+      "native_runtime_library_sha256": [
+        "a389330c196ff3e314bd0f2db73e65f435411cbf6ed36b4520974f5050cc38d4  /usr/lib/postgresql/18/lib/pg_lake.so",
+        "9978153e18af2d8f878ef25a120fee083d82e8680059feaa245f4939ba15c311  /usr/lib/postgresql/18/lib/pg_lake_copy.so",
+        "7c7b882c27c91382117bfc4bf4d43167878dfc7879a5f8846c38d75a34374380  /usr/lib/postgresql/18/lib/pg_lake_engine.so",
+        "9f50d2821ee197d3b8b275d9ed2376b024370ce051162682ddde72b945527ea4  /usr/lib/postgresql/18/lib/pg_lake_iceberg.so",
+        "3ee74ab3e71c025fd09715ea7f90d1656dc24f6080a321086a5d42d4de515fc8  /usr/lib/postgresql/18/lib/pg_lake_table.so"
+      ],
+      "host": {
+        "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+        "python": "3.14.7",
+        "docker": "{\"Client\":{\"Version\":\"29.6.1\",\"ApiVersion\":\"1.55\",\"DefaultAPIVersion\":\"1.55\",\"GitCommit\":\"8900f1d\",\"GoVersion\":\"go1.26.4\",\"Os\":\"darwin\",\"Arch\":\"arm64\",\"BuildTime\":\"Fri Jun 26 11:39:35 2026\",\"Context\":\"desktop-linux\"},\"Server\":{\"Platform\":{\"Name\":\"Docker Desktop 4.81.0 (232925)\"},\"Version\":\"29.6.1\",\"ApiVersion\":\"1.55\",\"MinAPIVersion\":\"1.40\",\"Os\":\"linux\",\"Arch\":\"arm64\",\"Components\":[{\"Name\":\"Engine\",\"Version\":\"29.6.1\",\"Details\":{\"ApiVersion\":\"1.55\",\"Arch\":\"arm64\",\"BuildTime\":\"Fri Jun 26 11:39:58 2026\",\"Experimental\":\"false\",\"GitCommit\":\"8ec5ab3\",\"GoVersion\":\"go1.26.4\",\"KernelVersion\":\"6.12.76-linuxkit\",\"MinAPIVersion\":\"1.40\",\"Module\":\"github.com/moby/moby/v2\",\"ModuleVersion\":\"v2.0.0+unknown\",\"Os\":\"linux\"}},{\"Name\":\"containerd\",\"Version\":\"v2.2.5\",\"Details\":{\"GitCommit\":\"e53c7c1516c3b2bff98eb76f1f4117477e6f4e66\"}},{\"Name\":\"runc\",\"Version\":\"1.3.6\",\"Details\":{\"GitCommit\":\"v1.3.6-0-g491b69ba\"}},{\"Name\":\"docker-init\",\"Version\":\"0.19.0\",\"Details\":{\"GitCommit\":\"de40ad0\"}}],\"GitCommit\":\"8ec5ab3\",\"GoVersion\":\"go1.26.4\",\"KernelVersion\":\"6.12.76-linuxkit\",\"BuildTime\":\"2026-06-26T11:39:58.000000000+00:00\"}}",
+        "vm": "18 CPUs; 8319213568 bytes; 6.12.76-linuxkit; aarch64"
+      },
+      "tracked_worktree_diff_sha256": "8b3c21330320c9907877e31a45b810906d311400ba0b504bd64d542c4cd95709",
+      "fixture_sha256": "4fca9ae504ace05f28164c010104c7665b3fd18c0e7ca467c80b986013c65c11"
+    },
+    {
+      "source_commit": "973a60ca54d002826056717ff51f9803cb1b47a5",
+      "archive_source_revision": "1102ca035aecdc3b92f1e7c698b9a5bf36a69b68",
+      "archive_sha256": "1d8a7ba60998e3fa8abd69d40266ba5fd30ea0c8e47c6044e56bc651f4e1ff66",
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": {
+          "reference": "lake-local-iceberg:m1-native-a4fc1d5",
+          "id": "sha256:08fcf26c771d16dac420434856d231a08653b9b5ad1aa1e5a48537f40ef15d95",
+          "architecture": "arm64",
+          "digests": [
+            "lake-local-iceberg@sha256:08fcf26c771d16dac420434856d231a08653b9b5ad1aa1e5a48537f40ef15d95"
+          ]
+        },
+        "PUSH_STORAGE_IMAGE": {
+          "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+          "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+          "architecture": "arm64",
+          "digests": [
+            "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+          ]
+        },
+        "PUSH_STORAGE_INIT_IMAGE": {
+          "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+          "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+          "architecture": "arm64",
+          "digests": [
+            "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+          ]
+        }
+      },
+      "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+      "postgresql_version": "18.6 (Debian 18.6-1.pgdg12+2)",
+      "installed_native_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct.real",
+        "ce80ad02b2e025dc70d00354a7b52570dd0ff50cbabb6ebc7369ccae0b556740  /usr/local/bin/lake-replication-direct-init"
+      ],
+      "installed_journal_binary_sha256": [
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "eaefe60286e67f44debe0e4a502c5db93d36ab8f4f2abf41df6acb2da88315d5  /usr/local/bin/lake-replication-supervisor"
+      ],
+      "native_runtime_library_sha256": [
+        "a389330c196ff3e314bd0f2db73e65f435411cbf6ed36b4520974f5050cc38d4  /usr/lib/postgresql/18/lib/pg_lake.so",
+        "9978153e18af2d8f878ef25a120fee083d82e8680059feaa245f4939ba15c311  /usr/lib/postgresql/18/lib/pg_lake_copy.so",
+        "7c7b882c27c91382117bfc4bf4d43167878dfc7879a5f8846c38d75a34374380  /usr/lib/postgresql/18/lib/pg_lake_engine.so",
+        "9f50d2821ee197d3b8b275d9ed2376b024370ce051162682ddde72b945527ea4  /usr/lib/postgresql/18/lib/pg_lake_iceberg.so",
+        "3ee74ab3e71c025fd09715ea7f90d1656dc24f6080a321086a5d42d4de515fc8  /usr/lib/postgresql/18/lib/pg_lake_table.so"
+      ],
+      "host": {
+        "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+        "python": "3.14.7",
+        "docker": "{\"Client\":{\"Version\":\"29.6.1\",\"ApiVersion\":\"1.55\",\"DefaultAPIVersion\":\"1.55\",\"GitCommit\":\"8900f1d\",\"GoVersion\":\"go1.26.4\",\"Os\":\"darwin\",\"Arch\":\"arm64\",\"BuildTime\":\"Fri Jun 26 11:39:35 2026\",\"Context\":\"desktop-linux\"},\"Server\":{\"Platform\":{\"Name\":\"Docker Desktop 4.81.0 (232925)\"},\"Version\":\"29.6.1\",\"ApiVersion\":\"1.55\",\"MinAPIVersion\":\"1.40\",\"Os\":\"linux\",\"Arch\":\"arm64\",\"Components\":[{\"Name\":\"Engine\",\"Version\":\"29.6.1\",\"Details\":{\"ApiVersion\":\"1.55\",\"Arch\":\"arm64\",\"BuildTime\":\"Fri Jun 26 11:39:58 2026\",\"Experimental\":\"false\",\"GitCommit\":\"8ec5ab3\",\"GoVersion\":\"go1.26.4\",\"KernelVersion\":\"6.12.76-linuxkit\",\"MinAPIVersion\":\"1.40\",\"Module\":\"github.com/moby/moby/v2\",\"ModuleVersion\":\"v2.0.0+unknown\",\"Os\":\"linux\"}},{\"Name\":\"containerd\",\"Version\":\"v2.2.5\",\"Details\":{\"GitCommit\":\"e53c7c1516c3b2bff98eb76f1f4117477e6f4e66\"}},{\"Name\":\"runc\",\"Version\":\"1.3.6\",\"Details\":{\"GitCommit\":\"v1.3.6-0-g491b69ba\"}},{\"Name\":\"docker-init\",\"Version\":\"0.19.0\",\"Details\":{\"GitCommit\":\"de40ad0\"}}],\"GitCommit\":\"8ec5ab3\",\"GoVersion\":\"go1.26.4\",\"KernelVersion\":\"6.12.76-linuxkit\",\"BuildTime\":\"2026-06-26T11:39:58.000000000+00:00\"}}",
+        "vm": "18 CPUs; 8319213568 bytes; 6.12.76-linuxkit; aarch64"
+      },
+      "tracked_worktree_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fixture_sha256": "4fca9ae504ace05f28164c010104c7665b3fd18c0e7ca467c80b986013c65c11"
+    }
+  ]
+}

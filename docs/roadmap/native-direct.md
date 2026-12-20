@@ -142,11 +142,15 @@ The first increment targets fresh managed native subscriptions on one primary an
 
   The [ordinary and streamed outage regressions](../qualification/native-direct-followup.md#storage-outage-and-invalidated-wal-on-13d2c3a) passed with an explicit worker restart after storage recovery and a fresh snapshot after slot invalidation. The [first signed M3 increment on b5da589](../qualification/native-m3-b5da589.md) passed 82 assertions across nine installed fixtures, including concurrent admission, oversized transaction recovery and both slot-loss cases. Aggregate WAL, copy and spill budgets, prolonged outages, contention and headroom remain open.
 
+  The next candidate adds [cluster WAL observation, snapshot admission and explicit recovery](../guides/native-pressure.md). The [managed spill design](../design/native-streaming-spill.md) remains a prerequisite for enabling streaming. Validate protections together on the installed candidate before closing N10.
+
 ### Pilot capacity and operations
 
 - [ ] **N11 · Decide pilot capacity** (B, N6 + N10). Freeze the integrated runtime. Compare application-only, journaled and direct modes with matched inputs and batching policies. Report realized batches and all N6 metrics. Repeat the [one-hour reader fixture](../performance/wal-direct-selective-repeat.md#corrected-reader-soak-consistent-reads-failed-drain) at the original caps with maintenance enabled. Require all 28,800 transactions at 8/s within the unchanged 90-second drain, exact final rows, consistent readers, no OOM and bounded recovery. This is a proposed pilot gate for that fixture only. Keep failures visible and rerun after fixes. Record separate limits for wider rows, large transactions and aged mirrors.
 
   The [installed managed runner](../../tests/local_iceberg/managed_reader_soak.py) preserves the original reader query, cadence, offered workload, maintenance and resource caps. A 320-transaction grouped preflight passed. The pinned base runtime still reproduces the known READ COMMITTED split read in a native-only control. Validate the guarded statement-snapshot overlay and repeat full installed regressions before starting the one-hour run.
+
+  The [four-mode latency diagnostics](../performance/managed-application-latency.md) passed both smoke protocols and the short controls. The grouped median remained higher in the short controls, with sustained counterbalanced runs required for attribution.
 
 - [ ] **N12 · Run the managed pilot** (D and integrator, N11 and all prior tasks). Publish an operator runbook and a pinned opt-in pilot build with explicit constraints. Demonstrate clean installation, upgrades with existing journal subscriptions, monitored replication, credential rotation, controlled rebuild and rollback. Rehearse the recovery procedure from the runbook. Record the candidate decision, remaining restrictions and rollback trigger. Leave the default package unchanged.
 

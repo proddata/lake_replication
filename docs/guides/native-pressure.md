@@ -90,4 +90,4 @@ Each reservation uses the current PostgreSQL table sizes, including TOAST. This 
 
 ### Managed streaming prerequisites
 
-The prototype writes decoded fragments to disposable spill files and replays from retained WAL. Before enabling this path in managed subscriptions, bind spill capacity to a private worker-owned directory and an identified filesystem. Reserve per-subscription and aggregate bytes before writing each fragment, and require measured free-space headroom on that filesystem. Account for files retained by a failed worker until cleanup verifies their removal. Bound cleanup to owned files for an obsolete generation and reconcile those files after worker or supervisor crashes. A partial write, reservation failure or replay validation failure must preserve the durable replay floor. The installed managed path continues to use non-streamed capture.
+The installed managed path uses non-streamed capture. The [spill reservation design](../design/native-streaming-spill.md) specifies per-subscription and filesystem limits, measured headroom, crash reconciliation and replay from the durable floor for future managed streaming.
