@@ -4,7 +4,10 @@ import hashlib
 import os
 from pathlib import Path
 import sys
+import tarfile
 
+from managed_runtime import (PROJECTION_MANIFEST, candidate_image, installed_library_hashes,
+                             verify_candidate, verify_reader_runtime, verify_running_image)
 from probe import LocalIcebergProbe
 
 
@@ -12,9 +15,21 @@ class ManagedNative(LocalIcebergProbe):
     def __init__(self):
         super().__init__()
         self.archive = Path(os.environ['LAKE_MANAGED_NATIVE_ARCHIVE']).resolve(strict=True)
+        self.candidate_image = candidate_image()
         with self.archive.open('rb') as bundle:
             archive_hash = hashlib.file_digest(bundle, 'sha256').hexdigest()
         self.evidence.update(scope=__doc__, highest_step='fixture initialized', archive_sha256=archive_hash)
+
+    def provenance(self):
+        super().provenance()
+        if self.candidate_image:
+            with tarfile.open(self.archive, 'r:gz') as bundle:
+                revision, = [entry for entry in bundle.getmembers() if entry.name.endswith('/SOURCE_REVISION')]
+                with bundle.extractfile(revision) as source:
+                    self.evidence['archive_source_revision'] = source.read().decode().strip()
+            self.check('installed archive source revision matches fixture source',
+                       self.evidence['archive_source_revision'], self.evidence['source_commit'])
+            verify_candidate(self, self.candidate_image)
 
     def step(self, name, action):
         self.evidence['failing_step'] = name
@@ -30,6 +45,9 @@ class ManagedNative(LocalIcebergProbe):
                    for line in logs.splitlines())
 
     def install(self):
+        if self.candidate_image:
+            verify_running_image(self, self.candidate_image)
+            verify_reader_runtime(self, installed_library_hashes(self), PROJECTION_MANIFEST)
         self.command(self.compose + ['cp', str(self.archive), 'postgres:/tmp/native-bundle.tar.gz'])
         self.evidence['installed_archive_binary_sha256'] = self.command(
             self.compose + ['exec', '-T', '-u', 'root', 'postgres', 'sh', '-ec', '''

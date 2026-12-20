@@ -6,6 +6,8 @@ import sys
 import tarfile
 
 from managed_native import ManagedNative
+from managed_runtime import (configure_ordered_projection, library_hashes, verify_projection_setting,
+                             verify_reader_runtime)
 from probe import ROOT
 from session import Session
 
@@ -20,12 +22,13 @@ def rows_query(schema=''):
 class PilotRehearsal(ManagedNative):
     def provenance(self):
         super().provenance()
-        with tarfile.open(self.archive) as bundle:
-            revision, = [name for name in bundle.getnames() if name.endswith('/SOURCE_REVISION')]
-            with bundle.extractfile(revision) as entry:
-                self.evidence['archive_source_revision'] = entry.read().decode().strip()
-        self.check('archive identifies the fixture base source revision',
-                   self.evidence['archive_source_revision'], self.evidence['source_commit'])
+        if not self.candidate_image:
+            with tarfile.open(self.archive) as bundle:
+                revision, = [name for name in bundle.getnames() if name.endswith('/SOURCE_REVISION')]
+                with bundle.extractfile(revision) as entry:
+                    self.evidence['archive_source_revision'] = entry.read().decode().strip()
+            self.check('archive identifies the fixture base source revision',
+                       self.evidence['archive_source_revision'], self.evidence['source_commit'])
         self.evidence['pg_lake_revision'] = self.command(
             ['git', '-C', str(ROOT), 'rev-parse', 'HEAD:vendor/pg_lake']).stdout.strip()
 
@@ -39,6 +42,8 @@ class PilotRehearsal(ManagedNative):
         self.sql('''CREATE ROLE native_worker LOGIN;
             GRANT SELECT ON a,b TO native_worker;
             CREATE SCHEMA native_mirror;''')
+        if self.candidate_image:
+            configure_ordered_projection(self, enable=True)
         self.command(self.compose + ['exec', '-T', '-u', 'postgres', 'postgres', 'sh', '-ec',
                                     'umask 077; cat > /tmp/managed-native.env'],
                      input=chr(10).join(('LAKE_DESTINATION_USER=native_worker',
@@ -75,18 +80,12 @@ class PilotRehearsal(ManagedNative):
 
     def verify_reader_runtime(self):
         self.evidence['postgresql_version'] = self.value('SHOW server_version')
-        marker = json.loads(self.command(self.compose + ['exec', '-T', 'postgres', 'sh', '-ec',
-            'cat "$(pg_config --sharedir)/pg_lake/lake-replication-patchset.json"']).stdout)
-        libraries = dict(line.split()[::-1] for line in self.command(self.compose + [
-            'exec', '-T', 'postgres', 'sh', '-ec',
-            'cd "$(pg_config --pkglibdir)" && sha256sum pg_lake*.so']).stdout.splitlines())
-        self.evidence.update(reader_runtime=marker, runtime_library_sha256=libraries)
-        manifest = json.loads((ROOT / 'deploy/pg_lake/patchset.json').read_text())
-        self.check('installed runtime has the pinned reader prerequisite',
-                   [marker['patchset'], marker['upstream_revision'], marker['patch_sha256']],
-                   [manifest['patchset'], self.evidence['pg_lake_revision'], manifest['patch_sha256']])
-        self.check('installed libraries match the prerequisite marker',
-                   {name: libraries[f'{name}.so'] for name in marker['libraries']}, marker['libraries'])
+        lines = self.command(self.compose + ['exec', '-T', 'postgres', 'sh', '-ec',
+            'cd "$(pg_config --pkglibdir)" && sha256sum pg_lake*.so']).stdout.splitlines()
+        libraries = library_hashes(lines)
+        self.evidence['runtime_library_sha256'] = {f'{name}.so': digest for name, digest in libraries.items()}
+        self.evidence['reader_runtime'] = (self.evidence['reader_snapshot_runtime'] if self.candidate_image else
+                                           verify_reader_runtime(self, libraries))
 
     def subscription_id(self, name):
         return int(self.value(f"SELECT subscription_id FROM lake_replication.subscriptions "
@@ -124,7 +123,14 @@ class PilotRehearsal(ManagedNative):
     def open_reader(self):
         args = self.sql_args()
         args[args.index('-U') + 1] = 'pilot_reader'
-        return Session(args)
+        reader = Session(args)
+        try:
+            if self.candidate_image:
+                verify_projection_setting(self, reader, 'pilot_reader', 'off')
+            return reader
+        except Exception:
+            reader.close()
+            raise
 
     def verify_route(self, phase, reader, schema, expected):
         identity = json.loads(reader.query('''SELECT jsonb_build_object('role',current_user,

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Run the original one-hour reader workload on an installed managed native candidate."""
 import argparse
-import json
 import statistics
 import sys
 import threading
 import time
 
 from managed_grouped_benchmark import ManagedBaseline
+from managed_runtime import (configure_ordered_projection, library_hashes,
+                             verify_projection_setting, verify_reader_runtime)
 from session import Session
 from wal_direct_selective_repeat import READ_QUERY
 
@@ -16,6 +17,8 @@ class ManagedReaderSoak(ManagedBaseline):
     def __init__(self, strategy, smoke, statement_snapshot):
         super().__init__(strategy, 320 if smoke else 28800, .125, 20)
         self.statement_snapshot = statement_snapshot
+        if self.candidate_image and not statement_snapshot:
+            raise ValueError('pilot runtime qualification requires the authenticated statement snapshot reader')
         self.reader_stop = threading.Event()
         self.reader_ready = threading.Event()
         self.reader_thread = None
@@ -35,16 +38,11 @@ class ManagedReaderSoak(ManagedBaseline):
 
     def setup(self, mirror=False, seed=False):
         super().setup(mirror, seed)
-        if self.statement_snapshot:
-            marker = json.loads(self.command(self.compose + ['exec', '-T', 'postgres', 'sh', '-ec',
-                'cat "$(pg_config --sharedir)/pg_lake/lake-replication-patchset.json"']).stdout)
-            libraries = {entry.split()[-1].rsplit('/', 1)[1].removesuffix('.so'): entry.split()[0]
-                         for entry in self.evidence['native_runtime_library_sha256']}
-            self.check('reader prerequisite matches the installed libraries',
-                       {library: libraries[library] for library in marker['libraries']}, marker['libraries'])
-            self.check('installed runtime contains the reader prerequisite',
-                       marker['patchset'], 'lake-replication-local-catalog-v2')
-            self.evidence['reader_snapshot_runtime'] = marker
+        if self.candidate_image:
+            configure_ordered_projection(self, enable=self.strategy == 'ordered')
+        elif self.statement_snapshot:
+            libraries = library_hashes(self.evidence['native_runtime_library_sha256'])
+            verify_reader_runtime(self, libraries)
 
     def wait_initial_copy(self):
         super().wait_initial_copy()
@@ -73,6 +71,8 @@ class ManagedReaderSoak(ManagedBaseline):
             if self.statement_snapshot:
                 self.check('fresh authenticated reader session receives the documented role settings',
                            session.query('SHOW lake_direct.statement_snapshot; SHOW transaction_read_only'), ['on', 'on'])
+            if self.candidate_image:
+                verify_projection_setting(self, session, 'managed_mirror_reader', 'off')
             self.reader_ready.set()
             while not self.reader_stop.wait(5):
                 started = time.monotonic()

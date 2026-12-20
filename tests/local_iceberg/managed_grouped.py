@@ -4,6 +4,7 @@ import os
 import sys
 
 from managed_native import ManagedNative
+from managed_runtime import configure_ordered_projection
 
 
 class ManagedGrouped(ManagedNative):
@@ -69,6 +70,8 @@ WRAPPER
         self.sql('ALTER SUBSCRIPTION managed_native DISABLE')
         slot = "SELECT active FROM pg_replication_slots WHERE slot_name='managed_native'"
         self.wait(f'SELECT NOT ({slot})', 't')
+        if self.candidate_image:
+            configure_ordered_projection(self, enable=self.strategy == 'ordered')
         self.sql(f"SELECT lake_replication.set_native_publication_strategy({subscription}, '{self.strategy}')")
         self.sql('ALTER SUBSCRIPTION managed_native ENABLE')
         self.wait(slot, 't')

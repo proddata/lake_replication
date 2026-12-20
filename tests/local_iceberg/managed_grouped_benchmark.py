@@ -11,6 +11,7 @@ import uuid
 
 from benchmark import LocalBenchmark, RESOURCE_CODE
 from managed_native import ManagedNative
+from managed_runtime import installed_library_hashes
 from probe import LocalIcebergProbe, ROOT
 from wal_direct_compare import DirectComparison
 
@@ -53,20 +54,20 @@ class ManagedBaseline(DirectComparison, ManagedNative):
             'delay. Final drain requires receipt and WAL feedback to converge within 90 seconds.')
 
     def provenance(self):
-        LocalIcebergProbe.provenance(self)
-        self.evidence['archive_source_revision'] = self.command(
-            ['tar', '-xOzf', str(self.archive), '--include', '*/SOURCE_REVISION']).stdout.strip()
-        self.check('installed archive source revision matches fixture source',
-                   self.evidence['archive_source_revision'], self.evidence['source_commit'])
+        ManagedNative.provenance(self)
+        if not self.candidate_image:
+            self.evidence['archive_source_revision'] = self.command(
+                ['tar', '-xOzf', str(self.archive), '--include', '*/SOURCE_REVISION']).stdout.strip()
+            self.check('installed archive source revision matches fixture source',
+                       self.evidence['archive_source_revision'], self.evidence['source_commit'])
 
     def setup(self, mirror=False, seed=False):
         self.install()
         self.evidence['installed_native_binary_sha256'] = self.command(self.compose + [
             'exec', '-T', 'postgres', 'sha256sum', '/usr/local/bin/lake-replication-direct',
             '/usr/local/bin/lake-replication-direct-init']).stdout.splitlines()
-        self.evidence['native_runtime_library_sha256'] = self.command(
-            self.compose + ['exec', '-T', 'postgres', 'sh', '-ec',
-                            'sha256sum "$(pg_config --pkglibdir)"/pg_lake*.so']).stdout.splitlines()
+        if not self.candidate_image:
+            installed_library_hashes(self)
         self.evidence['postgresql_version'] = self.value('SHOW server_version')
         LocalIcebergProbe.setup(self, mirror=False, seed=False)
         self.sql('''CREATE ROLE native_worker LOGIN;
