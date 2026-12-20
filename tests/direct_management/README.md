@@ -74,6 +74,30 @@ The private supervisor owns the idle walsender and a separate DDL guard transact
 
 The supervisor trusts its own scoped child to import the recorded snapshot and return complete pages. The SQL checks bind the recorded backend starts, exact guard lock transaction and retained history to the attempt. The supervisor keeps the walsender idle and does not infer valid MVCC import from its PID alone. This fixture has no final-mirror activation or WAL feedback operation. Platform requirements match the logical snapshot exporter fixture above.
 
+## Authenticated copier replacement
+
+~~~sh
+python3 tests/direct_management/native_snapshot_copier_claim.py 'host=127.0.0.1 dbname=copy_fixture user=postgres'
+~~~
+
+Use a disposable cluster with the same logical WAL setup and trust authentication for the fixture's generated logins. The controller binds the copy attempt and generation to the authenticated copier login and exact PostgreSQL backend. Replacement serializes with in-flight staging and resumes at the committed boundary on the original snapshot. The test rejects stale attachments and other sessions, checks rollback and exact rows, and verifies cleanup without advancing the retained slot. The separate source reader is trusted to import the original snapshot and return complete pages.
+
+## Bounded verification of staged rows
+
+~~~sh
+python3 tests/direct_management/native_snapshot_page_coverage.py 'host=127.0.0.1 dbname=copy_fixture user=postgres'
+~~~
+
+Use the same disposable PostgreSQL 18 runtime. An independent import of the original snapshot reads ordered keyset pages alongside staged heap pages. At most two pages are compared at once. The fixture rejects missing and extra rows, equal-count key substitution, and changed values. It keeps the attempt fence while comparing and leaves retained slot feedback fixed. [Managed copy design](../../docs/design/native-resumable-copy.md#chunk-staging-and-exact-coverage)
+
+## Keeper-owned admission and reconciliation
+
+~~~sh
+python3 tests/direct_management/native_snapshot_keeper_admission.py 'host=127.0.0.1 dbname=copy_fixture user=postgres'
+~~~
+
+Use a disposable PostgreSQL 18 primary with three free logical slots, two free senders and trust authentication for the generated worker. The fixture charges the attempt while its keeper lives, releases a dead copier's attachment, and lets an authenticated replacement resume the original copy. Exporter loss or generation change fences staging while holding capacity until scoped cleanup commits. The contender exports before its admission check so the fixture can compare two live keeper identities. The managed design admits the attempt before export. [Managed copy design](../../docs/design/native-resumable-copy.md#liveness-and-cleanup)
+
 ## Atomic activation of a bounded heap copy
 
 ~~~sh
@@ -83,6 +107,18 @@ python3 tests/direct_management/native_snapshot_activation.py 'host=127.0.0.1 db
 The fixture uses an independent import of the original snapshot to obtain exact key and value coverage for up to 32 rows. It checks the current keeper and contiguous durable chunk receipts before creating a private heap mirror and writing its activation receipt in a single transaction. Fault cases include a missing terminal receipt, an early terminal receipt, a broken boundary chain, incorrect staged contents, and abort after both final writes. A fresh session resolves a modeled lost commit response from the durable receipt and verifies the full mirror. The retained slot is never consumed or advanced.
 
 The supervisor is trusted to obtain and record the witness from the original export. The bounded heap model does not establish Iceberg ownership, file cleanup, production reader routing or WAL acknowledgement. An Iceberg adaptation needs target-namespace fencing and a separate publication-and-feedback qualification on the exact runtime. Platform requirements match the logical snapshot exporter fixture above.
+
+## Atomic activation of a bounded local Iceberg copy
+
+Run the following as an administrator against a disposable PostgreSQL 18 primary with the pinned pg_lake runtime, the fresh lake_replication extension, logical WAL, two free slots, a free logical sender and writable local-catalog Iceberg storage. The fixture needs TCP loopback access through trust or a server-accessible libpq password file.
+
+~~~sh
+python3 tests/direct_management/native_snapshot_iceberg_activation.py 'host=127.0.0.1 dbname=capture user=postgres'
+~~~
+
+The fixture stages the verified snapshot rows in a private Iceberg relation and moves that relation into the reserved namespace in the same transaction as target binding and a private activation receipt. It checks rollback visibility, reader access, exact original rows after concurrent source changes, and recovery of a committed activation after discarding the reply. The installed subscription stays stopped and its retained slot position remains fixed. Catalog cleanup of an abandoned Iceberg target is checked separately. Physical object reclamation and the managed CDC handoff require their own qualification. [Local evidence](../../docs/evidence/2026-12-20-native-snapshot-iceberg-activation.json)
+
+With `--managed-cdc`, run on the disposable database host as the PostgreSQL OS account with loopback trust. The private installer bridge writes the real managed mapping and initial receipt in the same activation transaction. Normal ENABLE then exercises CDC against the original retained slot. The fixture requires two retained commits and one new commit, exact final rows and durable feedback. Production resumable activation still requires a managed keeper, scalable verification and authenticated control. [Managed copy design](../../docs/design/native-resumable-copy.md#atomic-activation-and-wal-handoff)
 
 ## Schema change boundary
 

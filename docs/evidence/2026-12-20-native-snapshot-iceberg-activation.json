@@ -1,0 +1,313 @@
+{
+  "_retention": {
+    "availability": "Local only",
+    "raw_root": "/Users/georg/Developer/prodddata/lake_replication/.qualification"
+  },
+  "scope": "Private local Iceberg copy activation with a stopped registered subscription",
+  "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+  "runs": {
+    "initial": {
+      "raw_result": {
+        "path": "/Users/georg/Developer/prodddata/lake_replication/.qualification/lake-push-probe-20261220-170554-a333eec8/results.json",
+        "sha256": "9f9ccd579899772bfef9ea3acb854c9eaa1f6819305910782d9abbf101e13441"
+      },
+      "project": "lake-push-probe-20261220-170554-a333eec8",
+      "status": "error",
+      "cleanup_returncode": 0,
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "source_commit": "0d7f139de3fcaadee3ab3828fe96067f97cafd06",
+      "fixture_input_sha256": {
+        "native_snapshot_chunks.py": "d47ff0647f24e135a0164fcf56d27105e0d2983cfd9f5619944e7d02fce30e55",
+        "native_snapshot_chunks.sql": "5b90e17b7d592355ee34e32b0c020616ece19f7d5c9a5152df2158a7fc5a16ff",
+        "native_snapshot_exporter.py": "52b6e3e8b3a67fe1ae289f5ada5947ec834345cb5187be28d934e6bcd3c379ad",
+        "native_snapshot_iceberg_activation.sql": "0eb92ea0c0d18906319e0c4f63d5604e90988b44773773f7ec6f783408401368",
+        "native_snapshot_activation.py": "d4b14f012f87f918464a3d6bc6d15aa92963a5e002521ae942d6aea05f0612c7",
+        "native_snapshot_activation.sql": "88a17373ab5d07bcb9353e7de51d0cac259a01776a080142faa75da38a7e073b",
+        "native_snapshot_keeper.py": "843381a6fa9d3644e7f71d83adf785d923c53cd48ce1dd014703909f2257a378",
+        "native_snapshot_iceberg_activation.py": "052a4a90d7e442cb98a6efd0e769965f21e3eba0fd455c09066bdaa27613a47b",
+        "native_snapshot_keeper.sql": "2031aa4b2a9a5254330eb63a7c9b44c5fdfefc77693475c3e112fd6429a13378"
+      },
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": {
+          "reference": "lake-local-iceberg:direct-default-v2",
+          "id": "sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de",
+          "architecture": "arm64",
+          "digests": [
+            "lake-local-iceberg@sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de"
+          ]
+        },
+        "PUSH_STORAGE_IMAGE": {
+          "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+          "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+          "architecture": "arm64",
+          "digests": [
+            "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+          ]
+        },
+        "PUSH_STORAGE_INIT_IMAGE": {
+          "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+          "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+          "architecture": "arm64",
+          "digests": [
+            "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+          ]
+        }
+      },
+      "installed_archive_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init",
+        "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "ff9e20766a7600102219207fcf97df5b3280c51415eba0ef119e18584a42e8f1  /usr/local/bin/lake-replication-supervisor",
+        "6c674c112419e48775391fdfcd762f8fce65649677b358a7af1b301b4a1c4762  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ],
+      "error": "NOTICE:  00000: lake_replication: intercepted DROP SUBSCRIPTION \"native_ice_74a9d4a573ab_slot\"; tearing down lake_replication control-plane state instead of native apply\nLOCATION:  handle_drop_subscription, lake_replication.c:1704\nNOTICE:  00000: drop cascades to foreign table native_ice_74a9d4a573ab_target.source_rows\nLOCATION:  reportDependentObjects, dependency.c:1176\nNOTICE:  00000: drop cascades to 17 other objects\nDETAIL:  drop cascades to table native_ice_74a9d4a573ab.source_rows\ndrop cascades to table native_ice_74a9d4a573ab.progress\ndrop cascades to table native_ice_74a9d4a573ab.receipts\ndrop cascades to table native_ice_74a9d4a573ab.staged\ndrop cascades to function native_ice_74a9d4a573ab.stage_chunk(text,integer,bigint,jsonb)\ndrop cascades to table native_ice_74a9d4a573ab.keeper\ndrop cascades to function native_ice_74a9d4a573ab.register_attempt(text,bigint,integer,integer,oid,text,pg_lsn,name,name)\ndrop cascades to function native_ice_74a9d4a573ab.check_attempt(text,bigint)\ndrop cascades to function native_ice_74a9d4a573ab.stage_kept_chunk(text,bigint,integer,bigint,jsonb)\ndrop cascades to table native_ice_74a9d4a573ab.witness\ndrop cascades to table native_ice_74a9d4a573ab.activation\ndrop cascades to function native_ice_74a9d4a573ab.activate_heap(text,bigint)\ndrop cascades to table native_ice_74a9d4a573ab.iceberg_stage\ndrop cascades to table native_ice_74a9d4a573ab.iceberg_activation\ndrop cascades to function native_ice_74a9d4a573ab.stage_iceberg(text,bigint)\ndrop cascades to function native_ice_74a9d4a573ab.activate_iceberg(text,bigint)\ndrop cascades to table native_ice_74a9d4a573ab.mirror\nLOCATION:  reportDependentObjects, dependency.c:1165\nTraceback (most recent call last):\n  File \"/private/tmp/lake-direct-spill-53a21f7/tests/direct_management/native_snapshot_iceberg_activation.py\", line 194, in <module>\n    exercise(args.conninfo)\n    ~~~~~~~~^^^^^^^^^^^^^^^\n  File \"/private/tmp/lake-direct-spill-53a21f7/tests/direct_management/native_snapshot_iceberg_activation.py\", line 151, in exercise\n    assert json.loads(receipt[0]) == [attempt, sub_id, generation, position, int(staged_oid), 4, 3]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+      "failure": "The receipt comparison treated the JSON-serialized OID string as an integer. The corrected fixture selects target_oid::bigint."
+    },
+    "corrected": {
+      "raw_result": {
+        "path": "/Users/georg/Developer/prodddata/lake_replication/.qualification/lake-push-probe-20261220-170658-9b57616a/results.json",
+        "sha256": "7067ef465d42dc7b87635a92d6c46994d2cfc900a8269631d0f94de865c6f929"
+      },
+      "project": "lake-push-probe-20261220-170658-9b57616a",
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "archive_sha256": "0855a97960c7427178dd90e5f323116710df6f1bd731e3979350d7314645ed07",
+      "source_commit": "0d7f139de3fcaadee3ab3828fe96067f97cafd06",
+      "fixture_input_sha256": {
+        "native_snapshot_chunks.py": "d47ff0647f24e135a0164fcf56d27105e0d2983cfd9f5619944e7d02fce30e55",
+        "native_snapshot_chunks.sql": "5b90e17b7d592355ee34e32b0c020616ece19f7d5c9a5152df2158a7fc5a16ff",
+        "native_snapshot_exporter.py": "52b6e3e8b3a67fe1ae289f5ada5947ec834345cb5187be28d934e6bcd3c379ad",
+        "native_snapshot_iceberg_activation.sql": "0eb92ea0c0d18906319e0c4f63d5604e90988b44773773f7ec6f783408401368",
+        "native_snapshot_activation.py": "d4b14f012f87f918464a3d6bc6d15aa92963a5e002521ae942d6aea05f0612c7",
+        "native_snapshot_activation.sql": "88a17373ab5d07bcb9353e7de51d0cac259a01776a080142faa75da38a7e073b",
+        "native_snapshot_keeper.py": "843381a6fa9d3644e7f71d83adf785d923c53cd48ce1dd014703909f2257a378",
+        "native_snapshot_iceberg_activation.py": "38bb30e3edea604c33b3db24e13cf7896a50f8eb238056954b53be369fa23269",
+        "native_snapshot_keeper.sql": "2031aa4b2a9a5254330eb63a7c9b44c5fdfefc77693475c3e112fd6429a13378"
+      },
+      "images": {
+        "PUSH_PG_LAKE_IMAGE": {
+          "reference": "lake-local-iceberg:direct-default-v2",
+          "id": "sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de",
+          "architecture": "arm64",
+          "digests": [
+            "lake-local-iceberg@sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de"
+          ]
+        },
+        "PUSH_STORAGE_IMAGE": {
+          "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+          "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+          "architecture": "arm64",
+          "digests": [
+            "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+          ]
+        },
+        "PUSH_STORAGE_INIT_IMAGE": {
+          "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+          "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+          "architecture": "arm64",
+          "digests": [
+            "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+          ]
+        }
+      },
+      "installed_archive_binary_sha256": [
+        "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+        "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init",
+        "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+        "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+        "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+        "ff9e20766a7600102219207fcf97df5b3280c51415eba0ef119e18584a42e8f1  /usr/local/bin/lake-replication-supervisor",
+        "6c674c112419e48775391fdfcd762f8fce65649677b358a7af1b301b4a1c4762  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ],
+      "activation": [
+        "{\"subscription\": 1, \"generation\": 1, \"staging_oid\": 19492, \"consistent_lsn\": \"0/24BB768\", \"retained_slot_before\": [\"0/24991E8\", \"0/2499220\", false, false, null], \"retained_slot_after\": [\"0/24991E8\", \"0/2499220\", false, false, null], \"abandoned_staging_deletion_queue_count\": 0, \"receipt\": [\"93467754578b4743afb459234342c0b2\", 1, 1, \"0/24BB768\", 19492, 4, 3], \"rows\": [\"-9223372036854775808|original\", \"-7|original\", \"4|original\", \"9223372036854775807|original\"]}",
+        "Private Iceberg snapshot activation, rollback, ownership and retained feedback checks passed"
+      ]
+    }
+  },
+  "authenticated_copier_replacement": {
+    "status": "passed",
+    "scope": "Private PostgreSQL fixture using disposable heap staging and independently authenticated logins",
+    "postgresql_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit",
+    "image_id": "sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de",
+    "files_sha256": {
+      "tests/direct_management/native_snapshot_copier_claim.py": "48398087958d77f85eba52a1c103097dde7c8100e4e92431ac08e99b3512520b",
+      "tests/direct_management/native_snapshot_copier_claim.sql": "86f77e066c7d2c8d25123e14a97efaf83a09f60dfaf691e3ac49f5c052042e7b",
+      "tests/direct_management/native_snapshot_chunks.py": "d47ff0647f24e135a0164fcf56d27105e0d2983cfd9f5619944e7d02fce30e55",
+      "tests/direct_management/native_snapshot_chunks.sql": "5b90e17b7d592355ee34e32b0c020616ece19f7d5c9a5152df2158a7fc5a16ff",
+      "tests/direct_management/native_snapshot_keeper.py": "843381a6fa9d3644e7f71d83adf785d923c53cd48ce1dd014703909f2257a378",
+      "tests/direct_management/native_snapshot_keeper.sql": "2031aa4b2a9a5254330eb63a7c9b44c5fdfefc77693475c3e112fd6429a13378",
+      "tests/direct_management/native_snapshot_exporter.py": "52b6e3e8b3a67fe1ae289f5ada5947ec834345cb5187be28d934e6bcd3c379ad"
+    },
+    "raw_logs": {
+      "/private/tmp/lake-m3-next/copier-claim.log": "6b0c2530aeb597cfb7bbf208c4e72e65371052463090bdba34a7ea5694e7a141",
+      "/private/tmp/lake-m3-next/copier-postgres.log": "2f22e2bcf70ac8bc6fda4e5c0a317c28ea28267bc2933dbed7134f5db0e5ab3b",
+      "/private/tmp/lake-m3-next/copier-cleanup.log": "e783d050b302bf4273df9db2775b0707854d8e0b6a5592707d0be1a744a7f617"
+    }
+  },
+  "bounded_page_verification": {
+    "status": "passed",
+    "postgresql_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit",
+    "files_sha256": {
+      "tests/direct_management/native_snapshot_page_coverage.py": "0ca9510d2ada3c1fa9b059f65bff00cb6e5d0e55948f756934735d2ee2c84fb5"
+    },
+    "raw_logs": {
+      "/private/tmp/lake-m3-next/page-coverage.log": "6860585de0b6ef5dfbf23849203eef49d1b485909e7548b55a8ccb6ada8964c1",
+      "/private/tmp/lake-m3-next/page-coverage-postgres.log": "2f22e2bcf70ac8bc6fda4e5c0a317c28ea28267bc2933dbed7134f5db0e5ab3b",
+      "/private/tmp/lake-m3-next/page-coverage-cleanup.log": "42a16f71222e77524b27886dc27e8ccf688fe860747d3284805499a61842f316"
+    }
+  },
+  "keeper_owned_admission": {
+    "status": "passed",
+    "postgresql_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit",
+    "files_sha256": {
+      "tests/direct_management/native_snapshot_keeper_admission.py": "6431c09f97e4511b4d14c4323a5223fd286ab8cd001ba9bfaa9cdfdaec5c2b5c",
+      "tests/direct_management/native_snapshot_keeper_admission.sql": "5de8074aaf3da2b81c977533f325ca2f82f6b7c02c07f2a84b995c9f53cc8055"
+    },
+    "raw_logs": {
+      "/private/tmp/lake-m3-next/keeper-admission.log": "f03efcbd09751b08a398103064c0a5cbcf823915cac0286ab652174be94793b8",
+      "/private/tmp/lake-m3-next/keeper-admission-postgres.log": "2f22e2bcf70ac8bc6fda4e5c0a317c28ea28267bc2933dbed7134f5db0e5ab3b",
+      "/private/tmp/lake-m3-next/keeper-admission-cleanup.log": "c7a3157ec846d2dc14a111ca30d7c50bafaff05a86000c96cc0e82da11964db9"
+    },
+    "initial_attempt": "The container readiness check reached PostgreSQL initialization before it restarted for normal service. The corrected runner waits for the final postmaster."
+  },
+  "managed_cdc_handoff": {
+    "raw_result": {
+      "path": "/private/tmp/lake-validate-829bffc/.qualification/lake-push-probe-20261220-183249-d9a66318/results.json",
+      "sha256": "30705a97d454e8a287e991862ab708a84fafac4556601a8b205dc30884536f00"
+    },
+    "status": "passed",
+    "cleanup_returncode": 0,
+    "archive_sha256": "1be3d16c248bd6c194f1864420dc9ab0325f7617430a37a0a43462a50608cf9c",
+    "source_commit": "829bffc27f0bcc2c5e70ad1be2bed8169a9e40f1",
+    "fixture_input_sha256": {
+      "tests/direct_management/native_snapshot_activation.py": "d4b14f012f87f918464a3d6bc6d15aa92963a5e002521ae942d6aea05f0612c7",
+      "tests/direct_management/native_snapshot_activation.sql": "88a17373ab5d07bcb9353e7de51d0cac259a01776a080142faa75da38a7e073b",
+      "tests/direct_management/native_snapshot_chunks.py": "d47ff0647f24e135a0164fcf56d27105e0d2983cfd9f5619944e7d02fce30e55",
+      "tests/direct_management/native_snapshot_chunks.sql": "5b90e17b7d592355ee34e32b0c020616ece19f7d5c9a5152df2158a7fc5a16ff",
+      "tests/direct_management/native_snapshot_copier_claim.py": "48398087958d77f85eba52a1c103097dde7c8100e4e92431ac08e99b3512520b",
+      "tests/direct_management/native_snapshot_copier_claim.sql": "86f77e066c7d2c8d25123e14a97efaf83a09f60dfaf691e3ac49f5c052042e7b",
+      "tests/direct_management/native_snapshot_exporter.py": "52b6e3e8b3a67fe1ae289f5ada5947ec834345cb5187be28d934e6bcd3c379ad",
+      "tests/direct_management/native_snapshot_iceberg_activation.py": "4dc2165e13514d8b35d13472885e7553275a0116ddc0f89baae775f11a2bd3af",
+      "tests/direct_management/native_snapshot_iceberg_activation.sql": "0eb92ea0c0d18906319e0c4f63d5604e90988b44773773f7ec6f783408401368",
+      "tests/direct_management/native_snapshot_iceberg_cdc.sql": "07360244804a8aa2c39bc8464ef1e089698576bcb8c02cb1fd8ab30e31c3549c",
+      "tests/direct_management/native_snapshot_keeper.py": "843381a6fa9d3644e7f71d83adf785d923c53cd48ce1dd014703909f2257a378",
+      "tests/direct_management/native_snapshot_keeper.sql": "2031aa4b2a9a5254330eb63a7c9b44c5fdfefc77693475c3e112fd6429a13378",
+      "tests/direct_management/native_snapshot_keeper_admission.py": "6431c09f97e4511b4d14c4323a5223fd286ab8cd001ba9bfaa9cdfdaec5c2b5c",
+      "tests/direct_management/native_snapshot_keeper_admission.sql": "5de8074aaf3da2b81c977533f325ca2f82f6b7c02c07f2a84b995c9f53cc8055",
+      "tests/direct_management/native_snapshot_page_coverage.py": "0ca9510d2ada3c1fa9b059f65bff00cb6e5d0e55948f756934735d2ee2c84fb5",
+      "tests/direct_management/native_snapshot_reservation.py": "ef7da75d23a6919965b3c2a07e208b2de0378f3ff6571f810f5cea1367a0c728",
+      "tests/push_capture/session.py": "bea74a61d5f055043609f55becfb72807bad41cd9440bb5d4d9a6df00c2d1b7c"
+    },
+    "images": {
+      "PUSH_PG_LAKE_IMAGE": {
+        "reference": "lake-local-iceberg:direct-default-v2",
+        "id": "sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de",
+        "architecture": "arm64",
+        "digests": [
+          "lake-local-iceberg@sha256:3c8a35cb8af83a2c963b271d9711bac06c9352c556ef164b7a83bfd5796650de"
+        ]
+      },
+      "PUSH_STORAGE_IMAGE": {
+        "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "architecture": "arm64",
+        "digests": [
+          "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+        ]
+      },
+      "PUSH_STORAGE_INIT_IMAGE": {
+        "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+        "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+        "architecture": "arm64",
+        "digests": [
+          "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+        ]
+      }
+    },
+    "installed_archive_binary_sha256": [
+      "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+      "82cec81b2e01a07cfaa601b60829ccd1e050eae8a6a99fc55de329631509cba9  /usr/local/bin/lake-replication-direct-init",
+      "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+      "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+      "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+      "ff9e20766a7600102219207fcf97df5b3280c51415eba0ef119e18584a42e8f1  /usr/local/bin/lake-replication-supervisor",
+      "6c674c112419e48775391fdfcd762f8fce65649677b358a7af1b301b4a1c4762  /usr/lib/postgresql/18/lib/lake_replication.so"
+    ],
+    "activation": {
+      "subscription": 1,
+      "generation": 1,
+      "staging_oid": 19512,
+      "consistent_lsn": "0/24C6648",
+      "retained_slot_before": [
+        "0/24A3AB8",
+        "0/24A3AF0",
+        false,
+        false,
+        null
+      ],
+      "retained_slot_after": [
+        "0/24A3AB8",
+        "0/24A3AF0",
+        false,
+        false,
+        null
+      ],
+      "abandoned_staging_deletion_queue_count": 0,
+      "receipt": [
+        "fbe46870e4b245558bd486c2e5bbad4b",
+        1,
+        1,
+        "0/24C6648",
+        19512,
+        4,
+        3
+      ],
+      "rows": [
+        "-9223372036854775808|later",
+        "-7|later",
+        "4|later",
+        "8|later",
+        "9|after enable",
+        "9223372036854775807|later"
+      ],
+      "managed_cdc": {
+        "initial": {
+          "commits": 0,
+          "generation": 1,
+          "slot_active": false,
+          "slot_health": "ready",
+          "publications": 0,
+          "replay_floor": "0/24C6648",
+          "published_lsn": "0/24C6648",
+          "service_state": "stopped",
+          "confirmed_flush_lsn": "0/24A3AF0"
+        },
+        "replayed_retained_transactions": {
+          "commits": 2,
+          "generation": 2,
+          "slot_active": true,
+          "slot_health": "ready",
+          "publications": 1,
+          "replay_floor": "0/24C6B98",
+          "published_lsn": "0/24C6B98",
+          "service_state": "running",
+          "confirmed_flush_lsn": "0/24C6B98"
+        },
+        "continued": {
+          "commits": 3,
+          "generation": 2,
+          "slot_active": true,
+          "slot_health": "ready",
+          "publications": 2,
+          "replay_floor": "0/2565450",
+          "published_lsn": "0/2565450",
+          "service_state": "running",
+          "confirmed_flush_lsn": "0/2565450"
+        }
+      }
+    }
+  }
+}
