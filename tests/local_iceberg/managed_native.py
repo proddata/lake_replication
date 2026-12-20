@@ -35,6 +35,10 @@ class ManagedNative(LocalIcebergProbe):
             self.compose + ['exec', '-T', '-u', 'root', 'postgres', 'sh', '-ec', '''
             bundle_dir=$(mktemp -d)
             tar -xzf /tmp/native-bundle.tar.gz -C "$bundle_dir" --strip-components=1
+            set -- "$bundle_dir"/payload/extension/*.sql
+            test "$#" -eq 1
+            test "$(basename "$1")" = lake_replication--0.1.0-beta.5.sql
+            test ! -e "$bundle_dir/DEVELOPMENT_UPDATES"
             "$bundle_dir/install.sh" >&2
             for file in "$bundle_dir"/payload/bin/*; do
                 installed=/usr/local/bin/$(basename "$file")

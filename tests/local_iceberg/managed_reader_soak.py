@@ -134,7 +134,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--strategy', choices=('grouped', 'ordered'), required=True)
     parser.add_argument('--smoke', action='store_true', help='run 320 source transactions for fixture preflight')
-    parser.add_argument('--statement-snapshot', action='store_true', help='verify and enable the private reader overlay')
+    parser.add_argument('--statement-snapshot', action='store_true', help='verify the prerequisite and use the documented reader role')
     args = parser.parse_args()
     return ManagedReaderSoak(args.strategy, args.smoke, args.statement_snapshot).run()
 

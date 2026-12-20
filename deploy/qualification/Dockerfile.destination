@@ -8,7 +8,7 @@ RUN if test -e "$(pg_config --sharedir)/extension/lake_replication.control" \
         echo 'Qualification prerequisite contains replication files; rebuild pg-lake-base.' >&2; \
         exit 1; \
     fi \
-    && for worker in receiver publisher initial-sync supervisor; do \
+    && for worker in receiver publisher initial-sync supervisor direct direct-init; do \
          test ! -e "/usr/local/bin/lake-replication-$worker" || exit 1; \
        done
 COPY bundle.tar.gz /tmp/lake_replication-bundle.tar.gz

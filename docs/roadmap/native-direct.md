@@ -27,7 +27,7 @@ Give each agent the brief below and its task ID. Start all four from the same re
 
 Copy this brief with the selected ID into each agent session.
 
-> Implement only the assigned task in docs/roadmap/native-direct.md. Read AGENTS.md, the task dependencies and linked contracts first. Keep the journaled default and existing prototype controls working. Use the assigned files and a private fixture. Return the commit, changed paths, commands, pass and failure evidence, remaining risks and the contract needed by the next task. Report a missing prerequisite explicitly. Leave checklist and release decisions to the integrator.
+> Implement only the assigned task in docs/roadmap/native-direct.md. Read AGENTS.md, the task dependencies and linked contracts first. Keep explicit journaled publication and the frozen prototype controls working. Use the assigned files and a private fixture. Return the commit, changed paths, commands, pass and failure evidence, remaining risks and the contract needed by the next task. Report a missing prerequisite explicitly. Leave checklist and release decisions to the integrator.
 
 Use separate Compose projects, slots, buckets, ports and output directories. Check harness defaults before starting. Give B exclusive use of the benchmark host during timed runs. Queue other native integration runs on that host or use a different host. Do not change the frozen comparison harness or its dependencies during N2. A and D can work against copies while B measures the baseline.
 

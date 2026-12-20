@@ -70,17 +70,17 @@ committed to two native tables can appear different within one SQL statement;
 ordinary heap controls and quiescent final native rows remain consistent in
 the small reproducer. A repeatable-read control passes 500 reads.
 
-A private native statement-snapshot repair passes targeted and replication
-regressions and preserves 723 reader checks in a longer run. That load still
-misses its drain deadline and does not complete final row verification. The
-repair is not in the packaged prerequisite. Qualify the exact packaged runtime
-on both architectures before closing [release gate G3](../roadmap/release.md).
+The historical repair preserved 723 reader checks in a run that missed its
+publication drain deadline. The later managed grouped run passed the one-hour
+fixture using the repair. The fresh-install prerequisite now carries the
+setting for a dedicated authenticated mirror reader. See [managed reader setup](managed-direct.md#configure-readers),
+[managed qualification](../qualification/native-m3-58523e2.md), and [release gate G3](../roadmap/release.md).
 
 ## Desirable after the first beta
 
 ### Subscription options and synchronization
 
-The current `lake_target = 'iceberg'` path supports the following explicit subscription contract:
+The following options describe explicit journaled subscriptions. See the [managed direct setup](managed-direct.md) for the native default and its source restrictions.
 
 | Behavior | Current lake_replication behavior |
 |---|---|
