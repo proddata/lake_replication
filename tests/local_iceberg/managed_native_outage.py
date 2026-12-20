@@ -17,6 +17,13 @@ class ManagedOutage(ManagedNative):
         self.evidence['scope'] = __doc__
         self.evidence['unqualified'].extend(['physical WAL capacity', 'lost slot history'])
         self.evidence['retry_exhaustion_requested'] = self.exhaust_retries
+        if self.exhaust_retries:
+            # The lifecycle fixture previously killed a child intentionally.
+            # Start a new generation so all eight retries belong to this outage.
+            self.sql('ALTER SUBSCRIPTION managed_native DISABLE')
+            self.wait("SELECT NOT active FROM pg_replication_slots WHERE slot_name='managed_native'", 't')
+            self.sql('ALTER SUBSCRIPTION managed_native ENABLE')
+            self.wait_feedback(subscription)
         status = (' FROM lake_replication.native_subscription_status '
                   f'WHERE subscription_id={subscription}')
         samples = self.evidence['storage_outage'] = {}
