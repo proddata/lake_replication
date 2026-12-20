@@ -1088,6 +1088,21 @@
           "native_snapshot_keeper.sql": "2031aa4b2a9a5254330eb63a7c9b44c5fdfefc77693475c3e112fd6429a13378",
           "native_snapshot_reservation.py": "94ad23138c7a82e4dc0bddb9f8c3826e094f298336fb9b0d84664702f414df7b"
         }
+      },
+      "copy-activation": {
+        "status": "passed",
+        "log_sha256": "75662fdd43d260f2faef2e3993ca0608fe478b393b07b5f5e3d331ab4b863399",
+        "runner_log_sha256": "075d1841ecef0254fb64f21fb4a7f6d86f4f3061a019e2c679ccd4eb26a566b8",
+        "fixture_path": "tests/direct_management/native_snapshot_activation.py",
+        "inputs_sha256": {
+          "native_snapshot_activation.py": "d4b14f012f87f918464a3d6bc6d15aa92963a5e002521ae942d6aea05f0612c7",
+          "native_snapshot_activation.sql": "88a17373ab5d07bcb9353e7de51d0cac259a01776a080142faa75da38a7e073b",
+          "native_snapshot_chunks.py": "d47ff0647f24e135a0164fcf56d27105e0d2983cfd9f5619944e7d02fce30e55",
+          "native_snapshot_chunks.sql": "5b90e17b7d592355ee34e32b0c020616ece19f7d5c9a5152df2158a7fc5a16ff",
+          "native_snapshot_exporter.py": "52b6e3e8b3a67fe1ae289f5ada5947ec834345cb5187be28d934e6bcd3c379ad",
+          "native_snapshot_keeper.py": "843381a6fa9d3644e7f71d83adf785d923c53cd48ce1dd014703909f2257a378",
+          "native_snapshot_keeper.sql": "2031aa4b2a9a5254330eb63a7c9b44c5fdfefc77693475c3e112fd6429a13378"
+        }
       }
     },
     "runner_log_sha256": "5148e44fe915fa107c3a325f04c64e03b517567c1a08f8973f527af99980bf97",

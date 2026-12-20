@@ -35,3 +35,51 @@ The controller is fixture code. The packaged supervisor has no direct launch ent
 Run `python3 tests/direct_management/drop_check.py` with the same pinned images as the two-stream fixture. It verifies that the controller rejects drop while a stream is running and rejects a stale generation after stop. The stopped stream's login cannot publish. The controller removes the inactive slot and its control schema, releases the target claim, and verifies exact mirror contents before and after the other stream publishes another transaction.
 
 The test owns both slots and control schemas. Slot removal can take effect independently of SQL rollback, so the controller keeps the claim until control cleanup commits and accepts a missing slot during a cleanup retry. Worker roles remain in the disposable database. Packaged subscription drop and recovery after interrupted cleanup require separate qualification.
+
+## Logical snapshot exporter lifetime
+
+Use a disposable PostgreSQL 18 primary with `wal_level=logical`, two free replication slots, one available WAL sender and a superuser connection. Supply a libpq keyword/value connection string and use the normal libpq password file if needed.
+
+~~~sh
+python3 tests/direct_management/native_snapshot_exporter.py 'host=127.0.0.1 dbname=copy_fixture user=postgres'
+~~~
+
+The fixture uses the same temporary logical-slot export command as managed bootstrap. One copier commits a heap staging chunk and loses its backend during the next chunk. A replacement copier imports the same snapshot while the exporter stays idle. The test updates and inserts source rows between those operations, so importing a new snapshot would be observable. It then terminates the exporter, verifies that a new import is refused, and verifies that the already-imported transaction can still read its original view. The persistent slot retains its original position throughout.
+
+The test uses disposable heap tables and a schema. It covers PostgreSQL snapshot lifetime, separately from native generation fencing, chunk metadata, object storage, activation and WAL feedback. The current managed worker keeps the exporter and copier in the same process. A future independent keeper must keep the exporter idle, avoid a liveness query on that connection, and bind replacement copiers to the same authorized attempt while keeping the source guard and retained WAL history valid.
+
+## Private snapshot chunks
+
+With the same disposable PostgreSQL 18 prerequisites, run:
+
+~~~sh
+python3 tests/direct_management/native_snapshot_chunks.py 'host=127.0.0.1 dbname=copy_fixture user=postgres'
+~~~
+
+The experiment reads two-row pages ordered by one bigint primary key from a logical-slot snapshot. It covers negative keys, bigint extrema, gaps, and an empty terminal page. A separate READ COMMITTED transaction writes the staging rows, receipt and next boundary together. The fixture discards the first writer's command output and reads the committed receipt from a fresh connection to resume. It also rolls back a staged page and verifies that both the rows and receipt disappear. Duplicate receipts, stale boundaries and out-of-range payloads fail, while the retained slot's position stays fixed.
+
+The fixture owns its schema and both slot names. The SQL staging function has no final-mirror or WAL feedback operation. Its trusted Python caller imports the original snapshot and reads each page from that connection. The staging transaction can establish current attempt and boundary ownership. It cannot certify which snapshot a separate connection imported, that a submitted page contains every matching source row, or that the exporter and source guard are still live. Activation and any shipped copier takeover require those checks and remain separate from this experiment.
+
+## Independent snapshot keeper
+
+~~~sh
+python3 tests/direct_management/native_snapshot_keeper.py 'host=127.0.0.1 dbname=copy_fixture user=postgres'
+~~~
+
+The private supervisor owns the idle walsender and a separate DDL guard transaction. It kills a copier subprocess after the first durable page, reads the boundary from a fresh connection, and starts a replacement on the same export. Source updates and inserts between the copiers make an accidental epoch change visible. Three runs then make a page available from an already-imported snapshot and inject generation change, guard loss, or exporter loss before staging it. The private staging transaction records invalidation and refuses the page. Existing staged rows and the retained slot remain unchanged.
+
+The supervisor trusts its own scoped child to import the recorded snapshot and return complete pages. The SQL checks bind the recorded backend starts, exact guard lock transaction and retained history to the attempt. The supervisor keeps the walsender idle and does not infer valid MVCC import from its PID alone. This fixture has no final-mirror activation or WAL feedback operation. Platform requirements match the logical snapshot exporter fixture above.
+
+## Atomic activation of a bounded heap copy
+
+~~~sh
+python3 tests/direct_management/native_snapshot_activation.py 'host=127.0.0.1 dbname=copy_fixture user=postgres'
+~~~
+
+The fixture uses an independent import of the original snapshot to obtain exact key and value coverage for up to 32 rows. It checks the current keeper and contiguous durable chunk receipts before creating a private heap mirror and writing its activation receipt in a single transaction. Fault cases include a missing terminal receipt, an early terminal receipt, a broken boundary chain, incorrect staged contents, and abort after both final writes. A fresh session resolves a modeled lost commit response from the durable receipt and verifies the full mirror. The retained slot is never consumed or advanced.
+
+The supervisor is trusted to obtain and record the witness from the original export. The bounded heap model does not establish Iceberg ownership, file cleanup, production reader routing or WAL acknowledgement. An Iceberg adaptation needs target-namespace fencing and a separate publication-and-feedback qualification on the exact runtime. Platform requirements match the logical snapshot exporter fixture above.
+
+## Schema change boundary
+
+Run `python3 tests/direct_management/native_schema_boundary.py CONNECTION` against a disposable PostgreSQL 18 cluster with logical WAL and replication slot privileges. The fixture uses a private cooperative writer fence and decodes a transactional marker through a temporary pgoutput slot. It compares the decoded commit-end LSN with the preceding source commit and verifies that peeking preserves slot confirmation. It also checks the conflict between a hard source writer lock and the publisher's catalog lock. The fixture does not change a managed mapping or apply Iceberg DDL.
