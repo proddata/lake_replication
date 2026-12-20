@@ -152,6 +152,8 @@ The first increment targets fresh managed native subscriptions on one primary an
 
   The [four-mode latency diagnostics](../performance/managed-application-latency.md) passed all 16 sustained arms. Grouped added 1.38–1.62 ms to median client latency versus ordered in the fixture, while using 69.2–75.7% less combined CPU and draining in 0.28–1.51 seconds. The difference persists in both protocol and order combinations. Per-application-backend WAL and transport attribution remain open.
 
+  The [managed selective-prelock experiment](../performance/wal-direct-prelock.md#sustained-managed-comparison) passed both ordered pairs at 8/s. It eliminated 21 observed control retries and reduced peak backlog in both orders. CPU rose 8.2–35.3% and drain moved in opposite directions across the pairs. Keep the wrapper private. Any follow-up should measure publisher and maintenance lock hold times and PostgreSQL CPU by phase.
+
 - [ ] **N12 · Run the managed pilot** (D and integrator, N11 and all prior tasks). Publish an operator runbook and a pinned opt-in pilot build with explicit constraints. Demonstrate clean installation, upgrades with existing journal subscriptions, monitored replication, credential rotation, controlled rebuild and rollback. Rehearse the recovery procedure from the runbook. Record the candidate decision, remaining restrictions and rollback trigger. Leave the default package unchanged.
 
 ## Beyond the pilot

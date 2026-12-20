@@ -1,0 +1,562 @@
+{
+  "_retention": {
+    "availability": "Local only",
+    "raw_results_root": "/private/tmp/lake-m3-qualified-58523e2",
+    "log_root": "/private/tmp/lake-m3-58523e2"
+  },
+  "candidate": {
+    "source_commit": "58523e223db67b7d3f21d8074c540177497580a6",
+    "archive_source_revision": "58523e223db67b7d3f21d8074c540177497580a6",
+    "archive_sha256": "3dc9e0b9130a40f129f5274be0f13a87c533d5d678ab3b151893cbab6db5620a",
+    "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+    "images": {
+      "PUSH_PG_LAKE_IMAGE": {
+        "reference": "lake-local-iceberg:m3-prelock-58523e2",
+        "id": "sha256:c2dea700693b2d6b16eda5125cb69acb6f2db3cbf18f0525ebc1af0760e60a20",
+        "architecture": "arm64",
+        "digests": [
+          "lake-local-iceberg@sha256:c2dea700693b2d6b16eda5125cb69acb6f2db3cbf18f0525ebc1af0760e60a20"
+        ]
+      },
+      "PUSH_STORAGE_IMAGE": {
+        "reference": "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+        "architecture": "arm64",
+        "digests": [
+          "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+        ]
+      },
+      "PUSH_STORAGE_INIT_IMAGE": {
+        "reference": "quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+        "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+        "architecture": "arm64",
+        "digests": [
+          "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+        ]
+      }
+    },
+    "postgresql_version": "18.6 (Debian 18.6-1.pgdg12+2)",
+    "native_runtime_library_sha256": [
+      "a389330c196ff3e314bd0f2db73e65f435411cbf6ed36b4520974f5050cc38d4  /usr/lib/postgresql/18/lib/pg_lake.so",
+      "9978153e18af2d8f878ef25a120fee083d82e8680059feaa245f4939ba15c311  /usr/lib/postgresql/18/lib/pg_lake_copy.so",
+      "7c7b882c27c91382117bfc4bf4d43167878dfc7879a5f8846c38d75a34374380  /usr/lib/postgresql/18/lib/pg_lake_engine.so",
+      "9f50d2821ee197d3b8b275d9ed2376b024370ce051162682ddde72b945527ea4  /usr/lib/postgresql/18/lib/pg_lake_iceberg.so",
+      "3e1b666e424141013bbfc1f63757c3f66db5ab29a04edbf3e722638be1f57065  /usr/lib/postgresql/18/lib/pg_lake_table.so"
+    ],
+    "native_prelock_runtime": {
+      "experimental": true,
+      "scope": "Private superuser-only SQL bridge to the existing transaction-scoped native table update lock",
+      "source_before_sha256": "45ac53c795bebd42907cbb3a5f553c81dd901c549fed423903db5752e343c09d",
+      "source_after_sha256": "3fc6400fa227eb069bff9bf86e9505439c0214523ce02ff9b27483685e6c1167",
+      "library_before_sha256": "3ee74ab3e71c025fd09715ea7f90d1656dc24f6080a321086a5d42d4de515fc8",
+      "library_after_sha256": "3e1b666e424141013bbfc1f63757c3f66db5ab29a04edbf3e722638be1f57065"
+    },
+    "installed_archive_binary_sha256": [
+      "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct",
+      "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init",
+      "a6761f09dd8b0bd2f1d363d1d3fc68a9948d184ceadeb37f26d2bfe2ef0ef846  /usr/local/bin/lake-replication-initial-sync",
+      "9e0cbe32ff74a6f5a016d897ec2438429f6ef6189a9a84bb289667200f9be1c3  /usr/local/bin/lake-replication-publisher",
+      "cd1c914b3cc4642f57e04bf22d9530a47e4c6c0d49590206840dbc07b1b1f0e5  /usr/local/bin/lake-replication-receiver",
+      "14f79e32841a6e396ab071c77b89b1566cf874b1d8544e0f4e13fe110767b777  /usr/local/bin/lake-replication-supervisor",
+      "189f08272a00a9378f919ccb5598a8c5f35516d926e4fbcfc6b1210a9a13c6c1  /usr/lib/postgresql/18/lib/lake_replication.so"
+    ],
+    "installed_native_binary_sha256": [
+      "c0633793c489fd5b0cbce72b33fcb3ae300f2f2fb6472155c6c415025dbe5918  /usr/local/bin/lake-replication-direct.real",
+      "5d3dc50e708fa3e121bbcf1fff09c5da443a281a84b804e2f9cfab093c99c0e5  /usr/local/bin/lake-replication-direct-init"
+    ],
+    "publication_bounds": {
+      "interval_ms": 1000,
+      "transactions": 32,
+      "rows": 4096,
+      "bytes": 8388608
+    },
+    "workload": {
+      "transactions": 7200,
+      "rows_per_table_per_transaction": 4,
+      "transaction_interval_seconds": 0.125,
+      "text_bytes": 256
+    },
+    "native_autovacuum_naptime_seconds": 20,
+    "publication_strategy": "ordered",
+    "worktree_status": [],
+    "captured_fixture_sha256": {
+      "tests/local_iceberg/managed_native_prelock.py": "461a5786d0beec059c8c316baca5deb05eea101fef5568d3322f1edf85ad2989",
+      "tests/local_iceberg/managed_grouped_benchmark.py": "a82f5d78caf3dc24f3f35e44b1ba0ea2a31cd1b152321d3f142e36b27f923002",
+      "deploy/local/compose.yml": "041c81a99f484db206170e819de0415234b1cec42942ab248febce2bf6f3a4b7",
+      "deploy/local/limits.compose.yml": "f8a11d5170c4cfd18933c7846d69ff92fd5a31b62219d813a3ab42d1302e405f",
+      "deploy/local/sizing.compose.yml": "db968cc1f259b4c2165a8d1ee61cbb8b107ee674376cf53daa52b276a4739483"
+    },
+    "experimental_inputs_sha256": {
+      "Dockerfile.managed": "d791cb413697374433737edf4920a00b97d1c7237e28cd6d34e6207a948dacbe",
+      "managed.sql": "1f9911c4f163d59cb3aedfc9a19124236ef4d53239972fe80f404ea69a60d49f",
+      "patch.py": "fb287c65ca416649353a81c3511d4d17faa158405831d8aec83bd98cb0518b1e"
+    }
+  },
+  "runs": [
+    {
+      "stage": "control",
+      "prelock": false,
+      "status": "passed",
+      "project": "lake-push-probe-20261220-124206-f12a4bbd",
+      "raw_results": ".qualification/lake-push-probe-20261220-124206-f12a4bbd/results.json",
+      "raw_results_sha256": "93ca7976226c199904f90596793e9b1a53e00f44a922075c1a04e41643d39f9e",
+      "run_log": "prelock-ordered-control.log",
+      "run_log_sha256": "7fec5fe6873aa10b93832e158df40dd841604a60517bc980fdd82aa35b64c79e",
+      "cleanup_returncode": 0,
+      "worker_log_sha256": "ecda6953ec35b2b54b257d228a9e76ac7a51e98e8e31e38bc5f28504a591dd21",
+      "containers_log_sha256": "2f5e233a653d850a19dce0d51df2ebf8caf47b7ba369330c3d136c60864635fb",
+      "assertions": 28,
+      "failures": [],
+      "application_commits": 7200,
+      "last_sampled_published_commits": 7200,
+      "last_sampled_frontier": {
+        "published": "0/28D309F0",
+        "replay_floor": "0/28D309F0",
+        "confirmed_flush": "0/28D309F0"
+      },
+      "peak_sampled_backlog_transactions": 312,
+      "peak_retained_wal_bytes": 54012416,
+      "class_101_progress_samples_with_observations": 489,
+      "progress_samples": 496,
+      "class_101_wait_observations": 166,
+      "maximum_class_101_observed_elapsed_wait_seconds": 20.901809,
+      "deadlock_retries": 13,
+      "maximum_retries_for_one_publication": 1,
+      "maintenance_events_by_table": {
+        "iceberg_mirror.a": 37,
+        "iceberg_mirror.b": 37
+      },
+      "compactions_by_table": {
+        "iceberg_mirror.a": 37,
+        "iceberg_mirror.b": 37
+      },
+      "compaction_input_files": 29886,
+      "compaction_output_files": 75,
+      "maximum_maintenance_event_seconds": 24.719842,
+      "max_sampled_file_count": 1709,
+      "last_sampled_files": {
+        "iceberg_mirror.b": 439,
+        "iceberg_mirror.a": 140
+      },
+      "cgroup_lifetime_peak_bytes": {
+        "postgres": 536875008,
+        "pgduck": 1057181696
+      },
+      "oom_events": {
+        "postgres": 0,
+        "pgduck": 0
+      },
+      "oom_kills": {
+        "postgres": 0,
+        "pgduck": 0
+      },
+      "completed_measurement": {
+        "application_commit_median_seconds": 0.0014074375503696501,
+        "application_commit_p95_seconds": 0.004117959062568843,
+        "application_commit_p99_seconds": 0.006025667069479823,
+        "write_phase_seconds": 900.0050264580641,
+        "application_transactions_per_second": 7.999955320622296,
+        "publication_transactions_per_second": 7.634006139022098,
+        "post_write_drain_seconds": 43.14328504202422,
+        "cpu_seconds": {
+          "postgres": 469.63884,
+          "pgduck": 202.689498
+        },
+        "total_database_and_engine_cpu_seconds": 672.328338,
+        "sampled_peak_pss_kib": {
+          "postgres": 164655,
+          "pgduck": 601989
+        },
+        "observed_publication_latency_upper_bound_seconds": {
+          "median": 4.85468997946009,
+          "p95": 27.141306875040755,
+          "maximum": 47.7714601670159,
+          "sample_interval_seconds": 2
+        },
+        "wal_bytes": 655984976
+      },
+      "durable_frontier": {
+        "published": "0/28D309F0",
+        "replay_floor": "0/28D309F0",
+        "confirmed_flush": "0/28D309F0"
+      },
+      "final_rows_sha256": {
+        "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+        "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+      },
+      "transactions_per_publication": {
+        "8": 1,
+        "12": 1,
+        "14": 1,
+        "17": 2,
+        "18": 34,
+        "19": 71,
+        "21": 23,
+        "22": 8,
+        "20": 72,
+        "25": 6,
+        "32": 74,
+        "24": 5,
+        "23": 4,
+        "29": 1,
+        "26": 3,
+        "31": 2,
+        "30": 1,
+        "28": 3,
+        "27": 2,
+        "5": 1
+      },
+      "last_sampled_publications": 315,
+      "observed_mirror_object_requests": 119616
+    },
+    {
+      "stage": "experiment",
+      "prelock": true,
+      "status": "passed",
+      "project": "lake-push-probe-20261220-125821-379c436f",
+      "raw_results": ".qualification/lake-push-probe-20261220-125821-379c436f/results.json",
+      "raw_results_sha256": "524e86a0d7e27045bc9dda3b971dd14b0b634bb74a8fea2c0add23e626891bac",
+      "run_log": "prelock-ordered-experiment.log",
+      "run_log_sha256": "3a0ba929110f43de7761ec25fa91d7ecc52f25d4daddce8daab566829efeba2a",
+      "cleanup_returncode": 0,
+      "worker_log_sha256": "1e78c1ca68c01688b1782b3eace20a8a52d37c11bf593ee175dfa6ca6aaed66f",
+      "containers_log_sha256": "7641a0a0947499adb9cda38ab7d7cad327ae497e4d0681780f1fdd64954828ed",
+      "assertions": 29,
+      "failures": [],
+      "application_commits": 7200,
+      "last_sampled_published_commits": 7200,
+      "last_sampled_frontier": {
+        "published": "0/28D041C0",
+        "replay_floor": "0/28D041C0",
+        "confirmed_flush": "0/28D041C0"
+      },
+      "peak_sampled_backlog_transactions": 130,
+      "peak_retained_wal_bytes": 42819616,
+      "class_101_progress_samples_with_observations": 383,
+      "progress_samples": 384,
+      "class_101_wait_observations": 85,
+      "maximum_class_101_observed_elapsed_wait_seconds": 5.157024,
+      "deadlock_retries": 0,
+      "maximum_retries_for_one_publication": 0,
+      "maintenance_events_by_table": {
+        "iceberg_mirror.a": 33,
+        "iceberg_mirror.b": 33
+      },
+      "compactions_by_table": {
+        "iceberg_mirror.a": 33,
+        "iceberg_mirror.b": 33
+      },
+      "compaction_input_files": 28359,
+      "compaction_output_files": 66,
+      "maximum_maintenance_event_seconds": 9.960308,
+      "max_sampled_file_count": 1221,
+      "last_sampled_files": {
+        "iceberg_mirror.b": 255,
+        "iceberg_mirror.a": 254
+      },
+      "cgroup_lifetime_peak_bytes": {
+        "postgres": 536875008,
+        "pgduck": 1044918272
+      },
+      "oom_events": {
+        "postgres": 0,
+        "pgduck": 0
+      },
+      "oom_kills": {
+        "postgres": 0,
+        "pgduck": 0
+      },
+      "completed_measurement": {
+        "application_commit_median_seconds": 0.0012231459841132164,
+        "application_commit_p95_seconds": 0.0035125829745084047,
+        "application_commit_p99_seconds": 0.005324915982782841,
+        "write_phase_seconds": 900.0027687090915,
+        "application_transactions_per_second": 7.999975389328231,
+        "publication_transactions_per_second": 7.968302327220397,
+        "post_write_drain_seconds": 3.5774048749590293,
+        "cpu_seconds": {
+          "postgres": 531.826238,
+          "pgduck": 195.506928
+        },
+        "total_database_and_engine_cpu_seconds": 727.333166,
+        "sampled_peak_pss_kib": {
+          "postgres": 155363,
+          "pgduck": 624912
+        },
+        "observed_publication_latency_upper_bound_seconds": {
+          "median": 6.338987562980037,
+          "p95": 14.675137916929089,
+          "maximum": 18.633337125065736,
+          "sample_interval_seconds": 2
+        },
+        "wal_bytes": 648151408
+      },
+      "durable_frontier": {
+        "published": "0/28D041C0",
+        "replay_floor": "0/28D041C0",
+        "confirmed_flush": "0/28D041C0"
+      },
+      "final_rows_sha256": {
+        "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+        "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+      },
+      "transactions_per_publication": {
+        "8": 1,
+        "12": 2,
+        "14": 1,
+        "17": 5,
+        "18": 11,
+        "16": 1,
+        "20": 8,
+        "21": 8,
+        "19": 7,
+        "23": 16,
+        "26": 9,
+        "31": 4,
+        "29": 9,
+        "25": 23,
+        "32": 117,
+        "22": 11,
+        "27": 8,
+        "24": 14,
+        "30": 7,
+        "28": 3
+      },
+      "last_sampled_publications": 265,
+      "observed_mirror_object_requests": 118779
+    },
+    {
+      "stage": "experiment-reverse",
+      "prelock": true,
+      "status": "passed",
+      "project": "lake-push-probe-20261220-131357-4f0bf14a",
+      "raw_results": ".qualification/lake-push-probe-20261220-131357-4f0bf14a/results.json",
+      "raw_results_sha256": "992ded6b51273bd9d535981945cc8e343ba5bb90f68e8a02549ea57ecd9b0c8b",
+      "run_log": "prelock-ordered-experiment-reverse.log",
+      "run_log_sha256": "cd564349e952afdc11440ff2ad376776b60d792d0bc565e068749012f9180ed9",
+      "cleanup_returncode": 0,
+      "worker_log_sha256": "f236dce8667d2ecba90e2c839f1eee9e4f1421fed33abb6941eb7192991963de",
+      "containers_log_sha256": "b28a3b6c4a32eafb10f6e578ccba63ecba024babf221ce5ed31bb5d06f799c72",
+      "assertions": 29,
+      "failures": [],
+      "application_commits": 7200,
+      "last_sampled_published_commits": 7200,
+      "last_sampled_frontier": {
+        "published": "0/288E92A0",
+        "replay_floor": "0/288E92A0",
+        "confirmed_flush": "0/288E92A0"
+      },
+      "peak_sampled_backlog_transactions": 80,
+      "peak_retained_wal_bytes": 37372472,
+      "class_101_progress_samples_with_observations": 390,
+      "progress_samples": 392,
+      "class_101_wait_observations": 113,
+      "maximum_class_101_observed_elapsed_wait_seconds": 3.952184,
+      "deadlock_retries": 0,
+      "maximum_retries_for_one_publication": 0,
+      "maintenance_events_by_table": {
+        "iceberg_mirror.a": 31,
+        "iceberg_mirror.b": 31
+      },
+      "compactions_by_table": {
+        "iceberg_mirror.a": 31,
+        "iceberg_mirror.b": 31
+      },
+      "compaction_input_files": 28343,
+      "compaction_output_files": 62,
+      "maximum_maintenance_event_seconds": 8.054935,
+      "max_sampled_file_count": 1049,
+      "last_sampled_files": {
+        "iceberg_mirror.b": 261,
+        "iceberg_mirror.a": 260
+      },
+      "cgroup_lifetime_peak_bytes": {
+        "postgres": 536875008,
+        "pgduck": 987992064
+      },
+      "oom_events": {
+        "postgres": 0,
+        "pgduck": 0
+      },
+      "oom_kills": {
+        "postgres": 0,
+        "pgduck": 0
+      },
+      "completed_measurement": {
+        "application_commit_median_seconds": 0.0011966255260631442,
+        "application_commit_p95_seconds": 0.0033022499410435557,
+        "application_commit_p99_seconds": 0.004926124936901033,
+        "write_phase_seconds": 900.0006780830445,
+        "application_transactions_per_second": 7.999993972599701,
+        "publication_transactions_per_second": 7.943607478417206,
+        "post_write_drain_seconds": 6.388518457999453,
+        "cpu_seconds": {
+          "postgres": 587.526703,
+          "pgduck": 200.483553
+        },
+        "total_database_and_engine_cpu_seconds": 788.010256,
+        "sampled_peak_pss_kib": {
+          "postgres": 150925,
+          "pgduck": 579356
+        },
+        "observed_publication_latency_upper_bound_seconds": {
+          "median": 7.205061916960403,
+          "p95": 10.559959165984765,
+          "maximum": 12.40725512499921,
+          "sample_interval_seconds": 2
+        },
+        "wal_bytes": 645919800
+      },
+      "durable_frontier": {
+        "published": "0/288E92A0",
+        "replay_floor": "0/288E92A0",
+        "confirmed_flush": "0/288E92A0"
+      },
+      "final_rows_sha256": {
+        "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+        "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+      },
+      "transactions_per_publication": {
+        "8": 1,
+        "12": 1,
+        "14": 1,
+        "16": 4,
+        "17": 2,
+        "18": 4,
+        "19": 5,
+        "20": 4,
+        "21": 7,
+        "22": 12,
+        "26": 7,
+        "30": 5,
+        "23": 8,
+        "27": 5,
+        "32": 166,
+        "25": 5,
+        "24": 6,
+        "31": 2,
+        "28": 1,
+        "29": 3,
+        "1": 1
+      },
+      "last_sampled_publications": 250,
+      "observed_mirror_object_requests": 118555
+    },
+    {
+      "stage": "control-reverse",
+      "prelock": false,
+      "status": "passed",
+      "project": "lake-push-probe-20261220-132937-75324ae6",
+      "raw_results": ".qualification/lake-push-probe-20261220-132937-75324ae6/results.json",
+      "raw_results_sha256": "aeafd1a025f9690661eca31041c3be2e879b1ca52d5a3089ebae47bfb79684a3",
+      "run_log": "prelock-ordered-control-reverse.log",
+      "run_log_sha256": "59d1dc7992a8e5e374934a1bd8725d6fec2dddd1e6db752fe629ef1fd07b8629",
+      "cleanup_returncode": 0,
+      "worker_log_sha256": "fdd29d65f224cccf22168702cd35610492720aed838ee3043c9f6a29e825d7f3",
+      "containers_log_sha256": "b9d2d97bcef05ff1bb7c5d0de83e6c74ef38fabe619be7dbea7aa327988208b8",
+      "assertions": 28,
+      "failures": [],
+      "application_commits": 7200,
+      "last_sampled_published_commits": 7200,
+      "last_sampled_frontier": {
+        "published": "0/28CDB390",
+        "replay_floor": "0/28CDB390",
+        "confirmed_flush": "0/28CDB390"
+      },
+      "peak_sampled_backlog_transactions": 154,
+      "peak_retained_wal_bytes": 46815920,
+      "class_101_progress_samples_with_observations": 379,
+      "progress_samples": 380,
+      "class_101_wait_observations": 38,
+      "maximum_class_101_observed_elapsed_wait_seconds": 5.915063,
+      "deadlock_retries": 8,
+      "maximum_retries_for_one_publication": 1,
+      "maintenance_events_by_table": {
+        "iceberg_mirror.a": 40,
+        "iceberg_mirror.b": 40
+      },
+      "compactions_by_table": {
+        "iceberg_mirror.a": 40,
+        "iceberg_mirror.b": 40
+      },
+      "compaction_input_files": 30414,
+      "compaction_output_files": 81,
+      "maximum_maintenance_event_seconds": 8.996372,
+      "max_sampled_file_count": 1669,
+      "last_sampled_files": {
+        "iceberg_mirror.b": 17,
+        "iceberg_mirror.a": 16
+      },
+      "cgroup_lifetime_peak_bytes": {
+        "postgres": 536875008,
+        "pgduck": 1071378432
+      },
+      "oom_events": {
+        "postgres": 0,
+        "pgduck": 0
+      },
+      "oom_kills": {
+        "postgres": 0,
+        "pgduck": 0
+      },
+      "completed_measurement": {
+        "application_commit_median_seconds": 0.0015420620329678059,
+        "application_commit_p95_seconds": 0.004411125089973211,
+        "application_commit_p99_seconds": 0.0065386249916628,
+        "write_phase_seconds": 900.0033494998934,
+        "application_transactions_per_second": 7.99997022677842,
+        "publication_transactions_per_second": 7.976170595828641,
+        "post_write_drain_seconds": 2.6854675830109045,
+        "cpu_seconds": {
+          "postgres": 380.578049,
+          "pgduck": 202.021836
+        },
+        "total_database_and_engine_cpu_seconds": 582.5998850000001,
+        "sampled_peak_pss_kib": {
+          "postgres": 154363,
+          "pgduck": 598359
+        },
+        "observed_publication_latency_upper_bound_seconds": {
+          "median": 4.575473125034478,
+          "p95": 14.944984916015528,
+          "maximum": 21.54468962503597,
+          "sample_interval_seconds": 2
+        },
+        "wal_bytes": 648306248
+      },
+      "durable_frontier": {
+        "published": "0/28CDB390",
+        "replay_floor": "0/28CDB390",
+        "confirmed_flush": "0/28CDB390"
+      },
+      "final_rows_sha256": {
+        "a": "429d47243710cb7a3ed228d332725f540ca89a25c894f9818d96b543148ac065",
+        "b": "8a275b31cd30995a1dcca7f0b4ff81ab979ddaca6a27b723b8a47608f8f80903"
+      },
+      "transactions_per_publication": {
+        "8": 1,
+        "12": 1,
+        "15": 1,
+        "16": 1,
+        "18": 38,
+        "19": 101,
+        "17": 6,
+        "20": 71,
+        "21": 27,
+        "26": 3,
+        "32": 40,
+        "24": 9,
+        "22": 12,
+        "23": 6,
+        "29": 5,
+        "25": 3,
+        "30": 2,
+        "28": 5,
+        "27": 2,
+        "7": 1
+      },
+      "last_sampled_publications": 335,
+      "observed_mirror_object_requests": 119860
+    }
+  ]
+}

@@ -18,7 +18,7 @@ The prolonged outage exhausts eight supervisor child retries and durably parks t
 
 The cached runtime reproduced the historical split read on statement 277 in the native-only control. The guarded statement-snapshot overlay passed 1,000 targeted reads and the managed 320-transaction smoke with eight concurrent reads and a 0.42-second drain. The managed experiment enables the setting only for the reader session. The one-hour fixture retains the original workload, cap, cadence and 90-second drain deadline.
 
-The class-101 prelock fixture is a separate private experiment. It locks only applicable mutation targets in qualified batches and leaves the normal publisher and maintained runtimes available. Keep its adoption decision tied to measured wait, application and throughput results.
+The separate [class-101 prelock experiment](../performance/wal-direct-prelock.md#sustained-managed-comparison) locks applicable mutation targets in eligible batches. The deterministic ordered fixture passed 16 checks, and both sustained ordered pairs passed. The private wrapper remains disabled by default after mixed drain results and increased PostgreSQL CPU.
 
 ## Retained intermediate failures
 
