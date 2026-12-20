@@ -158,11 +158,17 @@ The first increment targets fresh managed native subscriptions on one primary an
 
   The [managed selective-prelock experiment](../performance/wal-direct-prelock.md#sustained-managed-comparison) passed both ordered pairs at 8/s. It eliminated 21 observed control retries and reduced peak backlog in both orders. CPU rose 8.2–35.3% and drain moved in opposite directions across the pairs. Keep the wrapper private. Any follow-up should measure publisher and maintenance lock hold times and PostgreSQL CPU by phase.
 
+  The [fresh-default candidate on 53a21f7](../qualification/native-direct-default-53a21f7.md#ordered-one-hour-gate) failed the ordered 90-second drain after all 28,800 source commits. The last frontier showed 24,607 published, 4,193 outstanding and no unsafe feedback observation. The 726 reader statements were consistent. Compare fixed 32-commit replays at matched mirror age with maintenance idle and with controlled compaction overlap before selecting an ordered optimization.
+
 - [ ] **N12 · Prepare and run the standalone pilot.** Complete the default package and operator documentation before the pilot. Validate a fresh direct registration, explicit journaled coexistence and remote replication, publication immutability, bounded launch and retry failure, reader consistency, explicit rebuild, and reader cutover and rollback. Test the exact installed package and reader prerequisites. Retire unpublished upgrade paths from the package. Preserve pinned development evidence and validate fresh restore separately. Follow the [managed direct guide](../guides/managed-direct.md).
+
+  The [signed 53a21f7 archive](../qualification/native-direct-default-53a21f7.md#installed-correctness-and-recovery) passed 345 assertions across 15 installed fixtures, including the remote journaled fresh restore. Operator reader cutover and rollback and the sustained ordered capacity gate remain open.
 
 ## Beyond the pilot
 
 - [ ] **N13 · Expand native coverage** (A and C, N12). Deliver resumable large snapshots with safe concurrent WAL reconciliation, then guarded schema evolution in separate changes. Force restarts at each durable boundary. Verify no omissions, duplicate effects or partial visibility. Test nullable additions and concurrent incompatible changes, and keep unsupported mutations fail-closed. Requalify affected workloads.
+
+  Private [PostgreSQL fixtures](../qualification/native-direct-default-53a21f7.md#follow-up-feature-validation) verified exporter lifetime, reservation fencing, resumable bigint keyset chunks and the decoded schema-marker boundary. Next give the export and source guard a lifetime independent of copier replacement. Bind chunk receipts to the verified attempt, then qualify complete Iceberg activation and restart at the original retained WAL boundary.
 - [ ] **N14 · Decide native production promotion** (integrator, N13). Freeze the exact proposed distribution. Qualify contention, sustained maintenance, storage growth, outages, disk and power loss, failover and coordinated restore on the proposed deployment. Document recovery objectives, unsupported topologies and measured capacity. Require independent direct evidence for the proposed scope and route candidate packaging, both architectures, the 24-hour soak, security and signing through the [release gates](release.md). A passing journal suite cannot qualify direct publication. The production release still requires a separate decision.
 
 ### External writer decision after native delivery
