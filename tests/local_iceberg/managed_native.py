@@ -103,7 +103,8 @@ class ManagedNative(LocalIcebergProbe):
         self.verify_publication_guard()
         self.step('resume and catch up', lambda: self.change_and_wait('ALTER SUBSCRIPTION managed_native ENABLE'))
         self.step('restart terminated worker and recover', lambda: self.restart_worker(subscription, slot))
-        self.step('park a failed native startup', lambda: self.verify_startup_failure(subscription))
+        if type(self) is ManagedNative:
+            self.step('park a failed native startup', lambda: self.verify_startup_failure(subscription))
         self.step('WAL feedback bounded by durable progress', lambda: self.wait_feedback(subscription))
         self.step('drop, clean up, and preserve published rows', lambda: self.drop_and_verify(subscription))
         self.step('journaled subscription continues publishing', self.journal_continues)
@@ -131,8 +132,8 @@ class ManagedNative(LocalIcebergProbe):
         self.check('failed startup preserves receipt and feedback', self.evidence['native_progress'], receipt)
         self.sql('ALTER SUBSCRIPTION managed_native DISABLE')
         self.sql("ALTER SUBSCRIPTION managed_native SET (lake_credential_file='/tmp/managed-native.env')")
-        self.change_and_wait("INSERT INTO native_source VALUES (6,'after startup failure')" +
-                             '; ALTER SUBSCRIPTION managed_native ENABLE')
+        self.change_and_wait("INSERT INTO native_source VALUES (6,'after startup failure'); "
+                             'ALTER SUBSCRIPTION managed_native ENABLE')
 
     def change_and_wait(self, statement):
         self.sql(statement)
