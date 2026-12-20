@@ -64,7 +64,7 @@ CREATE and ENABLE reserve capacity transactionally. A refusal with SQLSTATE 5300
 
 ### Admit snapshots
 
-Configure active copy count, estimated bytes per copy, and estimated bytes across active copies independently. Each limit defaults to NULL. Lowering a limit below an active reservation fails with SQLSTATE 53000.
+Configure active copy count, estimated bytes per copy, and estimated bytes across active copies independently. Run the setter at READ COMMITTED isolation. Each limit defaults to NULL. Lowering a limit below an active reservation fails with SQLSTATE 53000.
 
 ~~~sql
 SELECT lake_replication.set_native_snapshot_limits(1, 67108864, 67108864);

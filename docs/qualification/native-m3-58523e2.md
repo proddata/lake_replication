@@ -10,7 +10,9 @@ The installed matrix covers the journal upgrade, native lifecycle, ordered and g
 
 The aggregate WAL view includes stopped registrations and other cluster slots. Its distances use the oldest viable observed restart position in each scope. Measure physical WAL filesystem headroom independently. Copy reservations account for estimated heap work including TOAST and enforce separate active count, per-copy and aggregate ceilings. The snapshot retains the original exact input limits.
 
-The prolonged outage exhausts eight configured supervisor retries and durably parks the generation. Storage restoration leaves the receipt and slot feedback untouched until explicit disable and enable. The explicit rebuild case preserves the old mirror and initializes a new slot and mirror from a consistent snapshot before resuming CDC.
+The WAL fixture covers stopped native, same-database journal and physical slots, including a newly created physical slot with unknown retention. The snapshot fixture covers one-copy contention, byte-limit reductions below active use, and capacity recovery after backend termination. Cross-database retention, finite aggregate byte admission across multiple active copies, and sustained application latency under faults remain outside the installed measurements.
+
+The prolonged outage exhausts eight supervisor child retries and durably parks the generation. Storage restoration leaves the receipt and slot feedback untouched until explicit disable and enable. The installed outage run observes the parked state across launcher intervals. Restart coverage in this matrix applies to buffer-limit and slot-loss fences. The two explicit rebuild cases preserve the old mirror and initialize a new slot and mirror from a consistent snapshot before resuming CDC. The operator rehearsal still needs to exercise restart while parked after retry exhaustion and reader cutover and rollback.
 
 ## Reader and contention experiments
 
