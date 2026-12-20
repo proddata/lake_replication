@@ -240,7 +240,7 @@ Run this in `analytics`:
 CREATE SUBSCRIPTION orders_to_lake
   CONNECTION 'host=127.0.0.1 port=5432 dbname=application user=lake_source password=replace-me'
   PUBLICATION orders_pub
-  WITH (lake_target = 'iceberg');
+  WITH (lake_target = 'iceberg', lake_publication_mode = 'journaled');
 ```
 
 After the creating transaction commits, the supervisor starts the initial-sync

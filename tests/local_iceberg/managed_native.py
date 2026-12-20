@@ -118,6 +118,7 @@ class ManagedNative(LocalIcebergProbe):
                        result.returncode != 0 and 'cannot change a publication' in result.stderr, True)
 
     def verify_startup_failure(self, subscription):
+        self.wait_feedback(subscription)
         self.sql('ALTER SUBSCRIPTION managed_native DISABLE')
         self.wait("SELECT NOT active FROM pg_replication_slots WHERE slot_name='managed_native'", 't')
         self.wait_feedback(subscription)

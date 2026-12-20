@@ -929,6 +929,8 @@ fn run_native(
             .env("LAKE_DIRECT_SLOT_PROVISIONING", "preprovisioned")
             .env("LAKE_DIRECT_MAX_COMMITS", "continuous")
             .env("LAKE_DIRECT_MAX_BYTES", cdc_buffer_bytes)
+            .env("LAKE_DIRECT_PUBLISH_INTERVAL_MS", "1000")
+            .env("LAKE_DIRECT_BATCH_MAX_TRANSACTIONS", "32")
             .env("LAKE_SUBSCRIPTION_ID", subscription.to_string())
             .env("LAKE_CONFIG_GENERATION", generation.to_string())
             .env_remove("LAKE_DIRECT_STREAMING")

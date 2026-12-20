@@ -15,21 +15,6 @@ from probe import LocalIcebergProbe, ROOT
 from wal_direct_compare import DirectComparison
 
 
-# The managed launcher constructs a clean environment. Give both installed CDC
-# executables the same test-only coalescing settings through their launch path.
-COALESCING_SHIM = '''
-worker=/usr/local/bin/lake-replication-direct
-mv "$worker" "$worker.real"
-cat > "$worker" <<'WRAPPER'
-#!/bin/sh
-export LAKE_DIRECT_PUBLISH_INTERVAL_MS=1000
-export LAKE_DIRECT_BATCH_MAX_TRANSACTIONS=32
-exec /usr/local/bin/lake-replication-direct.real "$@"
-WRAPPER
-chmod 755 "$worker"
-sha256sum "$worker.real" /usr/local/bin/lake-replication-direct-init
-'''
-
 CGROUP_EXTRA = '''
 from contextlib import redirect_stdout
 from io import StringIO
@@ -61,8 +46,8 @@ class ManagedBaseline(DirectComparison, ManagedNative):
             publication_bounds=dict(interval_ms=1000, transactions=32, rows=4096, bytes=8388608),
             methodology='Fresh isolated volumes and the same installed archive, native runtime, '
             'maintenance, cgroup limits, workload and observers for both arms. The native controller '
-            'selects the only variable, publication strategy. An identical executable shim sets '
-            'the CDC coalescing bounds. One seed transaction verifies the installed path before '
+            'selects the only variable, publication strategy. Both arms use the installed '
+            'CDC coalescing bounds. One seed transaction verifies the installed path before '
             'measurement. PostgreSQL function statistics witness grouped planning in each arm. '
             'CPU includes database and engine observation overhead. Sampled lag includes observer '
             'delay. Final drain requires receipt and WAL feedback to converge within 90 seconds.')
@@ -76,9 +61,9 @@ class ManagedBaseline(DirectComparison, ManagedNative):
 
     def setup(self, mirror=False, seed=False):
         self.install()
-        self.evidence['installed_native_binary_sha256'] = self.command(
-            self.compose + ['exec', '-T', '-u', 'root', 'postgres', 'sh', '-ec',
-                            COALESCING_SHIM]).stdout.splitlines()
+        self.evidence['installed_native_binary_sha256'] = self.command(self.compose + [
+            'exec', '-T', 'postgres', 'sha256sum', '/usr/local/bin/lake-replication-direct',
+            '/usr/local/bin/lake-replication-direct-init']).stdout.splitlines()
         self.evidence['native_runtime_library_sha256'] = self.command(
             self.compose + ['exec', '-T', 'postgres', 'sh', '-ec',
                             'sha256sum "$(pg_config --pkglibdir)"/pg_lake*.so']).stdout.splitlines()

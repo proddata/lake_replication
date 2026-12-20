@@ -59,7 +59,7 @@ CREATE FUNCTION lake_replication.park_native_startup_failure(p_subscription bigi
 RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
     PERFORM FROM lake_replication.service_status
-    WHERE subscription_id=p_subscription AND desired_state='running' FOR NO KEY UPDATE;
+    WHERE subscription_id=p_subscription FOR NO KEY UPDATE;
     IF NOT FOUND THEN RETURN; END IF;
     UPDATE lake_replication.worker_launch_config SET native_failure='startup_failed'
     WHERE subscription_id=p_subscription AND config_generation=p_generation AND desired_state='running'
@@ -67,7 +67,7 @@ BEGIN
     IF FOUND THEN
         PERFORM lake_replication.report_service_failure(p_subscription,
             'managed native supervisor could not start or exited before reporting recovery',NULL);
-        UPDATE lake_replication.service_status SET state='error', supervisor_pid=NULL
+        UPDATE lake_replication.service_status SET desired_state='running', state='error', supervisor_pid=NULL
         WHERE subscription_id=p_subscription;
     END IF;
 END $$;
