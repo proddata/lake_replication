@@ -8,9 +8,18 @@ INSERT INTO lake_replication.native_snapshot_limits (id) VALUES (true);
 
 CREATE TABLE lake_replication.native_snapshot_reservations (
     subscription_id bigint PRIMARY KEY REFERENCES lake_replication.native_registration ON DELETE CASCADE,
+    attempt_id bigint GENERATED ALWAYS AS IDENTITY UNIQUE,
     generation bigint NOT NULL,
+    database_oid oid NOT NULL,
     backend_pid integer NOT NULL,
     backend_started_at timestamptz NOT NULL,
+    guard_pid integer NOT NULL CHECK (guard_pid <> backend_pid),
+    guard_started_at timestamptz NOT NULL,
+    guard_virtual_transaction text NOT NULL,
+    exporter_pid integer NOT NULL CHECK (exporter_pid <> backend_pid AND exporter_pid <> guard_pid),
+    exporter_started_at timestamptz NOT NULL,
+    exporter_slot name GENERATED ALWAYS AS
+        (('lake_direct_copy_' || database_oid::text || '_' || attempt_id::text)::name) STORED,
     source_tables oid[] NOT NULL CHECK (cardinality(source_tables) BETWEEN 1 AND 32),
     estimated_copy_bytes bigint NOT NULL CHECK (estimated_copy_bytes >= 0)
 );
@@ -55,10 +64,28 @@ END $$;
 REVOKE ALL ON FUNCTION lake_replication.set_native_snapshot_limits(integer,bigint,bigint) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION lake_replication.set_native_snapshot_limits(integer,bigint,bigint) TO lake_replication_admin;
 
+-- All source relation locks must belong to one transaction of the bound
+-- worker's independent guard backend. A reconnected or re-used guard cannot
+-- establish that the locks were held continuously from before snapshot export.
+CREATE FUNCTION lake_replication.native_snapshot_source_guard(
+    p_pid integer, p_database oid, p_worker oid, p_source_tables oid[]
+) RETURNS TABLE (backend_started_at timestamptz, virtual_transaction text)
+LANGUAGE sql VOLATILE SET search_path=pg_catalog,pg_temp AS $$
+    SELECT a.backend_start,l.virtualtransaction
+    FROM pg_stat_activity a JOIN pg_locks l ON l.pid=a.pid AND l.database=a.datid
+    WHERE a.pid=p_pid AND a.datid=p_database AND a.usesysid=p_worker
+      AND l.locktype='relation' AND l.mode='AccessShareLock' AND l.granted
+      AND l.relation=ANY(p_source_tables)
+    GROUP BY a.backend_start,l.virtualtransaction
+    HAVING p_source_tables <@ array_agg(l.relation)
+$$;
+REVOKE ALL ON FUNCTION lake_replication.native_snapshot_source_guard(integer,oid,oid,oid[]) FROM PUBLIC;
+
 CREATE FUNCTION lake_replication.reserve_native_snapshot(
-    p_subscription bigint, p_generation bigint, p_guard_pid integer, p_guarded_tables oid[]
+    p_subscription bigint, p_generation bigint, p_guard_pid integer, p_guarded_tables oid[], p_exporter_pid integer
 )
-RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+RETURNS TABLE (estimated_copy_bytes bigint, exporter_slot name)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE
     limits lake_replication.native_snapshot_limits%ROWTYPE;
     registration lake_replication.native_registration%ROWTYPE;
@@ -67,6 +94,8 @@ DECLARE
     estimate bigint;
     source_tables oid[];
     backend_started_at timestamptz;
+    exporter_started_at timestamptz;
+    source_guard record;
 BEGIN
     IF current_setting('transaction_isolation') <> 'read committed' THEN
         RAISE EXCEPTION 'native snapshot admission requires read committed' USING ERRCODE='25001';
@@ -90,8 +119,8 @@ BEGIN
     IF EXISTS (SELECT FROM lake_replication.native_snapshot_reservations WHERE subscription_id=p_subscription) THEN
         RAISE EXCEPTION 'native snapshot already has an active reservation' USING ERRCODE='53000';
     END IF;
-    SELECT count(*),coalesce(sum(estimated_copy_bytes),0) INTO active_copies,reserved_bytes
-    FROM lake_replication.native_snapshot_reservations;
+    SELECT count(*),coalesce(sum(r.estimated_copy_bytes),0) INTO active_copies,reserved_bytes
+    FROM lake_replication.native_snapshot_reservations r;
     IF active_copies >= limits.max_active_copies THEN
         RAISE EXCEPTION 'native snapshot concurrent copy limit reached' USING ERRCODE='53000';
     END IF;
@@ -103,20 +132,79 @@ BEGIN
         RAISE EXCEPTION 'native snapshot has an invalid source table count' USING ERRCODE='55000';
     END IF;
     IF source_tables IS DISTINCT FROM registration.source_tables
-       OR source_tables IS DISTINCT FROM p_guarded_tables OR p_guard_pid=pg_backend_pid()
-       OR NOT EXISTS (SELECT FROM pg_stat_activity a WHERE a.pid=p_guard_pid
-           AND a.datid=registration.database_oid AND a.usesysid=registration.worker_oid)
-       OR EXISTS (SELECT FROM unnest(source_tables) AS t(relation) WHERE NOT EXISTS (
-           SELECT FROM pg_locks l WHERE l.pid=p_guard_pid AND l.database=registration.database_oid
-             AND l.relation=t.relation AND l.locktype='relation' AND l.mode='AccessShareLock' AND l.granted)) THEN
+       OR source_tables IS DISTINCT FROM p_guarded_tables OR p_guard_pid=pg_backend_pid() THEN
         RAISE EXCEPTION 'native snapshot source protection does not match its publication' USING ERRCODE='55000';
+    END IF;
+    SELECT * INTO source_guard FROM lake_replication.native_snapshot_source_guard(
+        p_guard_pid,registration.database_oid,registration.worker_oid,source_tables);
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'native snapshot source protection does not match its publication' USING ERRCODE='55000';
+    END IF;
+    SELECT a.backend_start INTO exporter_started_at FROM pg_stat_activity a
+    JOIN lake_replication.source_connections c ON c.subscription_id=p_subscription
+    WHERE a.pid=p_exporter_pid AND a.datid=registration.database_oid AND a.usename=c.source_user
+      AND a.backend_type='walsender' AND a.application_name='lake_direct_snapshot_owner'
+      AND NOT EXISTS (SELECT FROM pg_replication_slots s WHERE s.active_pid=a.pid);
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'native snapshot exporter does not match its source connection' USING ERRCODE='55000';
     END IF;
     IF estimate > limits.max_copy_bytes OR estimate + reserved_bytes > limits.max_total_copy_bytes THEN
         RAISE EXCEPTION 'native snapshot estimated copy work exceeds configured limits' USING ERRCODE='53000';
     END IF;
     SELECT a.backend_start INTO STRICT backend_started_at FROM pg_stat_activity a WHERE a.pid=pg_backend_pid();
-    INSERT INTO lake_replication.native_snapshot_reservations
-        VALUES (p_subscription,p_generation,pg_backend_pid(),backend_started_at,source_tables,estimate);
-    RETURN estimate;
+    RETURN QUERY INSERT INTO lake_replication.native_snapshot_reservations AS r (subscription_id,generation,database_oid,
+        backend_pid,backend_started_at,guard_pid,guard_started_at,guard_virtual_transaction,
+        exporter_pid,exporter_started_at,source_tables,estimated_copy_bytes)
+        VALUES (p_subscription,p_generation,registration.database_oid,pg_backend_pid(),backend_started_at,p_guard_pid,
+            source_guard.backend_started_at,source_guard.virtual_transaction,p_exporter_pid,
+            exporter_started_at,source_tables,estimate)
+        RETURNING r.estimated_copy_bytes,r.exporter_slot;
 END $$;
-REVOKE ALL ON FUNCTION lake_replication.reserve_native_snapshot(bigint,bigint,integer,oid[]) FROM PUBLIC;
+REVOKE ALL ON FUNCTION lake_replication.reserve_native_snapshot(bigint,bigint,integer,oid[],integer) FROM PUBLIC;
+
+-- The trusted bootstrap wrapper checks the authenticated worker first. Keep
+-- this private so no caller can use the guard as a substitute for that fence.
+CREATE FUNCTION lake_replication.assert_native_snapshot_reservation(
+    p_subscription bigint,p_generation bigint,p_lsn pg_lsn
+) RETURNS bigint LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
+DECLARE
+    reservation lake_replication.native_snapshot_reservations%ROWTYPE;
+    registration lake_replication.native_registration%ROWTYPE;
+BEGIN
+    PERFORM pg_stat_clear_snapshot();
+    SELECT r.* INTO reservation FROM lake_replication.native_snapshot_reservations r
+    JOIN pg_stat_activity a ON (a.pid,a.backend_start)=(r.backend_pid,r.backend_started_at)
+    WHERE r.subscription_id=p_subscription AND r.generation=p_generation AND r.backend_pid=pg_backend_pid();
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'native bootstrap requires its own snapshot reservation' USING ERRCODE='42501';
+    END IF;
+
+    SELECT * INTO STRICT registration FROM lake_replication.native_registration
+    WHERE subscription_id=p_subscription;
+    IF reservation.database_oid IS DISTINCT FROM registration.database_oid
+       OR reservation.source_tables IS DISTINCT FROM registration.source_tables
+       OR reservation.source_tables IS DISTINCT FROM ARRAY(
+           SELECT pr.prrelid FROM pg_publication_rel pr JOIN pg_publication p ON p.oid=pr.prpubid
+           WHERE p.oid=registration.publication_oid AND p.pubname=registration.publication ORDER BY pr.prrelid) THEN
+        RAISE EXCEPTION 'native snapshot source protection does not match its publication' USING ERRCODE='55000';
+    END IF;
+    PERFORM FROM lake_replication.native_snapshot_source_guard(reservation.guard_pid,
+        registration.database_oid,registration.worker_oid,reservation.source_tables) g
+    WHERE g.backend_started_at=reservation.guard_started_at
+      AND g.virtual_transaction=reservation.guard_virtual_transaction;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'native snapshot source guard transaction was lost' USING ERRCODE='55000';
+    END IF;
+    PERFORM FROM pg_stat_activity a JOIN lake_replication.source_connections c ON c.subscription_id=p_subscription
+    JOIN pg_replication_slots s ON s.datoid=a.datid AND s.slot_name=reservation.exporter_slot
+    WHERE a.pid=reservation.exporter_pid AND a.backend_start=reservation.exporter_started_at
+      AND a.datid=registration.database_oid AND a.usename=c.source_user AND a.backend_type='walsender'
+      AND a.application_name='lake_direct_snapshot_owner' AND s.active_pid=a.pid
+      AND s.temporary AND s.plugin='pgoutput' AND s.invalidation_reason IS NULL AND s.confirmed_flush_lsn=p_lsn
+      AND s.restart_lsn<=p_lsn;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'native snapshot exporter or export boundary was lost' USING ERRCODE='55000';
+    END IF;
+    RETURN reservation.attempt_id;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.assert_native_snapshot_reservation(bigint,bigint,pg_lsn) FROM PUBLIC;

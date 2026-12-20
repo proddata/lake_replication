@@ -2,6 +2,7 @@
 """Exercise snapshot admission, cancellation and continuation on the installed bundle."""
 import json
 import sys
+import time
 
 from managed_native_budget import ManagedNativeBudget
 
@@ -42,9 +43,18 @@ SH
         self.sql(f'SELECT {limits}(1,NULL,NULL)')
         self.create('budget_a')
         a = self.subscription_id('budget_a')
-        self.wait(f'SELECT count(*) FROM {status} WHERE subscription_id={a}', '1')
+        self.wait(f'''SELECT count(*) FROM {status} r JOIN pg_replication_slots s ON s.slot_name=r.exporter_slot
+            WHERE r.subscription_id={a} AND s.temporary AND s.active_pid=r.exporter_pid''', '1')
         reservation = json.loads(self.value(f'SELECT to_jsonb(s) FROM {status} s WHERE subscription_id={a}'))
         self.check('snapshot reserves its estimated heap work', reservation['estimated_copy_bytes'] > 0, True)
+        self.check('snapshot reserves a separate source guard transaction',
+                   reservation['attempt_id'] > 0 and reservation['guard_pid'] != reservation['backend_pid'] and
+                   bool(reservation['guard_started_at']) and bool(reservation['guard_virtual_transaction']), True)
+        self.check('snapshot reserves the exact original exporter',
+                   reservation['exporter_pid'] not in (reservation['backend_pid'], reservation['guard_pid']) and
+                   bool(reservation['exporter_started_at']) and
+                   reservation['exporter_slot'] ==
+                   f"lake_direct_copy_{reservation['database_oid']}_{reservation['attempt_id']}", True)
         self.refuse(f'SELECT {limits}(0,NULL,NULL)', '53000', 'active copy prevents lowering concurrency below use')
         self.refuse(f'SELECT {limits}(1,0,NULL)', '53000', 'active copy prevents lowering per-copy work below use')
         self.refuse(f'SELECT {limits}(1,NULL,0)', '53000', 'active copy prevents lowering total work below use')
@@ -52,6 +62,8 @@ SH
                     'snapshot configuration rejects an old transaction snapshot')
         self.check('the worker has no access to the reservation table or administrator setter', self.value(f'''
             SELECT NOT has_table_privilege('budget_a_worker','lake_replication.native_snapshot_reservations','SELECT')
+                AND NOT has_function_privilege('budget_a_worker',
+                    'lake_replication.assert_native_snapshot_reservation(bigint,bigint,pg_lsn)','EXECUTE')
                 AND NOT has_function_privilege('budget_a_worker','{limits}(integer,bigint,bigint)','EXECUTE')'''), 't')
 
         self.create('budget_b')
@@ -63,12 +75,28 @@ SH
                 AND NOT EXISTS(SELECT FROM lake_direct_{b}.stream)'''), 't')
         generation = self.value(f'SELECT generation FROM lake_replication.native_registration WHERE subscription_id={b}')
         forged = self.command(self.sql_args() + ['-U', 'budget_a_worker', '-c',
-            f'SELECT {reserve}({b},{generation},pg_backend_pid(),ARRAY[]::oid[])'], required=False)
+            f'SELECT {reserve}({b},{generation},pg_backend_pid(),ARRAY[]::oid[],pg_backend_pid())'], required=False)
         self.check('a different native login cannot reserve the second copy', forged.returncode != 0 and
                    '42501:' in forged.stderr, True)
 
-        self.sql(f'SELECT pg_terminate_backend({reservation["backend_pid"]})')
+        before_feedback = self.slot_checkpoint('budget_a')
+        self.check('terminating the bound exporter succeeds', self.value(
+            f'SELECT pg_terminate_backend({reservation["exporter_pid"]},5000)'), 't')
+        deadline = time.monotonic() + 75
+        while True:
+            log = self.command(self.compose + ['exec', '-T', '-u', 'postgres', 'postgres', 'sh', '-ec',
+                f'cat "$PGDATA"/lake_replication_logs/lake_replication_db*_{a}_supervisor.log']).stdout
+            if 'native snapshot exporter or export boundary was lost' in log:
+                break
+            if time.monotonic() >= deadline:
+                raise AssertionError('the initializer did not reject the terminated exporter')
+            time.sleep(.5)
+        self.check('initializer rejects the terminated exporter', True, True)
         self.sql('ALTER SUBSCRIPTION budget_a DISABLE')
+        self.check('terminated exporter leaves the attempt unpublished', self.value(f'''
+            SELECT NOT EXISTS (SELECT FROM lake_direct_{a}.stream)
+                AND to_regclass('budget_a_mirror.budget_source_rows') IS NULL'''), 't')
+        self.check('terminated exporter leaves feedback unchanged', self.slot_checkpoint('budget_a'), before_feedback)
         self.wait(f'SELECT count(*) FROM {status} WHERE subscription_id={a}', '0')
         self.wait_for_sender('budget_b')
         self.check('second copy takes over the released capacity',

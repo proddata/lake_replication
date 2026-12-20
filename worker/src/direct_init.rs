@@ -209,7 +209,7 @@ fn run() -> Result<()> {
         sql_literal(&slot)
     ))?;
     let exists = single_value(&existing, "persistent slot lookup")? != "0";
-    if require_provisioned_slot && !exists {
+    if (managed.is_some() || require_provisioned_slot) && !exists {
         return Err("controller-provisioned direct slot is missing".into());
     }
     if exists {
@@ -241,27 +241,6 @@ fn run() -> Result<()> {
                 .ok_or("missing source lock")?,
         )?;
     }
-    if let Some((subscription, generation)) = managed {
-        let guard = schema_guard.simple_query("SELECT pg_backend_pid()::text")?;
-        let guard_pid: i32 = single_value(&guard, "snapshot schema guard PID")?.parse()?;
-        let guarded_tables = locks
-            .iter()
-            .map(|row| -> Result<String> {
-                let oid: u32 = row
-                    .get(1)
-                    .and_then(Option::as_deref)
-                    .ok_or("missing source OID")?
-                    .parse()?;
-                Ok(oid.to_string())
-            })
-            .collect::<Result<Vec<_>>>()?
-            .join(",");
-        let reserved = sink.simple_query(&format!(
-            "SELECT lake_replication.reserve_native_snapshot({subscription},{generation},{guard_pid},ARRAY[{guarded_tables}]::oid[])::text"
-        ))?;
-        let estimated_bytes = single_value(&reserved, "native snapshot reservation")?;
-        eprintln!("direct_snapshot_reserved estimated_copy_bytes={estimated_bytes}");
-    }
     let mut owner = Client::connect_named_secure(
         &address,
         replication_user,
@@ -275,10 +254,41 @@ fn run() -> Result<()> {
     let origin = identity.first().ok_or("missing source identity")?;
     let system = origin[0].as_deref().ok_or("missing system identifier")?;
     let timeline = origin[1].as_deref().ok_or("missing timeline")?;
+    let export_slot = if let Some((subscription, generation)) = managed {
+        let guard = schema_guard.simple_query("SELECT pg_backend_pid()::text")?;
+        let guard_pid: i32 = single_value(&guard, "snapshot schema guard PID")?.parse()?;
+        let owner_backend = owner.simple_query("SELECT pg_backend_pid()::text")?;
+        let owner_pid: i32 = single_value(&owner_backend, "snapshot exporter PID")?.parse()?;
+        let guarded_tables = locks
+            .iter()
+            .map(|row| -> Result<String> {
+                let oid: u32 = row
+                    .get(1)
+                    .and_then(Option::as_deref)
+                    .ok_or("missing source OID")?
+                    .parse()?;
+                Ok(oid.to_string())
+            })
+            .collect::<Result<Vec<_>>>()?
+            .join(",");
+        let reserved = sink.simple_query(&format!(
+            "SELECT estimated_copy_bytes::text,exporter_slot::text FROM lake_replication.reserve_native_snapshot({subscription},{generation},{guard_pid},ARRAY[{guarded_tables}]::oid[],{owner_pid})"
+        ))?;
+        let [row] = reserved.as_slice() else {
+            return Err("expected one native snapshot reservation".into());
+        };
+        let [Some(estimated_bytes), Some(export_slot)] = row.as_slice() else {
+            return Err("invalid native snapshot reservation".into());
+        };
+        eprintln!("direct_snapshot_reserved estimated_copy_bytes={estimated_bytes}");
+        export_slot.to_owned()
+    } else {
+        format!("lake_direct_snapshot_{}", std::process::id())
+    };
     let create = if exists {
         format!(
             "CREATE_REPLICATION_SLOT {} TEMPORARY LOGICAL pgoutput (SNAPSHOT 'export')",
-            ident(&format!("lake_direct_snapshot_{}", std::process::id()))
+            ident(&export_slot)
         )
     } else {
         format!(

@@ -48,6 +48,10 @@ The fixture uses the same temporary logical-slot export command as managed boots
 
 The test uses disposable heap tables and a schema. It covers PostgreSQL snapshot lifetime, separately from native generation fencing, chunk metadata, object storage, activation and WAL feedback. The current managed worker keeps the exporter and copier in the same process. A future independent keeper must keep the exporter idle, avoid a liveness query on that connection, and bind replacement copiers to the same authorized attempt while keeping the source guard and retained WAL history valid.
 
+## Managed snapshot reservation
+
+Run `python3 tests/direct_management/native_snapshot_reservation.py CONNECTION` against an empty database in a disposable PostgreSQL 18 cluster with logical WAL, two free slots and two senders. Use a superuser libpq keyword/value connection string. The fixture installs the reservation SQL with minimal controller tables and checks that a different copier, replacement source guard transaction, incorrect export position or terminated exporter cannot use the reservation. The installed snapshot-budget fixture exercises the authenticated worker and Iceberg activation path.
+
 ## Private snapshot chunks
 
 With the same disposable PostgreSQL 18 prerequisites, run:
