@@ -62,8 +62,32 @@ Fresh CREATE reserves 8 MiB. The example lowers one subscription to 4 MiB and se
 
 CREATE and ENABLE reserve capacity transactionally. A refusal with SQLSTATE 53000 leaves the existing generation and slot untouched. Review reserved_subscriptions and reserved_cdc_buffer_bytes before increasing limits. DISABLE and DROP release the reservation. A failed but still enabled subscription keeps its reservation until explicitly stopped or dropped. Reservations account for logical CDC buffer charges, including row and encoded batch checks. They do not bound process RSS, snapshot copy, concurrent shutdown, or physical WAL growth.
 
+### Admit snapshots
+
+Configure active copy count, estimated bytes per copy, and estimated bytes across active copies independently. Each limit defaults to NULL. Lowering a limit below an active reservation fails with SQLSTATE 53000.
+
+~~~sql
+SELECT lake_replication.set_native_snapshot_limits(1, 67108864, 67108864);
+SELECT subscription_id, generation, backend_pid, estimated_copy_bytes
+FROM lake_replication.native_snapshot_status;
+~~~
+
+Each reservation uses the current PostgreSQL table sizes, including TOAST. This estimate can include dead tuples and free pages. The copy retains its separate bounds on row count and measured input bytes in the imported snapshot. A reservation is tied to the authenticated subscription generation and the database session performing the copy. Successful cutover clears it transactionally. Cancellation or process death frees capacity once the backend exits. The next admission removes abandoned reservation records, and dropping the subscription removes its reservation record.
+
 ## Respond to pressure
 
 - Warning or critical retained WAL calls for checking storage reachability, publication throughput and disk headroom. Restore progress promptly. Alerts do not automatically stop publication. Pausing the worker can increase retention. PostgreSQL can invalidate a slot under a finite retention policy.
 - For buffer_limit, the supervisor stops automatic retries. Verify the slot is still healthy. Disable the subscription, review the offending transaction and raise the configured budget if it fits the 8 MiB and 4,096-row maxima. Enable and verify exact catch-up and feedback. Larger transactions require a controlled rebuild or a different supported capture path. Repeated enable without addressing the input can block again.
-- Missing or invalidated history requires explicit resynchronization. Preserve the existing mirror for diagnosis and plan a fresh consistent snapshot. Stop and resume cannot clear a history-loss fence. Never advance feedback manually to relieve pressure.
+- For retry_exhausted, the native launcher parks the generation after eight child retries. Restore the failed dependency or address snapshot admission, then inspect worker logs and verify slot health. Disable and enable to retry with a fresh worker generation. A healthy retained slot allows replay from the existing boundary. If history was lost, follow the resynchronization procedure.
+- Missing or invalidated history requires explicit resynchronization. Record the slot state, generation and publication receipt while the failure is still visible. Keep the old mirror available until a replacement passes validation.
+
+### Rebuild after history loss
+
+1. Confirm the native status reports missing or invalidated history. Save the diagnosis and the existing mirror identities.
+2. Disable and drop the old subscription. DROP releases its registration and owned slot but preserves the mirror tables.
+3. Register a new opt-in native subscription using a fresh subscription name, slot and empty target schema. Apply the intended publication strategy through the normal stopped-state procedure.
+4. Wait for consistent bootstrap and verify exact source and mirror rows at a quiescent boundary. Verify new CDC commits and confirmed flush at the new durable replay floor before moving readers. Retain or remove the old tables explicitly after the cutover.
+
+### Managed streaming prerequisites
+
+The prototype writes decoded fragments to disposable spill files and replays from retained WAL. Before enabling this path in managed subscriptions, bind spill capacity to a private worker-owned directory and an identified filesystem. Reserve per-subscription and aggregate bytes before writing each fragment, and require measured free-space headroom on that filesystem. Account for files retained by a failed worker until cleanup verifies their removal. Bound cleanup to owned files for an obsolete generation and reconcile those files after worker or supervisor crashes. A partial write, reservation failure or replay validation failure must preserve the durable replay floor. The installed managed path continues to use non-streamed capture.

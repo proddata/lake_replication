@@ -21,7 +21,9 @@ class Default(ManagedNative):
             "SELECT to_regprocedure('lake_replication.prepare_native_worker(bigint,bigint)') IS NULL"), 't')
         self.check('default omits native resource controls and monitoring', self.value(
             "SELECT to_regclass('lake_replication.native_resource_limits') IS NULL "
-            "AND to_regclass('lake_replication.native_subscription_status') IS NULL"), 't')
+            "AND to_regclass('lake_replication.native_subscription_status') IS NULL "
+            "AND to_regclass('lake_replication.native_wal_pressure') IS NULL "
+            "AND to_regclass('lake_replication.native_snapshot_status') IS NULL"), 't')
         JournalOwnershipUpgrade.exercise(self)
         self.setup()
         self.equal()

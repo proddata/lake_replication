@@ -146,6 +146,8 @@ The first increment targets fresh managed native subscriptions on one primary an
 
 - [ ] **N11 · Decide pilot capacity** (B, N6 + N10). Freeze the integrated runtime. Compare application-only, journaled and direct modes with matched inputs and batching policies. Report realized batches and all N6 metrics. Repeat the [one-hour reader fixture](../performance/wal-direct-selective-repeat.md#corrected-reader-soak-consistent-reads-failed-drain) at the original caps with maintenance enabled. Require all 28,800 transactions at 8/s within the unchanged 90-second drain, exact final rows, consistent readers, no OOM and bounded recovery. This is a proposed pilot gate for that fixture only. Keep failures visible and rerun after fixes. Record separate limits for wider rows, large transactions and aged mirrors.
 
+  The [installed managed runner](../../tests/local_iceberg/managed_reader_soak.py) preserves the original reader query, cadence, offered workload, maintenance and resource caps. A 320-transaction grouped preflight passed. The pinned base runtime still reproduces the known READ COMMITTED split read in a native-only control. Validate the guarded statement-snapshot overlay and repeat full installed regressions before starting the one-hour run.
+
 - [ ] **N12 · Run the managed pilot** (D and integrator, N11 and all prior tasks). Publish an operator runbook and a pinned opt-in pilot build with explicit constraints. Demonstrate clean installation, upgrades with existing journal subscriptions, monitored replication, credential rotation, controlled rebuild and rollback. Rehearse the recovery procedure from the runbook. Record the candidate decision, remaining restrictions and rollback trigger. Leave the default package unchanged.
 
 ## Beyond the pilot
