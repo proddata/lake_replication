@@ -25,10 +25,11 @@ the workers. The source uses PostgreSQL's built-in logical replication and
 does not need this extension installed.
 
 > [!WARNING]
-> This project is approaching its first beta and is not production-ready yet.
-> The release gates, remaining work, and evidence are tracked in
-> [release gates](docs/roadmap/release.md). The supported beta target is pg_lake's
-> local PostgreSQL catalog; REST catalogs are not supported.
+> The first beta is in development and the standalone pilot is pending. The
+> packaged pg_lake prerequisite missed the ordered one-hour drain deadline.
+> A private projection build passed the same gate, and the installable pilot
+> runtime still needs qualification. See the [pilot roadmap](docs/roadmap/native-direct.md#pilot-capacity-and-operations)
+> and [release gates](docs/roadmap/release.md).
 
 ## Publication modes
 
@@ -76,10 +77,9 @@ flowchart LR
 ```
 
 The destination PostgreSQL database contains the control schema and journal.
-The four installed executables perform initial copy, receive WAL, publish
-batches, and supervise the service. `lake_replication` intercepts only
-subscriptions marked with `lake_target = 'iceberg'`; normal PostgreSQL
-subscriptions continue through PostgreSQL unchanged.
+The supervisor runs the journal copy, receiver and publisher workers.
+`lake_replication` intercepts only subscriptions marked with
+`lake_target = 'iceberg'`. Ordinary subscriptions use PostgreSQL's apply worker.
 
 ## Compatibility
 
@@ -95,18 +95,26 @@ The pg_lake commit above is a validated point, not a claim that every adjacent
 revision is compatible. See the complete
 [compatibility contract](deploy/install/COMPATIBILITY.md).
 
-Concurrent-copy latency qualification now uses the pinned
-[pg_lake prerequisite patchset](deploy/pg_lake/README.md). It is supplied
-separately from the workers, with an offline copy in release archives under
-`PG_LAKE_PREREQUISITE/`. Candidate `b0a703a` passes full native qualification
-on both supported architectures with this runtime. Its native ARM64 compatibility
-refresh passes both pinned endpoints. The 24-hour soak and final publication
-gates remain open.
+The archive includes the source and installer for the pinned
+[pg_lake prerequisite patchset](deploy/pg_lake/README.md) under
+`PG_LAKE_PREREQUISITE/`. Install it separately and verify the runtime marker
+before using the managed direct reader profile. The
+[standalone candidate report](docs/qualification/native-snapshot-exporter-829bffc.md)
+records the installed ARM64 results and the runtime used for each timed test.
 
-## Quick start
+## Quick start with managed direct
 
-For one PostgreSQL instance and database, follow the
-[managed direct setup](docs/guides/managed-direct.md).
+For one PostgreSQL 18 primary and one database, follow the
+[managed direct setup](docs/guides/managed-direct.md) to install the fresh
+bundle, register a subscription with a dedicated worker and target schema,
+verify the initial copy, and configure mirror readers. The package has one
+fresh-install SQL entry point. Start with a fresh database and mirrors if you
+used an earlier development installation.
+
+Use the [native pressure guide](docs/guides/native-pressure.md) for WAL
+monitoring, snapshot admission and recovery.
+
+## Journaled quick start
 
 The following walkthrough assumes a source database named `application` and a
 pg_lake-enabled destination database named `analytics`. It is intended for a
@@ -375,7 +383,12 @@ ALTER SUBSCRIPTION orders_to_lake ENABLE;
 DROP SUBSCRIPTION orders_to_lake;
 ```
 
-Useful first checks are:
+For managed direct, start with `lake_replication.native_subscription_status`
+for slot health, publication and feedback positions, and recovery actions.
+Check cluster WAL retention in `lake_replication.native_wal_pressure`.
+[Native pressure and recovery](docs/guides/native-pressure.md)
+
+For journaled subscriptions, start with:
 
 - `lake_replication.subscription_status` for classified health, lag, retries,
   failures, cycle counts, queue depth, checkpoints, and source continuity;
@@ -398,10 +411,13 @@ changing an installed version, follow the coordinated
   catalog update occurs after PostgreSQL commit and does not provide the
   durable reconciliation contract this project requires.
 - Only one publication is accepted per subscription.
-- PostgreSQL subscription options beyond `lake_target`, `lake_target_schema`,
-  and `lake_credential_file` are rejected by this Iceberg path. The slot is
-  created asynchronously after commit, so creation failure is reported through
-  subscription status and worker logs rather than as a CREATE statement error.
+- Native direct requires one database on one primary, a dedicated worker login,
+  an explicit target schema and a controller-owned slot. Initial copy is
+  bounded. Large resumable snapshots, managed streaming and general schema
+  evolution remain open. [Managed direct roadmap](docs/roadmap/native-direct.md)
+- Iceberg subscriptions perform an initial copy after registration commits.
+  `enabled` and `copy_data` are rejected. See the setup instructions for each
+  mode's slot and subscription options.
 - Mapping version 1 supports common scalar types plus bounded Iceberg decimals,
   `varchar`, and `char`. Unconstrained or over-precision numerics, arrays,
   enums, domains, generated columns, and custom types remain fail-closed; see
@@ -414,9 +430,8 @@ changing an installed version, follow the coordinated
   plaintext to the database owner, superusers, physical backups, and anyone
   who can read the original DDL or server logs. Encrypting against those actors
   requires a key managed outside PostgreSQL.
-- Compatibility has been validated against one pg_lake revision. Extended
-  compatibility, recovery-drill, observability failure-path, security, and
-  release-candidate soak gates remain open.
+- The standalone pilot targets the pinned pg_lake revision above. The release
+  gates track compatibility and soak qualification for the exact candidate.
 - No signed GitHub prerelease has been published yet. Source checkouts and CI
   artifacts are development outputs until the candidate is qualified and released.
 
@@ -480,7 +495,8 @@ Start with the [documentation index](docs/README.md). It separates operating
 guides, architecture, measurements, qualification and historical work.
 
 - [Install and compatibility](deploy/install/README.md).
-- [Single-instance mirroring](docs/guides/local-iceberg.md).
+- [Managed direct setup and reader cutover](docs/guides/managed-direct.md).
+- [Single-instance journaled mirroring](docs/guides/local-iceberg.md).
 - [Operations and recovery](docs/guides/operations.md).
 - [Journaled and direct publication](docs/design/direct-publication.md).
 - [Active roadmaps and release gates](docs/roadmap/README.md).
