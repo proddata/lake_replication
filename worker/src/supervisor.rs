@@ -1007,7 +1007,10 @@ fn run_native(
             return Ok(());
         }
         if consecutive_failures == 8 {
-            return Err(format!("managed native worker retry limit reached: {status}").into());
+            destination.simple_query(&format!(
+                "SELECT lake_replication.report_native_retry_exhausted({subscription},{generation})"
+            ))?;
+            return Ok(());
         }
         let delay = retry_delay(
             config.base_backoff,

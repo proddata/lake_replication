@@ -8,19 +8,15 @@ from managed_native import ManagedNative
 
 
 class SlotLoss(ManagedNative):
-    def __init__(self, mode):
+    def __init__(self, mode, rebuild=False):
         super().__init__()
         self.mode = mode
-        self.evidence.update(scope=__doc__, slot_loss=mode)
+        self.rebuild = rebuild
+        self.evidence.update(scope=__doc__, slot_loss=mode, explicit_rebuild=rebuild)
 
     def denied(self, name, sql, message):
         result = self.sql(sql, required=False)
         self.check(name, result.returncode != 0 and message in result.stderr, True)
-
-    def starts(self, subscription):
-        logs = self.command(self.compose + ['logs', '--no-color', 'postgres']).stdout
-        return sum(line.endswith(f'started supervisor for subscription_id={subscription}')
-                   for line in logs.splitlines())
 
     def stop_and_verify(self):
         self.old_generation = int(self.value("SELECT generation FROM lake_replication.native_registration "
@@ -47,7 +43,7 @@ class SlotLoss(ManagedNative):
             self.wait(lost, 't', timeout=10)
             self.sql('ALTER SYSTEM RESET idle_replication_slot_timeout')
             self.sql('SELECT pg_reload_conf()')
-        launches = self.starts(subscription)
+        launches = self.supervisor_starts(subscription)
         self.sql('ALTER SUBSCRIPTION managed_native ENABLE')
         status = f'''SELECT native_failure='resync_required' AND state='error'
             AND next_retry_at IS NULL AND supervisor_pid IS NULL
@@ -69,7 +65,7 @@ class SlotLoss(ManagedNative):
                 self.wait('SELECT 1', '1')
             time.sleep(3 * int(self.value('SHOW lake_replication.launcher_naptime_ms')) / 1000)
             self.check('terminal state ' + stage, self.value(status), 't')
-            self.check('no relaunch ' + stage, self.starts(subscription), launches + 1)
+            self.check('no relaunch ' + stage, self.supervisor_starts(subscription), launches + 1)
             self.check('no replacement slot ' + stage, self.value(lost), 't')
             self.check('unchanged progress ' + stage, self.value(progress), before)
             self.native_equal()
@@ -77,9 +73,44 @@ class SlotLoss(ManagedNative):
         self.denied('resume requires rebuild', 'ALTER SUBSCRIPTION managed_native ENABLE',
                     'requires explicit rebuild')
         super().drop_and_verify(subscription)
+        if self.rebuild:
+            self.exercise_rebuild(subscription)
+
+    def exercise_rebuild(self, previous_subscription):
+        self.sql("INSERT INTO native_source VALUES (900,'written after history loss')")
+        self.check('published mirror remains available while rebuild is prepared', self.value(
+            'SELECT count(*) FROM native_mirror.native_source WHERE id=900'), '0')
+        self.sql('''CREATE SUBSCRIPTION rebuilt_native CONNECTION
+            'host=127.0.0.1 port=5432 dbname=capture user=local_source sslmode=disable'
+            PUBLICATION managed_native_pub WITH (lake_target='iceberg', lake_publication_mode='native',
+                lake_native_worker='native_worker', lake_target_schema='rebuilt_mirror',
+                lake_credential_file='/tmp/managed-native.env')''')
+        rebuilt = int(self.value("SELECT subscription_id FROM lake_replication.subscriptions WHERE subscription_name='rebuilt_native'"))
+        self.check('rebuild uses a fresh subscription and ownership claim', self.value(f'''
+            SELECT {rebuilt}<>{previous_subscription} AND EXISTS (
+              SELECT FROM lake_replication.native_registration WHERE subscription_id={rebuilt}
+              AND target_schema='rebuilt_mirror' AND slot_name='rebuilt_native')'''), 't')
+        self.wait("SELECT active FROM pg_replication_slots WHERE slot_name='rebuilt_native'", 't')
+        self.check('fresh consistent bootstrap includes source changes after slot loss', self.value(
+            'SELECT note FROM rebuilt_mirror.native_source WHERE id=900'), 'written after history loss')
+        self.sql("INSERT INTO native_source VALUES (901,'new stream CDC')")
+        self.wait('''SELECT NOT EXISTS ((TABLE native_source EXCEPT ALL TABLE rebuilt_mirror.native_source)
+              UNION ALL (TABLE rebuilt_mirror.native_source EXCEPT ALL TABLE native_source))''', 't')
+        self.wait_feedback(rebuilt)
+        self.check('new stream records one original commit and owns its target', self.value(f'''
+            SELECT commits=1 AND EXISTS (SELECT FROM lake_replication.native_target_identity
+                WHERE subscription_id={rebuilt} AND target_oid='rebuilt_mirror.native_source'::regclass)
+            FROM lake_direct_{rebuilt}.stream'''), 't')
+        self.check('rebuild has left the old mirror available', self.value(
+            'SELECT count(*) FROM native_mirror.native_source WHERE id IN (900,901)'), '0')
+        self.sql('DROP SUBSCRIPTION rebuilt_native')
+        self.check('rebuild owns and cleans up its separate slot', self.value('''SELECT NOT EXISTS (
+            SELECT FROM pg_replication_slots WHERE slot_name IN ('managed_native','rebuilt_native'))'''), 't')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode', choices=('missing', 'invalidated'))
-    sys.exit(SlotLoss(parser.parse_args().mode).run())
+    parser.add_argument('--rebuild', action='store_true')
+    args = parser.parse_args()
+    sys.exit(SlotLoss(args.mode, args.rebuild).run())

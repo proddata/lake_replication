@@ -24,6 +24,11 @@ class ManagedNative(LocalIcebergProbe):
         print(f'PASS {name}', flush=True)
         return result
 
+    def supervisor_starts(self, subscription):
+        logs = self.command(self.compose + ['logs', '--no-color', 'postgres']).stdout
+        return sum(line.endswith(f'started supervisor for subscription_id={subscription}')
+                   for line in logs.splitlines())
+
     def install(self):
         self.command(self.compose + ['cp', str(self.archive), 'postgres:/tmp/native-bundle.tar.gz'])
         self.command(self.compose + ['exec', '-T', '-u', 'root', 'postgres', 'sh', '-ec', '''

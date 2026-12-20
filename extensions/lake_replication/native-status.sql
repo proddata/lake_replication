@@ -39,6 +39,20 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION lake_replication.report_native_buffer_limit(bigint,bigint) FROM PUBLIC;
 
+CREATE FUNCTION lake_replication.report_native_retry_exhausted(p_subscription bigint, p_generation bigint)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    PERFORM FROM lake_replication.service_status
+    WHERE subscription_id=p_subscription AND desired_state='running' FOR NO KEY UPDATE;
+    IF FOUND AND lake_replication.native_control_admitted(p_subscription,p_generation) THEN
+        PERFORM lake_replication.report_native_service_failure(p_subscription,p_generation,
+            'managed native worker retry limit reached',NULL);
+        UPDATE lake_replication.worker_launch_config SET native_failure='retry_exhausted'
+        WHERE subscription_id=p_subscription AND config_generation=p_generation;
+    END IF;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.report_native_retry_exhausted(bigint,bigint) FROM PUBLIC;
+
 -- Read only the singleton receipt belonging to a registered, extension-owned
 -- schema. Missing receipts are legitimate before bootstrap and during DROP.
 CREATE FUNCTION lake_replication.native_receipt(p_subscription bigint)
@@ -110,6 +124,7 @@ SELECT pressure.*,
        CASE WHEN slot_health IN ('missing','invalidated','invalid') OR native_failure='resync_required'
                 THEN 'verify slot history and rebuild explicitly'
             WHEN native_failure='buffer_limit' THEN 'disable, review CDC bounds, then resume or rebuild'
+            WHEN native_failure='retry_exhausted' THEN 'restore the failed dependency, verify slot health, then disable and enable'
             WHEN native_failure IS NOT NULL THEN 'inspect native control state before rebuild'
             WHEN slot_health='unreserved' OR retained_wal_bytes >= wal_critical_bytes
                 THEN 'restore publication and check WAL disk headroom immediately'

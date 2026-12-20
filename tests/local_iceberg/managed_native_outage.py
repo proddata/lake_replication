@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Installed managed native recovery from a temporary object-store outage."""
+import argparse
 import json
 import sys
 import time
@@ -8,9 +9,14 @@ from managed_native import ManagedNative
 
 
 class ManagedOutage(ManagedNative):
+    def __init__(self, exhaust_retries=False):
+        super().__init__()
+        self.exhaust_retries = exhaust_retries
+
     def drop_and_verify(self, subscription):
         self.evidence['scope'] = __doc__
-        self.evidence['unqualified'].extend(['long outages', 'physical WAL capacity', 'lost slot history'])
+        self.evidence['unqualified'].extend(['physical WAL capacity', 'lost slot history'])
+        self.evidence['retry_exhaustion_requested'] = self.exhaust_retries
         status = (' FROM lake_replication.native_subscription_status '
                   f'WHERE subscription_id={subscription}')
         samples = self.evidence['storage_outage'] = {}
@@ -45,22 +51,39 @@ class ManagedOutage(ManagedNative):
             self.check('application commits while storage is unavailable', self.value(
                 'SELECT count(*) FROM native_source WHERE id>=1000'), str(transactions * rows))
             self.wait(f"SELECT total_failures>{before['total_failures']}" + status, 't', timeout=120)
+            if self.exhaust_retries:
+                self.wait("SELECT native_failure='retry_exhausted' AND service_state='error' "
+                          "AND next_retry_at IS NULL AND supervisor_pid IS NULL AND NOT slot_active" + status,
+                          't', timeout=600)
             down = sample('unavailable')
             for key in ('generation', 'published_lsn', 'replay_floor', 'confirmed_flush_lsn',
                         'commits', 'publications', 'reserved_cdc_buffer_bytes'):
                 self.check('storage outage preserves ' + key, down[key], before[key])
             self.check('retained WAL crosses the configured alert threshold',
                        down['retained_wal_bytes'] >= critical, True)
+            guidance = 'disable and enable' if self.exhaust_retries else 'WAL'
             self.check('operator sees critical WAL pressure and recovery guidance',
-                       down['pressure_state'] == 'critical' and 'WAL' in (down['recovery_action'] or ''), True)
-            self.check('transient failure preserves healthy slot history',
-                       [down['slot_health'], down['native_failure']], ['ready', None])
+                       down['pressure_state'] == 'critical' and guidance in (down['recovery_action'] or ''), True)
+            expected_failure = 'retry_exhausted' if self.exhaust_retries else None
+            self.check('outage preserves healthy slot history and reports the expected failure state',
+                       [down['slot_health'], down['native_failure']], ['ready', expected_failure])
         finally:
             restored = time.monotonic()
             self.command(self.compose + ['start', 'storage'], timeout=30)
 
-        # Leave the subscription and supervisor alone. A replacement child
-        # must recover from retained history without an operator restart.
+        if self.exhaust_retries:
+            self.check('eight retries and the final failure are recorded',
+                       down['total_failures'] - before['total_failures'], 9)
+            starts = self.supervisor_starts(subscription)
+            time.sleep(3 * int(self.value('SHOW lake_replication.launcher_naptime_ms')) / 1000)
+            parked = sample('after_restore_before_enable')
+            for key in ('generation', 'native_failure', 'supervisor_pid', 'total_failures', 'replay_floor',
+                        'confirmed_flush_lsn', 'commits', 'publications'):
+                self.check('retry exhaustion after restoration preserves ' + key, parked[key], down[key])
+            self.check('retry exhaustion prevents automatic supervisor starts', self.supervisor_starts(subscription), starts)
+            self.sql('ALTER SUBSCRIPTION managed_native DISABLE')
+            self.sql('ALTER SUBSCRIPTION managed_native ENABLE')
+
         expected = before['commits'] + transactions
         self.wait(f"SELECT commits={expected} AND published_lsn=replay_floor "
                   "AND replay_floor=confirmed_flush_lsn AND service_state='running' "
@@ -70,7 +93,10 @@ class ManagedOutage(ManagedNative):
         self.native_equal()
         self.wait_feedback(subscription)
         recovered = sample('recovered')
-        self.check('recovery preserved the native generation', recovered['generation'], before['generation'])
+        if self.exhaust_retries:
+            self.check('explicit recovery activates a new generation', recovered['generation'] > before['generation'], True)
+        else:
+            self.check('transient recovery preserves the native generation', recovered['generation'], before['generation'])
         self.check('recovery accounted for every original transaction once', recovered['commits'], expected)
         self.sql(f'SELECT lake_replication.set_native_subscription_budget({subscription},{budget},NULL,NULL)')
         self.change_and_wait("UPDATE native_source SET note='after storage recovery' WHERE id=1000")
@@ -81,4 +107,6 @@ class ManagedOutage(ManagedNative):
 
 
 if __name__ == '__main__':
-    sys.exit(ManagedOutage().run())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--exhaust-retries', action='store_true')
+    sys.exit(ManagedOutage(parser.parse_args().exhaust_retries).run())

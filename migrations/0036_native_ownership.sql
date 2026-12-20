@@ -7,7 +7,7 @@ ALTER TABLE lake_replication.worker_launch_config ADD COLUMN publication_mode te
 -- A terminal admission failure follows the reservation until explicit rebuild.
 ALTER TABLE lake_replication.worker_launch_config ADD COLUMN native_failure text
     CHECK (native_failure IS NULL OR (publication_mode='native' AND
-        native_failure IN ('resync_required','invalid_control','incomplete_activation','buffer_limit')));
+        native_failure IN ('resync_required','invalid_control','incomplete_activation','buffer_limit','retry_exhausted')));
 
 CREATE TABLE lake_replication.native_registration (
     subscription_id bigint PRIMARY KEY REFERENCES lake_replication.subscriptions ON DELETE CASCADE,
@@ -586,6 +586,10 @@ BEGIN
             RAISE EXCEPTION 'disable native subscription and review transaction limits before retry'
                 USING ERRCODE='55000';
         END IF;
+        IF NEW.native_failure='retry_exhausted' AND NEW.desired_state='running' THEN
+            RAISE EXCEPTION 'disable native subscription and resolve worker failure before retry'
+                USING ERRCODE='55000';
+        END IF;
         IF NEW.native_failure IS NOT NULL AND NEW.desired_state='running' THEN
             RAISE EXCEPTION 'native subscription requires explicit rebuild: %', NEW.native_failure
                 USING ERRCODE='55000';
@@ -597,8 +601,8 @@ BEGIN
             RAISE EXCEPTION 'native launch requires a reservation' USING ERRCODE='55000';
         END IF;
         IF NEW.desired_state='stopped' AND OLD.desired_state='running' THEN
-            -- Only the recoverable transaction limit may be retried on explicit resume.
-            IF NEW.native_failure='buffer_limit' THEN
+            -- Recoverable failures require an explicit stop before another generation can run.
+            IF NEW.native_failure IN ('buffer_limit','retry_exhausted') THEN
                 UPDATE lake_replication.worker_launch_config SET native_failure=NULL
                 WHERE subscription_id=NEW.subscription_id;
             END IF;
