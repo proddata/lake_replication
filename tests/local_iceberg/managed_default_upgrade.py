@@ -9,11 +9,20 @@ from managed_native import ManagedNative
 class Default(ManagedNative):
     def exercise(self):
         self.command(self.compose + ['cp', str(self.archive), 'postgres:/tmp/default.tar.gz'])
-        self.command(self.compose + ['exec', '-T', '-u', 'root', 'postgres', 'sh', '-ec', '''
+        self.evidence['installed_archive_binary_sha256'] = self.command(
+            self.compose + ['exec', '-T', '-u', 'root', 'postgres', 'sh', '-ec', '''
             bundle_dir=$(mktemp -d)
             tar -xzf /tmp/default.tar.gz -C "$bundle_dir" --strip-components=1
-            "$bundle_dir/install.sh"
-        '''])
+            "$bundle_dir/install.sh" >&2
+            for file in "$bundle_dir"/payload/bin/*; do
+                installed=/usr/local/bin/$(basename "$file")
+                cmp "$file" "$installed"
+                sha256sum "$installed"
+            done
+            library="$(pg_config --pkglibdir)/lake_replication.so"
+            cmp "$bundle_dir/payload/lib/lake_replication.so" "$library"
+            sha256sum "$library"
+        ''']).stdout.splitlines()
         self.command(self.compose + ['restart', 'postgres'])
         self.wait('SELECT 1', '1')
         self.sql('DROP EXTENSION lake_replication; CREATE EXTENSION lake_replication')

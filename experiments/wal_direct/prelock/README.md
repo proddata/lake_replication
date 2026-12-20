@@ -40,3 +40,24 @@ It can move or lengthen lock waits and does not guarantee lower CPU/latency.
 A fixed mapping does not establish lock-order compatibility with arbitrary
 external writers. Native rebuild/upgrade compatibility, managed ownership,
 production privileges and general DDL remain separate work.
+# Managed selective prelock
+
+The managed fixture enables the existing pg_lake class-101 bridge in a disposable subscription scope. The owner-only wrapper checks the authenticated generation and frozen target ownership. It acquires native update locks in target OID order before the first write for targets with effective UPDATE or DELETE changes. INSERT-only payloads use the ordinary path. TRUNCATE batches retain their ordinary relation-lock order. Grouped publication takes these locks after planning and selects from the planned effects, which can fold some updates into inserts.
+
+Build the pinned managed runtime and run the rollback fixture with a matching signed opt-in archive.
+
+~~~sh
+docker build -f experiments/wal_direct/prelock/Dockerfile.managed \
+  -t lake-local-iceberg:managed-prelock .
+export PUSH_PG_LAKE_IMAGE=lake-local-iceberg:managed-prelock
+python3 tests/local_iceberg/managed_native_prelock.py --prelock --contention-check
+~~~
+
+On an exclusive benchmark host, run the ordered control and then the opt-in arm, and repeat in reverse order. The default workload offers 7,200 transactions at 8/s with native maintenance every 20 seconds and the original 90-second drain. The fixture records class-101 ownership and elapsed waits from periodic samples, along with application latency, CPU, memory, backlog, drain, file counts and maintenance. Short waits between samples can be missed.
+
+~~~sh
+python3 tests/local_iceberg/managed_native_prelock.py
+python3 tests/local_iceberg/managed_native_prelock.py --prelock
+~~~
+
+INSERT can update metadata before a later UPDATE or DELETE requests class 101 in an ordered mixed batch. Compaction takes that lock before rewriting files and publishing metadata. The historical incident established the two wait edges, while the specific object behind the transaction wait remains unknown. This experiment addresses that order for the selected targets. It can still hold the lock longer once acquired. Retain bounded whole-publication retries and keep the experiment opt-in pending sustained drain evidence.

@@ -74,7 +74,10 @@ BEGIN
     PERFORM lake_replication.assert_native_worker(p_subscription,p_generation);
     SELECT * INTO STRICT registration FROM lake_replication.native_registration
     WHERE subscription_id=p_subscription;
-    IF registration.target_namespace IS NOT NULL OR registration.slot_state <> 'ready' THEN
+    -- A valid registration may have reserved a pre-existing empty schema.
+    -- The receipt, rather than the namespace OID, distinguishes activation.
+    IF registration.slot_state <> 'ready' OR EXISTS (
+        SELECT FROM lake_replication.native_receipt(p_subscription)) THEN
         RAISE EXCEPTION 'native snapshot is not pending' USING ERRCODE='55000';
     END IF;
 
