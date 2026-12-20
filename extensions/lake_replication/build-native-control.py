@@ -64,7 +64,7 @@ END $publish$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA __control__ FROM PUBLIC;
 $template$, '__control__', scope), '__subscription__', p_subscription::text);
     EXECUTE format('GRANT USAGE ON SCHEMA %I TO %I', scope, worker);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION lake_replication.reserve_native_snapshot(bigint,bigint) TO %I', worker);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION lake_replication.reserve_native_snapshot(bigint,bigint,integer,oid[]) TO %I', worker);
     EXECUTE format('GRANT EXECUTE ON FUNCTION lake_replication.sample_native_worker(bigint,bigint,bigint,bigint,bigint) TO %I', worker);
     EXECUTE format('GRANT EXECUTE ON FUNCTION lake_replication.report_native_buffer_limit(bigint,bigint) TO %I', worker);
     EXECUTE format('GRANT EXECUTE ON FUNCTION lake_replication.report_native_retry_exhausted(bigint,bigint) TO %I', worker);

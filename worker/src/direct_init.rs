@@ -230,11 +230,11 @@ fn run() -> Result<()> {
         None,
     )?;
     schema_guard.simple_query("BEGIN READ ONLY; SET LOCAL lock_timeout='10s'; SET LOCAL client_connection_check_interval='100ms'")?;
-    let locks=schema_guard.simple_query(&format!("SELECT format('LOCK TABLE ONLY %I.%I IN ACCESS SHARE MODE',n.nspname,c.relname) FROM pg_publication_rel pr JOIN pg_publication p ON p.oid=pr.prpubid JOIN pg_class c ON c.oid=pr.prrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE p.pubname={} ORDER BY c.oid",sql_literal(&publication)))?;
+    let locks=schema_guard.simple_query(&format!("SELECT format('LOCK TABLE ONLY %I.%I IN ACCESS SHARE MODE',n.nspname,c.relname),c.oid::text FROM pg_publication_rel pr JOIN pg_publication p ON p.oid=pr.prpubid JOIN pg_class c ON c.oid=pr.prrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE p.pubname={} ORDER BY c.oid",sql_literal(&publication)))?;
     if locks.is_empty() || locks.len() > 64 {
         return Err("invalid explicit snapshot table set".into());
     }
-    for row in locks {
+    for row in &locks {
         schema_guard.simple_query(
             row.first()
                 .and_then(Option::as_deref)
@@ -242,8 +242,22 @@ fn run() -> Result<()> {
         )?;
     }
     if let Some((subscription, generation)) = managed {
+        let guard = schema_guard.simple_query("SELECT pg_backend_pid()::text")?;
+        let guard_pid: i32 = single_value(&guard, "snapshot schema guard PID")?.parse()?;
+        let guarded_tables = locks
+            .iter()
+            .map(|row| -> Result<String> {
+                let oid: u32 = row
+                    .get(1)
+                    .and_then(Option::as_deref)
+                    .ok_or("missing source OID")?
+                    .parse()?;
+                Ok(oid.to_string())
+            })
+            .collect::<Result<Vec<_>>>()?
+            .join(",");
         let reserved = sink.simple_query(&format!(
-            "SELECT lake_replication.reserve_native_snapshot({subscription},{generation})::text"
+            "SELECT lake_replication.reserve_native_snapshot({subscription},{generation},{guard_pid},ARRAY[{guarded_tables}]::oid[])::text"
         ))?;
         let estimated_bytes = single_value(&reserved, "native snapshot reservation")?;
         eprintln!("direct_snapshot_reserved estimated_copy_bytes={estimated_bytes}");

@@ -36,6 +36,9 @@ DECLARE
     largest_copy bigint;
     copied_bytes numeric;
 BEGIN
+    IF current_setting('transaction_isolation') <> 'read committed' THEN
+        RAISE EXCEPTION 'native snapshot configuration requires read committed' USING ERRCODE='25001';
+    END IF;
     IF p_max_active_copies < 0 OR p_max_copy_bytes < 0 OR p_max_total_copy_bytes < 0 THEN
         RAISE EXCEPTION 'native snapshot limits must be nonnegative' USING ERRCODE='22023';
     END IF;
@@ -52,7 +55,9 @@ END $$;
 REVOKE ALL ON FUNCTION lake_replication.set_native_snapshot_limits(integer,bigint,bigint) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION lake_replication.set_native_snapshot_limits(integer,bigint,bigint) TO lake_replication_admin;
 
-CREATE FUNCTION lake_replication.reserve_native_snapshot(p_subscription bigint, p_generation bigint)
+CREATE FUNCTION lake_replication.reserve_native_snapshot(
+    p_subscription bigint, p_generation bigint, p_guard_pid integer, p_guarded_tables oid[]
+)
 RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE
     limits lake_replication.native_snapshot_limits%ROWTYPE;
@@ -93,6 +98,14 @@ BEGIN
     IF coalesce(cardinality(source_tables),0) NOT BETWEEN 1 AND 64 THEN
         RAISE EXCEPTION 'native snapshot has an invalid source table count' USING ERRCODE='55000';
     END IF;
+    IF source_tables IS DISTINCT FROM p_guarded_tables OR p_guard_pid=pg_backend_pid()
+       OR NOT EXISTS (SELECT FROM pg_stat_activity a WHERE a.pid=p_guard_pid
+           AND a.datid=registration.database_oid AND a.usesysid=registration.worker_oid)
+       OR EXISTS (SELECT FROM unnest(source_tables) AS t(relation) WHERE NOT EXISTS (
+           SELECT FROM pg_locks l WHERE l.pid=p_guard_pid AND l.database=registration.database_oid
+             AND l.relation=t.relation AND l.locktype='relation' AND l.mode='AccessShareLock' AND l.granted)) THEN
+        RAISE EXCEPTION 'native snapshot source protection does not match its publication' USING ERRCODE='55000';
+    END IF;
     IF estimate > limits.max_copy_bytes OR estimate + reserved_bytes > limits.max_total_copy_bytes THEN
         RAISE EXCEPTION 'native snapshot estimated copy work exceeds configured limits' USING ERRCODE='53000';
     END IF;
@@ -101,4 +114,4 @@ BEGIN
         VALUES (p_subscription,p_generation,pg_backend_pid(),backend_started_at,source_tables,estimate);
     RETURN estimate;
 END $$;
-REVOKE ALL ON FUNCTION lake_replication.reserve_native_snapshot(bigint,bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION lake_replication.reserve_native_snapshot(bigint,bigint,integer,oid[]) FROM PUBLIC;

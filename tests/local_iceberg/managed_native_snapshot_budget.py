@@ -48,6 +48,8 @@ SH
         self.refuse(f'SELECT {limits}(0,NULL,NULL)', '53000', 'active copy prevents lowering concurrency below use')
         self.refuse(f'SELECT {limits}(1,0,NULL)', '53000', 'active copy prevents lowering per-copy work below use')
         self.refuse(f'SELECT {limits}(1,NULL,0)', '53000', 'active copy prevents lowering total work below use')
+        self.refuse(f'BEGIN ISOLATION LEVEL REPEATABLE READ; SELECT {limits}(1,NULL,NULL)', '25001',
+                    'snapshot configuration rejects an old transaction snapshot')
         self.check('the worker has no access to the reservation table or administrator setter', self.value(f'''
             SELECT NOT has_table_privilege('budget_a_worker','lake_replication.native_snapshot_reservations','SELECT')
                 AND NOT has_function_privilege('budget_a_worker','{limits}(integer,bigint,bigint)','EXECUTE')'''), 't')
@@ -61,7 +63,7 @@ SH
                 AND NOT EXISTS(SELECT FROM lake_direct_{b}.stream)'''), 't')
         generation = self.value(f'SELECT generation FROM lake_replication.native_registration WHERE subscription_id={b}')
         forged = self.command(self.sql_args() + ['-U', 'budget_a_worker', '-c',
-            f'SELECT {reserve}({b},{generation})'], required=False)
+            f'SELECT {reserve}({b},{generation},pg_backend_pid(),ARRAY[]::oid[])'], required=False)
         self.check('a different native login cannot reserve the second copy', forged.returncode != 0 and
                    '42501:' in forged.stderr, True)
 
