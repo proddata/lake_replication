@@ -17,14 +17,17 @@ class ManagedReaderSoak(ManagedBaseline):
         super().__init__(strategy, 320 if smoke else 28800, .125, 20)
         self.statement_snapshot = statement_snapshot
         self.reader_stop = threading.Event()
+        self.reader_ready = threading.Event()
         self.reader_thread = None
         self.reader_errors = []
         self.reader_latencies = []
+        self.reader_samples = []
         self.evidence.update(scope=__doc__, phase='smoke' if smoke else 'soak',
                              drain_deadline_seconds=90,
                              concurrent_reader=dict(interval_seconds=5, statement_timeout_seconds=5,
                                                     query=READ_QUERY, errors=self.reader_errors,
-                                                    query_elapsed_seconds=self.reader_latencies))
+                                                    query_elapsed_seconds=self.reader_latencies,
+                                                    samples=self.reader_samples))
         self.evidence['methodology'] += (
             ' One persistent READ COMMITTED reader uses the historical single-statement '
             'cross-table consistency check every five seconds during writes and drain. '
@@ -40,10 +43,6 @@ class ManagedReaderSoak(ManagedBaseline):
             self.check('reader snapshot overlay matches the installed library',
                        table_hash, marker['library_after_sha256'])
             self.evidence['reader_snapshot_runtime'] = marker
-            self.sql("ALTER DATABASE capture SET lake_direct.statement_snapshot='on'")
-        self.check('new sessions receive the requested statement snapshot setting', self.value(
-            "SELECT coalesce(current_setting('lake_direct.statement_snapshot',true),'off')"),
-            'on' if self.statement_snapshot else 'off')
 
     def read_mirror(self):
         session = None
@@ -51,14 +50,21 @@ class ManagedReaderSoak(ManagedBaseline):
             session = Session(self.sql_args())
             session.query("SET application_name='managed_reader_soak'; "
                           "SET default_transaction_isolation='read committed'; SET statement_timeout='5s'")
+            mode = 'on' if self.statement_snapshot else 'off'
+            self.check('reader session receives the requested statement snapshot setting', session.query(
+                f"SET lake_direct.statement_snapshot='{mode}'; SHOW lake_direct.statement_snapshot"), [mode])
+            self.reader_ready.set()
             while not self.reader_stop.wait(5):
                 started = time.monotonic()
                 rows = session.query(READ_QUERY, timeout=10)
-                self.reader_latencies.append(time.monotonic() - started)
+                finished = time.monotonic()
+                self.reader_latencies.append(finished - started)
+                self.reader_samples.append(dict(started_monotonic_seconds=started, finished_monotonic_seconds=finished))
                 if rows != ['t']:
                     raise RuntimeError(f'mirror reader observed inconsistent publication: {rows!r}')
         except Exception as error:
             self.reader_errors.append(str(error))
+            self.reader_ready.set()
         finally:
             if session:
                 session.close()
@@ -67,6 +73,8 @@ class ManagedReaderSoak(ManagedBaseline):
         super().wait_initial_copy()
         self.reader_thread = threading.Thread(target=self.read_mirror, name='managed mirror reader')
         self.reader_thread.start()
+        if not self.reader_ready.wait(15) or self.reader_errors:
+            raise RuntimeError(f'concurrent mirror reader did not start: {self.reader_errors}')
 
     def frontier(self):
         if self.reader_errors:
@@ -84,6 +92,12 @@ class ManagedReaderSoak(ManagedBaseline):
         self.stop_reader()
         self.check('mirror reader has no failures', self.reader_errors, [])
         self.check('mirror reader completes multiple consistent statements', len(self.reader_latencies) >= 3, True)
+        maximum_gap = max((current['started_monotonic_seconds'] - previous['finished_monotonic_seconds']
+                           for previous, current in zip(self.reader_samples, self.reader_samples[1:])), default=0)
+        self.evidence['concurrent_reader']['maximum_gap_seconds'] = maximum_gap
+        self.check('reader samples cover the write phase and drain', maximum_gap <= 10 and
+                   self.reader_samples[-1]['finished_monotonic_seconds'] - self.reader_samples[0]['started_monotonic_seconds']
+                   >= self.evidence['measurement']['write_phase_seconds'] - 20, True)
         super().verify_source()
 
     def exercise(self):

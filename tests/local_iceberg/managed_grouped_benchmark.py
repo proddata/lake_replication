@@ -174,7 +174,7 @@ class ManagedBaseline(DirectComparison, ManagedNative):
         logs = self.command(self.compose + ['logs', '--no-color', 'postgres']).stdout
         self.evidence['deadlock_retries'] = worker_log.count('direct_retry sqlstate=40P01')
         self.evidence['maximum_retries_for_one_publication'] = max(
-            (int(n) for n in re.findall(r'direct_retry sqlstate=40P01 retry=(d+)', worker_log)), default=0)
+            (int(n) for n in re.findall(r'direct_retry sqlstate=40P01 retry=([0-9]+)', worker_log)), default=0)
         self.evidence['vacuum_events'] = [dict(table=table, seconds=float(seconds)) for table, seconds in
             re.findall(r'Vacuuming iceberg table (\S+) on database \S+ took ([0-9.]+) s', logs)]
         self.publications = re.findall(r'direct_published end_lsn=(\S+) transactions=(\d+) '

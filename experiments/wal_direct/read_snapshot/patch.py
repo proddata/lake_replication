@@ -43,4 +43,6 @@ record = dict(experimental=True,
     after_sha256=hashlib.sha256(source.encode()).hexdigest(),
     library_before_sha256=before_library,
     library_after_sha256=hashlib.sha256(library.read_bytes()).hexdigest())
-Path('/usr/share/pg_lake/lake-direct-read-snapshot.json').write_text(json.dumps(record, indent=2) + '\n')
+marker = Path('/usr/share/pg_lake/lake-direct-read-snapshot.json')
+marker.parent.mkdir(parents=True, exist_ok=True)
+marker.write_text(json.dumps(record, indent=2) + '\n')
