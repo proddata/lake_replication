@@ -35,7 +35,21 @@ All 1,880 frontier samples showed feedback at or below durable publication progr
 
 Published throughput averaged about 7.41, 6.64, 7.18, 5.73, 5.46 and 7.78 transactions/s across the successive sampled ten-minute intervals. Maintenance and deadlock retries occurred alongside the backlog. The run does not isolate the time spent waiting for table locks from work spent processing growing file metadata. The previous [grouped one-hour run](native-m3-58523e2.md#one-hour-managed-reader-qualification) completed on a different signed archive with a 1.07-second drain. Both strategies passed their shorter same-archive smokes. The grouped capacity observation remains specific to its tested eligible table shape.
 
-The next ordered diagnostic replays the same 32-commit mixed batch at matched mirror age, with maintenance idle and with controlled compaction overlap. Record file-catalog CPU and the publisher's class-101 waits and retry time. Keep the full reader gate for validating any eventual change. A same-archive grouped hour can qualify the explicitly selected grouped pilot shape independently. Capacity at 8/s remains open for the ordered default.
+### Fixed-batch ordered diagnostic
+
+The [private replay](../../experiments/wal_direct/managed_replay/README.md) used the same installed archive with an instrumented child of the ordered-hour runtime. Each measured publication processed 32 original commits. Both matched pairs began with 1,024 current files across the mirrors. The early idle batch began with 128. Six accepted arms passed 188 assertions, matched exact rows, drained through durable feedback and cleaned up. [Local evidence](../evidence/2026-12-20-managed-ordered-replay.json)
+
+| Arm | Publishing backend CPU (s) | Locking catalog CPU (s) | Returned catalog entries | Class-101 acquisition elapsed (s) |
+| --- | ---: | ---: | ---: | ---: |
+| Early idle | 0.485 | 0.085 | 12,352 | 0.00031 |
+| Aged idle, first order | 1.041 | 0.563 | 69,696 | 0.00030 |
+| Aged overlap, first order | 0.766 | 0.307 | 36,992 | 0.08951 |
+| Aged overlap, reverse order | 0.779 | 0.312 | 36,992 | 0.08709 |
+| Aged idle, reverse order | 1.053 | 0.564 | 69,696 | 0.00033 |
+
+The 128 locking loads per batch stayed constant. The aged idle loads returned more entries and consumed about 6.6 times the early idle catalog CPU. Both overlap arms sampled the publisher waiting on the compaction backend. Compaction reduced subsequent catalog work on that table, so the overlap times include the cost of waiting and the benefit of fewer files. The first reverse overlap attempt passed exact rows and durable feedback and missed the required blocker sample. It remains a failed diagnostic arm. No accepted arm logged a deadlock retry. The single counters-off aged idle control used 1.034 seconds of backend CPU and 2.709 seconds elapsed. The two counters-on aged idle runs used 1.041–1.053 seconds of CPU and 2.821–2.837 seconds elapsed. This control bounds the observed difference for these runs. It does not estimate instrumentation overhead for the full hour.
+
+The next optimization should target repeated file-catalog loads within the ordered publication, while preserving fresh reads and operation ordering. Revalidate at fixed mirror age, then repeat the original hour with ordinary maintenance and concurrent readers. A same-archive grouped hour can qualify the explicitly selected grouped pilot shape independently. Capacity at 8/s remains open for the ordered default.
 
 ## Follow-up feature validation
 
