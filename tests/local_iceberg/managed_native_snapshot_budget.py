@@ -30,7 +30,7 @@ class SnapshotBudget(ManagedNativeBudget):
             cat > "$worker" <<'SH'
 #!/bin/sh
 if test "$LAKE_DIRECT_SLOT" = budget_a && test -f /tmp/pause-a-copy; then
-    export LAKE_DIRECT_SNAPSHOT_PAUSE_MS=60000
+    export LAKE_DIRECT_SNAPSHOT_PAUSE_MS=20000
 fi
 exec /usr/local/bin/lake-replication-direct-init.real "$@"
 SH
@@ -41,6 +41,10 @@ SH
         status = 'lake_replication.native_snapshot_status'
         reserve = 'lake_replication.reserve_native_snapshot'
         self.sql(f'SELECT {limits}(1,NULL,NULL)')
+        # Register the competitor before exporting. CREATE updates the shared
+        # source identity row and would make the first copy's snapshot stale.
+        self.create('budget_b', enabled=False)
+        b = self.subscription_id('budget_b')
         self.create('budget_a')
         a = self.subscription_id('budget_a')
         self.wait(f'''SELECT count(*) FROM {status} r JOIN pg_replication_slots s ON s.slot_name=r.exporter_slot
@@ -66,8 +70,7 @@ SH
                     'lake_replication.assert_native_snapshot_reservation(bigint,bigint,pg_lsn)','EXECUTE')
                 AND NOT has_function_privilege('budget_a_worker','{limits}(integer,bigint,bigint)','EXECUTE')'''), 't')
 
-        self.create('budget_b')
-        b = self.subscription_id('budget_b')
+        self.sql('ALTER SUBSCRIPTION budget_b ENABLE')
         self.wait(f'''SELECT total_failures>0 FROM lake_replication.service_status WHERE subscription_id={b}''', 't')
         self.check('contention leaves one copy and no second mirror or receipt', self.value(f'''
             SELECT (SELECT count(*) FROM {status})=1
@@ -87,6 +90,8 @@ SH
             log = self.command(self.compose + ['exec', '-T', '-u', 'postgres', 'postgres', 'sh', '-ec',
                 f'cat "$PGDATA"/lake_replication_logs/lake_replication_db*_{a}_supervisor.log']).stdout
             if 'native snapshot exporter or export boundary was lost' in log:
+                self.evidence['exporter_rejection'] = next(
+                    line for line in log.splitlines() if 'native snapshot exporter or export boundary was lost' in line)
                 break
             if time.monotonic() >= deadline:
                 raise AssertionError('the initializer did not reject the terminated exporter')

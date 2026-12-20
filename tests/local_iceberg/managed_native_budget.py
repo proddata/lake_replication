@@ -24,12 +24,15 @@ class ManagedNativeBudget(ManagedNative):
         return int(self.value(f'''SELECT subscription_id FROM lake_replication.subscriptions
             WHERE subscription_name='{name}' '''))
 
-    def create(self, name, required=True):
-        return self.sql(f'''CREATE SUBSCRIPTION {name} CONNECTION
+    def create(self, name, required=True, enabled=True):
+        ddl = f'''CREATE SUBSCRIPTION {name} CONNECTION
             'host=127.0.0.1 port=5432 dbname=capture user=budget_source sslmode=disable'
             PUBLICATION budget_pub WITH (lake_target='iceberg', lake_publication_mode='native',
                   lake_native_worker='{name}_worker', lake_target_schema='{name}_mirror',
-                  lake_credential_file='/tmp/{name}.env')''', required=required)
+                  lake_credential_file='/tmp/{name}.env')'''
+        if not enabled:
+            ddl = f'BEGIN; {ddl}; ALTER SUBSCRIPTION {name} DISABLE; COMMIT'
+        return self.sql(ddl, required=required)
 
     def stopped(self, name):
         return self.wait(f"SELECT NOT active FROM pg_replication_slots WHERE slot_name='{name}'", 't')
