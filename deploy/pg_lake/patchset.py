@@ -9,6 +9,7 @@ import shutil
 import subprocess
 
 HERE = Path(__file__).resolve().parent
+PROFILES = {'default': 'patchset.json', 'ordered-projection': 'patchset-ordered-projection.json'}
 
 
 def digest(path):
@@ -19,8 +20,9 @@ def command(args, **kwargs):
     return subprocess.run(args, check=True, text=True, **kwargs)
 
 
-def inspect(source):
-    manifest = json.loads((HERE / 'patchset.json').read_text())
+def inspect(source, profile='default'):
+    manifest_path = HERE / PROFILES[profile]
+    manifest = json.loads(manifest_path.read_text())
     patch = HERE / manifest['patch']
     if digest(patch) != manifest['patch_sha256']:
         raise ValueError('patch checksum differs from manifest')
@@ -39,29 +41,29 @@ def inspect(source):
         raise ValueError('unrelated tracked pg_lake source changes')
     return manifest, dict(patchset=manifest['patchset'], upstream_revision=revision,
                          patch_sha256=manifest['patch_sha256'], state=states[0],
-                         manifest_sha256=digest(HERE / 'patchset.json'))
+                         manifest_sha256=digest(manifest_path))
 
 
-def apply(source):
-    manifest, report = inspect(source)
+def apply(source, profile='default'):
+    manifest, report = inspect(source, profile)
     if report['state'] == 'before':
         patch = str(HERE / manifest['patch'])
         command(['git', '-C', str(source), 'apply', '--check', patch])
         command(['git', '-C', str(source), 'apply', patch])
-    _, report = inspect(source)
+    _, report = inspect(source, profile)
     if report['state'] != 'after':
         raise ValueError('patch did not produce the expected source hashes')
     return report
 
 
-def install(source, jobs):
+def install(source, jobs, profile='default'):
     pg_config = shutil.which(os.environ.get('PG_CONFIG', 'pg_config'))
     if not pg_config:
         raise ValueError('pg_config is required')
     version = command([pg_config, '--version'], capture_output=True).stdout.strip()
     if not version.startswith('PostgreSQL 18.'):
         raise ValueError('the runtime prerequisite requires PostgreSQL 18')
-    report = apply(source)
+    report = apply(source, profile)
     report['postgres_version'] = version
     modules = ('pg_lake_iceberg', 'pg_lake_table')
     # The header layout is shared. Build both completely before installing either.
@@ -89,14 +91,15 @@ def install(source, jobs):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode', choices=['check', 'apply', 'install'])
+    parser.add_argument('--profile', choices=PROFILES, default='default')
     parser.add_argument('--source', type=Path, required=True)
     parser.add_argument('--jobs', type=int, default=2)
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
     source = args.source.resolve()
-    report = (inspect(source)[1] if args.mode == 'check' else apply(source)
-              if args.mode == 'apply' else install(source, args.jobs))
+    report = (inspect(source, args.profile)[1] if args.mode == 'check' else apply(source, args.profile)
+              if args.mode == 'apply' else install(source, args.jobs, args.profile))
     print(json.dumps(report, indent=2))
 
 

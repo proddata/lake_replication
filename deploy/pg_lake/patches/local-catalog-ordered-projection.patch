@@ -1,0 +1,291 @@
+--- a/pg_lake_iceberg/include/pg_lake/iceberg/manifest_spec.h
++++ b/pg_lake_iceberg/include/pg_lake/iceberg/manifest_spec.h
+@@ -160,6 +160,7 @@
+ 
+ 	char	   *key_metadata;
+ 	size_t		key_metadata_length;
++	bool		deleted_files_count_known;
+ }			IcebergManifest;
+ 
+ /*
+--- a/pg_lake_iceberg/src/iceberg/operations/manifest_merge.c
++++ b/pg_lake_iceberg/src/iceberg/operations/manifest_merge.c
+@@ -492,10 +492,21 @@
+  * true if the manifest was modified, false otherwise.
+  */
+ static bool
++LakeCleanupCanSkip(const IcebergManifest *manifest)
++{
++    return manifest->deleted_files_count_known && manifest->deleted_files_count == 0 &&
++           manifest->added_files_count >= 0 && manifest->existing_files_count >= 0 &&
++           (manifest->added_files_count > 0 || manifest->existing_files_count > 0);
++}
++
++static bool
+ RemoveDeletedManifestEntriesInternal(IcebergManifest * *manifest, IcebergSnapshot * currentSnapshot,
+ 									 List *allTransforms, IcebergManifestContentType contentType,
+ 									 const char *metadataLocation, const char *snapshotUUID, int *manifestIndex)
+ {
++	if (LakeCleanupCanSkip(*manifest))
++		return false;
++
+ 	/*
+ 	 * Reading one manifest's entries plus its Partition Field Map can take
+ 	 * tens of MB on large changelog tables.  When the caller calls us in a
+--- a/pg_lake_iceberg/src/iceberg/read_manifest.c
++++ b/pg_lake_iceberg/src/iceberg/read_manifest.c
+@@ -183,6 +183,22 @@
+ 	return manifestEntries;
+ }
+ 
++static bool
++LakeDeletedCountKnown(avro_value_t *record, const char *name)
++{
++    avro_value_t value;
++    if (avro_value_get_by_name(record, name, &value, NULL) != 0)
++        return false;
++    if (avro_value_get_type(&value) == AVRO_UNION)
++    {
++        avro_value_t branch;
++        if (avro_value_get_current_branch(&value, &branch) != 0)
++            return false;
++        return avro_value_get_type(&branch) == AVRO_INT32;
++    }
++    return avro_value_get_type(&value) == AVRO_INT32;
++}
++
+ static void
+ ReadIcebergManifestFromAvro(avro_value_t * record, IcebergManifest * manifest, void *context)
+ {
+@@ -219,10 +235,12 @@
+ 	if (AvroFieldExists(record, "deleted_data_files_count"))
+ 	{
+ 		AvroGetInt32Field(record, "deleted_data_files_count", AVRO_FIELD_REQUIRED, &manifest->deleted_files_count);
++		manifest->deleted_files_count_known = LakeDeletedCountKnown(record, "deleted_data_files_count");
+ 	}
+ 	else
+ 	{
+ 		AvroGetInt32Field(record, "deleted_files_count", AVRO_FIELD_REQUIRED, &manifest->deleted_files_count);
++		manifest->deleted_files_count_known = LakeDeletedCountKnown(record, "deleted_files_count");
+ 	}
+ 
+ 	AvroGetInt64Field(record, "added_rows_count", AVRO_FIELD_REQUIRED, &manifest->added_rows_count);
+--- a/pg_lake_table/include/pg_lake/fdw/data_file_pruning.h
++++ b/pg_lake_table/include/pg_lake/fdw/data_file_pruning.h
+@@ -44,3 +44,5 @@
+ List	   *PruneDataFiles(Oid relationId, List *dataFiles, List *baseRestrictInfoList, PruneType pruneType);
+ Var		   *GetFilenameFilterColumn(Oid relationId, List *baseRestrictInfoList);
+ List	   *PruneByFilename(List *paths, Oid relationId, List *baseRestrictInfoList);
++
++List *LakeDirectPruningStatsFields(Oid relationId, List *restrictions);
+--- a/pg_lake_table/include/pg_lake/fdw/data_files_catalog.h
++++ b/pg_lake_table/include/pg_lake/fdw/data_files_catalog.h
+@@ -68,3 +68,5 @@
+ 
+ /* when enabling row_ids, we need to explicit update first_row_id */
+ void		UpdateDataFileFirstRowId(Oid relationId, int64 fileId, int64 firstRowId);
++
++List *LakeDirectRestrictedFiles(Oid relationId, Snapshot snapshot, List *selectedStats);
+--- a/pg_lake_table/include/pg_lake/fdw/snapshot.h
++++ b/pg_lake_table/include/pg_lake/fdw/snapshot.h
+@@ -84,3 +84,5 @@
+ 														  List *baseRestrictInfoList,
+ 														  List **fileScans,
+ 														  List **positionDeleteScans);
++
++extern bool LakeDirectSelectiveStats;
+--- a/pg_lake_table/src/fdw/data_file_pruning.c
++++ b/pg_lake_table/src/fdw/data_file_pruning.c
+@@ -2202,3 +2202,24 @@
+ 
+ 	return (Const *) transformedValue;
+ }
++
++/* Use the same attribute walker as PruneDataFiles for both pruning passes. */
++List *
++LakeDirectPruningStatsFields(Oid relationId, List *restrictions)
++{
++	List *variables = ColumnsUsedInRestrictions(relationId, restrictions);
++	if (list_length(variables) != 1)
++		return NIL;
++
++	Var *key = linitial_node(Var, variables);
++	if (key->varattno != 1 || key->varlevelsup != 0 || key->vartype != INT8OID ||
++		get_attnum(relationId, "id") != key->varattno)
++		return NIL;
++
++	List *fields = GetRegisteredFieldForAttributes(relationId, list_make1_int(key->varattno));
++	if (list_length(fields) != 1)
++		return NIL;
++
++	DataFileSchemaField *field = linitial(fields);
++	return field->id > 0 ? list_make1_int(field->id) : NIL;
++}
+--- a/pg_lake_table/src/fdw/data_files_catalog.c
++++ b/pg_lake_table/src/fdw/data_files_catalog.c
+@@ -72,6 +72,10 @@
+ #define DELETION_FILE_MAP_TABLE PG_LAKE_TABLE_SCHEMA ".deletion_file_map"
+ 
+ 
++static HTAB *LakeDirectCatalogFiles(Oid relationId, bool dataOnly, bool newFilesOnly,
++                                   bool forUpdate, char *orderBy, Snapshot snapshot,
++                                   List *partitionTransforms, bool skipColumnStats, List *selectedStats);
++
+ /* global hook override */
+ PgLakeAddDataFileHookType PgLakeAddDataFileHook = NULL;
+ 
+@@ -136,10 +140,10 @@
+  * pass true to avoid the expensive join against data_file_column_stats; stats
+  * can be loaded on demand for a subset of files via LoadColumnStatsForFiles().
+  */
+-HTAB *
+-GetTableDataFilesHashFromCatalog(Oid relationId, bool dataOnly, bool newFilesOnly,
++static HTAB *
++LakeDirectCatalogFiles(Oid relationId, bool dataOnly, bool newFilesOnly,
+ 								 bool forUpdate, char *orderBy, Snapshot snapshot,
+-								 List *partitionTransforms, bool skipColumnStats)
++								 List *partitionTransforms, bool skipColumnStats, List *selectedStats)
+ {
+ 	MemoryContext callerContext = CurrentMemoryContext;
+ 
+@@ -205,6 +209,7 @@
+ 						   ") p USING (table_name, id) ");
+ 
+ 	if (!skipColumnStats)
++	{
+ 		appendStringInfoString(&metadataQuery,
+ 							   "LEFT JOIN ("
+ 							   DATA_FILE_COLUMN_STATS_TABLE_QUALIFIED " s "
+@@ -212,8 +217,11 @@
+ 							   " m USING (table_name, field_id) "
+ 							   "JOIN pg_attribute a ON (a.attrelid OPERATOR(pg_catalog.=) m.table_name "
+ 							   "                       AND a.attnum   OPERATOR(pg_catalog.=) m.pg_attnum "
+-							   "                       AND NOT a.attisdropped)"
+-							   ") sma USING (table_name, path)");
++							   "                       AND NOT a.attisdropped");
++		if (selectedStats != NIL)
++			appendStringInfoString(&metadataQuery, " AND s.field_id OPERATOR(pg_catalog.=) ANY($2)");
++		appendStringInfoString(&metadataQuery, ")) sma USING (table_name, path)");
++	}
+ 
+ 
+ 	if (orderBy != NULL)
+@@ -234,8 +242,20 @@
+ 
+ 	SPI_START_EXTENSION_OWNER(PgLakeTable);
+ 
+-	DECLARE_SPI_ARGS(1);
++	const int spiArgCount = selectedStats == NIL ? 1 : 2;
++	Oid spiArgTypes[2];
++	Datum spiArgValues[2];
++	char spiArgNulls[2] = {' ', ' '};
+ 	SPI_ARG_VALUE(1, OIDOID, relationId, false);
++	if (selectedStats != NIL)
++	{
++		int count = list_length(selectedStats);
++		int index = 0;
++		Datum *values = palloc(sizeof(Datum) * count);
++		foreach_int(id, selectedStats)
++			values[index++] = Int64GetDatum(id);
++		SPI_ARG_VALUE(2, INT8ARRAYOID, MakeArrayFromDatums(values, NULL, count, INT8OID), false);
++	}
+ 
+ 	if (!snapshot)
+ 	{
+@@ -1477,3 +1497,21 @@
+ 
+ 	return columnStats;
+ }
++
++HTAB *
++GetTableDataFilesHashFromCatalog(Oid relationId, bool dataOnly, bool newFilesOnly,
++                                bool forUpdate, char *orderBy, Snapshot snapshot,
++                                List *partitionTransforms, bool skipColumnStats)
++{
++    return LakeDirectCatalogFiles(relationId, dataOnly, newFilesOnly, forUpdate,
++                                  orderBy, snapshot, partitionTransforms, skipColumnStats, NIL);
++}
++
++/* Keep full file-row locks and the caller's snapshot for projected scans. */
++List *
++LakeDirectRestrictedFiles(Oid relationId, Snapshot snapshot, List *selectedStats)
++{
++    HTAB *files = LakeDirectCatalogFiles(relationId, true, false, true, NULL, snapshot,
++                                         AllPartitionTransformList(relationId), false, selectedStats);
++    return TableDataFileHashToList(files);
++}
+--- a/pg_lake_table/src/fdw/snapshot.c
++++ b/pg_lake_table/src/fdw/snapshot.c
+@@ -48,6 +48,7 @@
+ #include "foreign/foreign.h"
+ #include "nodes/execnodes.h"
+ #include "nodes/pg_list.h"
++#include "utils/guc.h"
+ #include "utils/snapmgr.h"
+ #include "utils/timestamp.h"
+ #include "utils/lsyscache.h"
+@@ -89,7 +90,11 @@
+ 	 * the data_files catalog b) We have a consistent view of multiple tables
+ 	 * if the query involves multiple tables.
+ 	 */
+-	Snapshot	postgresSnapshot = GetTransactionSnapshot();
++	/* A dedicated read-only mirror session can retain the executor's snapshot. */
++	const char *statementSnapshot = GetConfigOptionByName("lake_direct.statement_snapshot", NULL, true);
++	bool stableRead = statementSnapshot && strcmp(statementSnapshot, "on") == 0 &&
++	    resultRelationId == InvalidOid && ActiveSnapshotSet();
++	Snapshot postgresSnapshot = stableRead ? GetActiveSnapshot() : GetTransactionSnapshot();
+ 
+ 	List	   *tableScans = NIL;
+ 
+@@ -200,9 +205,13 @@
+ 		 */
+ 		bool		dataOnly = true;
+ 		bool		newFilesOnly = false;
+-		List	   *dataFiles =
+-			GetTableDataFilesFromCatalog(relationId, dataOnly, newFilesOnly,
+-										 isResultRelation, NULL, snapshot);
++		List *selectedStats = NIL;
++		if (LakeDirectSelectiveStats && isResultRelation && IsInternalIcebergTable(relationId))
++			selectedStats = LakeDirectPruningStatsFields(relationId, baseRestrictInfoList);
++		List *dataFiles = selectedStats != NIL
++			? LakeDirectRestrictedFiles(relationId, snapshot, selectedStats)
++			: GetTableDataFilesFromCatalog(relationId, dataOnly, newFilesOnly,
++										   isResultRelation, NULL, snapshot);
+ 
+ 		/* prune the data files based on the filters in the query execution */
+ 		List	   *prunedDataFiles = PruneDataFiles(relationId, dataFiles, baseRestrictInfoList, PARTIAL_MATCH);
+--- a/pg_lake_table/src/init.c
++++ b/pg_lake_table/src/init.c
+@@ -32,6 +32,7 @@
+ #include "pg_extension_base/extension_ids.h"
+ #include "pg_lake/fdw/pg_lake_table.h"
+ #include "pg_lake/fdw/data_file_pruning.h"
++#include "pg_lake/fdw/snapshot.h"
+ #include "pg_lake/fdw/shippable.h"
+ #include "pg_lake/fdw/writable_table.h"
+ #include "pg_lake/fdw/multi_data_file_dest.h"
+@@ -51,6 +52,8 @@
+ 
+ PG_MODULE_MAGIC;
+ 
++bool LakeDirectSelectiveStats = false;
++
+ /* function declarations */
+ void		_PG_init(void);
+ 
+@@ -90,6 +93,15 @@
+ 	if (IsBinaryUpgrade)
+ 		return;
+ 
++	DefineCustomBoolVariable("lake_direct.selective_stats",
++                             "Loads only the selected key statistics for eligible Iceberg result scans.",
++                             NULL,
++                             &LakeDirectSelectiveStats,
++                             false,
++                             PGC_SUSET,
++                             GUC_NOT_IN_SAMPLE,
++                             NULL, NULL, NULL);
++
+ 	DefineCustomBoolVariable("pg_lake_table.enable_strict_pushdown",
+ 							 "Enables pg_lake_table extension to "
+ 							 "pushdown only safe operators, functions and types to the pgduck server",

@@ -49,6 +49,19 @@ class PatchsetTests(unittest.TestCase):
         self.assertEqual((self.source / 'manifest.c').read_text(), 'after\n')
         self.assertEqual(p.apply(self.source)['state'], 'after')
 
+    def test_projection_profile_selects_its_own_pinned_manifest(self):
+        baseline_path = self.here / 'patchset.json'
+        manifest = json.loads(baseline_path.read_text())
+        manifest['patchset'] = 'projection-fixture'
+        profile_path = self.here / 'patchset-ordered-projection.json'
+        profile_path.write_text(json.dumps(manifest))
+        baseline = p.inspect(self.source)[1]
+        report = p.apply(self.source, 'ordered-projection')
+        self.assertEqual(baseline['patchset'], 'fixture')
+        self.assertEqual(report['patchset'], 'projection-fixture')
+        self.assertEqual(report['manifest_sha256'], p.digest(profile_path))
+        self.assertEqual(report['state'], 'after')
+
     def test_rejects_other_revision_before_mutation(self):
         self.revision = 'b' * 40
         with self.assertRaisesRegex(ValueError, 'unsupported'):

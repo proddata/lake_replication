@@ -73,3 +73,36 @@ patchset, exact upstream revision, manifest/patch checksums and both library
 checksums. An upstream commit alone does not identify this runtime. The
 upstream submodule remains unchanged; this local patchset can be removed when
 an upstream revision containing an equivalent reviewed fix is qualified.
+
+## Install the ordered projection candidate
+
+This optional candidate uses the same manifest cleanup and reader snapshot as
+v2. It projects file statistics for a result scan of an internal Iceberg table
+when the native pruner references only the first column, a bigint named id.
+Other scans retain the full loader. The scan still takes the native update lock
+and all original file-row locks and uses the same snapshot for both pruning
+passes. The candidate accepts only upstream revision
+8180647d4535fdb1ed223f92f301ba6094a8ec3e and verifies all patched source hashes.
+
+From the unpacked archive, build the candidate over a clean pinned pg_lake
+build base.
+
+    docker build -f PG_LAKE_PREREQUISITE/Dockerfile.ordered-projection \
+      --build-arg BASE_IMAGE=pg-lake-qualification-base:8180647d4535 \
+      -t pg-lake-runtime:ordered-projection PG_LAKE_PREREQUISITE
+
+For host installation, follow the stop, backup, build and restart procedure
+above and add --profile ordered-projection to the installer command. Use a
+fresh pinned source tree. The standard marker identifies the selected profile,
+patch and both rebuilt libraries. Retain the prior pair and marker for rollback.
+
+After installing and verifying the marker, an administrator can select the
+projection for the dedicated ordered publisher login in its database.
+
+    ALTER ROLE orders_worker IN DATABASE application SET lake_direct.selective_stats = on;
+
+Reconnect the managed worker to apply the role default. This boolean setting
+defaults to off, and changing it requires superuser privileges. Keep it off for
+reader, journal and grouped worker sessions. To restore full statistics for
+that publisher, reset the role setting and reconnect the managed worker.
+Qualification of the installable candidate is tracked in the native roadmap.
