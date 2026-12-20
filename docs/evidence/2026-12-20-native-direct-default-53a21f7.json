@@ -1074,6 +1074,20 @@
       "schema-boundary": {
         "status": "passed",
         "log_sha256": "b8c5a635b1b27f928eefdd14c88df98ccd7b62a540275f79143b8b8639190a2a"
+      },
+      "copy-keeper": {
+        "status": "passed",
+        "log_sha256": "1a8e34829c85326e16ed23fa42bfe6f8c026c7d1e61a169f7d4e9bbe71b8f6e0",
+        "runner_log_sha256": "3766802aa476a26492a4bd38b15f22506aa2bfafbaf8afdc367bd48acedff802",
+        "detached_worktree": "/private/tmp/lake-direct-copy-53a21f7",
+        "inputs_sha256": {
+          "native_snapshot_chunks.py": "d47ff0647f24e135a0164fcf56d27105e0d2983cfd9f5619944e7d02fce30e55",
+          "native_snapshot_chunks.sql": "5b90e17b7d592355ee34e32b0c020616ece19f7d5c9a5152df2158a7fc5a16ff",
+          "native_snapshot_exporter.py": "52b6e3e8b3a67fe1ae289f5ada5947ec834345cb5187be28d934e6bcd3c379ad",
+          "native_snapshot_keeper.py": "843381a6fa9d3644e7f71d83adf785d923c53cd48ce1dd014703909f2257a378",
+          "native_snapshot_keeper.sql": "2031aa4b2a9a5254330eb63a7c9b44c5fdfefc77693475c3e112fd6429a13378",
+          "native_snapshot_reservation.py": "94ad23138c7a82e4dc0bddb9f8c3826e094f298336fb9b0d84664702f414df7b"
+        }
       }
     },
     "runner_log_sha256": "5148e44fe915fa107c3a325f04c64e03b517567c1a08f8973f527af99980bf97",
@@ -1082,6 +1096,227 @@
       "initial_expected_sqlstate": "22023",
       "initial_log_sha256": "be39910921a9d0601bae37f9586fa46c4e81b7f405dab4ba0ffdd21d13534f96",
       "diagnostic_log_sha256": "6363fa0a1db40202064017a7080adb781b6b16ea8f10d0853b346701e7383138"
+    }
+  },
+  "pilot_rehearsal": {
+    "status": "passed",
+    "raw_result": "/private/tmp/lake-direct-spill-53a21f7/.qualification/lake-push-probe-20261220-160439-ee0d8214/results.json",
+    "result_sha256": "56e2b74f63183bae276a8f8126bce70846806ab43c5fa9d89d462022cc13d067",
+    "container_log_sha256": "185418e5c52becd5a544def7e1ab26add06eb8b16b88cc5d5228a44e31c4544e",
+    "fixture_path": "tests/local_iceberg/managed_pilot_rehearsal.py",
+    "fixture_sha256": "441847defbb06f50183639a621f2de7e0244ba8df37579552b186957881d19cf",
+    "worktree_status": [
+      " M worker/src/lib.rs",
+      "?? tests/local_iceberg/managed_pilot_rehearsal.py",
+      "?? worker/src/managed_spill.rs",
+      "?? worker/tests/managed_spill_lifecycle.rs"
+    ],
+    "installed_payload_matches_archive": true,
+    "check_count": 35,
+    "cleanup_returncode": 0,
+    "reader_routes": [
+      {
+        "phase": "original_direct_reader",
+        "pid": 459,
+        "role": "pilot_reader",
+        "schema": "native_mirror",
+        "read_only": "on",
+        "statement_snapshot": "on"
+      },
+      {
+        "phase": "cutover_to_journaled",
+        "pid": 473,
+        "role": "pilot_reader",
+        "schema": "iceberg_mirror",
+        "read_only": "on",
+        "statement_snapshot": "on"
+      },
+      {
+        "phase": "existing_session_keeps_original_route",
+        "pid": 459,
+        "role": "pilot_reader",
+        "schema": "native_mirror",
+        "read_only": "on",
+        "statement_snapshot": "on"
+      },
+      {
+        "phase": "journaled_reader_during_direct_stop",
+        "pid": 473,
+        "role": "pilot_reader",
+        "schema": "iceberg_mirror",
+        "read_only": "on",
+        "statement_snapshot": "on"
+      },
+      {
+        "phase": "rollback_to_original_direct",
+        "pid": 710,
+        "role": "pilot_reader",
+        "schema": "native_mirror",
+        "read_only": "on",
+        "statement_snapshot": "on"
+      },
+      {
+        "phase": "old_journaled_session_survives_reader_rollback",
+        "pid": 473,
+        "role": "pilot_reader",
+        "schema": "iceberg_mirror",
+        "read_only": "on",
+        "statement_snapshot": "on"
+      },
+      {
+        "phase": "journaled_mirror_preserved_after_drop",
+        "pid": 473,
+        "role": "pilot_reader",
+        "schema": "iceberg_mirror",
+        "read_only": "on",
+        "statement_snapshot": "on"
+      },
+      {
+        "phase": "direct_mirror_preserved_after_drop",
+        "pid": 710,
+        "role": "pilot_reader",
+        "schema": "native_mirror",
+        "read_only": "on",
+        "statement_snapshot": "on"
+      }
+    ],
+    "slots": {
+      "direct_stopped": {
+        "local_iceberg": {
+          "active": true,
+          "wal_status": "reserved",
+          "restart_lsn": "0/24D59E8",
+          "confirmed_flush_lsn": "0/24E4760",
+          "invalidation_reason": null
+        },
+        "managed_native": {
+          "active": false,
+          "wal_status": "reserved",
+          "restart_lsn": "0/24C09B0",
+          "confirmed_flush_lsn": "0/24E4760",
+          "invalidation_reason": null
+        }
+      },
+      "after_journal_only_commit": {
+        "local_iceberg": {
+          "active": true,
+          "wal_status": "reserved",
+          "restart_lsn": "0/24D59E8",
+          "confirmed_flush_lsn": "0/24FFFA0",
+          "invalidation_reason": null
+        },
+        "managed_native": {
+          "active": false,
+          "wal_status": "reserved",
+          "restart_lsn": "0/24C09B0",
+          "confirmed_flush_lsn": "0/24E4760",
+          "invalidation_reason": null
+        }
+      },
+      "after_rollback": {
+        "local_iceberg": {
+          "active": true,
+          "wal_status": "reserved",
+          "restart_lsn": "0/24D59E8",
+          "confirmed_flush_lsn": "0/24FFFA0",
+          "invalidation_reason": null
+        },
+        "managed_native": {
+          "active": true,
+          "wal_status": "reserved",
+          "restart_lsn": "0/24D59E8",
+          "confirmed_flush_lsn": "0/24FFFA0",
+          "invalidation_reason": null
+        }
+      },
+      "after_journal_drop": {
+        "managed_native": {
+          "active": true,
+          "wal_status": "reserved",
+          "restart_lsn": "0/24D59E8",
+          "confirmed_flush_lsn": "0/24FFFA0",
+          "invalidation_reason": null
+        }
+      },
+      "after_final_drop": {}
+    },
+    "boundaries": {
+      "before_cutover": {
+        "xid": 873,
+        "native": {
+          "commits": 1,
+          "published": "0/24E4760",
+          "replay_floor": "0/24E4760",
+          "confirmed_flush": "0/24E4760"
+        },
+        "journal": {
+          "active": true,
+          "drained": true,
+          "end_lsn": "0/24E4760",
+          "staged_lsn": "0/24E4760",
+          "restart_lsn": "0/24D59E8",
+          "published_lsn": "0/24E4760",
+          "confirmed_flush_lsn": "0/24E4760"
+        },
+        "rows": [
+          [
+            [
+              1,
+              "before cutover"
+            ],
+            [
+              3,
+              "on both routes"
+            ]
+          ],
+          [
+            [
+              4,
+              null
+            ]
+          ]
+        ]
+      },
+      "before_rollback": {
+        "xid": 971,
+        "native": {
+          "commits": 2,
+          "published": "0/24FFFA0",
+          "replay_floor": "0/24FFFA0",
+          "confirmed_flush": "0/24FFFA0"
+        },
+        "journal": {
+          "active": true,
+          "drained": true,
+          "end_lsn": "0/24FFFA0",
+          "staged_lsn": "0/24FFFA0",
+          "restart_lsn": "0/24D59E8",
+          "published_lsn": "0/24FFFA0",
+          "confirmed_flush_lsn": "0/24FFFA0"
+        },
+        "rows": [
+          [
+            [
+              1,
+              "before cutover"
+            ],
+            [
+              3,
+              null
+            ]
+          ],
+          [
+            [
+              4,
+              null
+            ],
+            [
+              5,
+              "arrived during journal routing"
+            ]
+          ]
+        ]
+      }
     }
   }
 }

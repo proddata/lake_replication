@@ -8,6 +8,10 @@ The fresh native lifecycle selects direct when the mode is omitted. It checks po
 
 Offline validation passed `make check`, formatting and 87 Rust tests. Two Rust tests were ignored. The first signed startup test and the earlier dirty-archive reader preflight remain in the evidence.
 
+## Reader cutover and rollback rehearsal
+
+The [installed rehearsal](../../tests/local_iceberg/managed_pilot_rehearsal.py) passed 35 assertions against the same archive from a separate fixture worktree. Both populated mirrors matched the source and reached the same durable boundary before switching fresh read-only sessions to journaled publication. Existing sessions kept their previous route. While direct was stopped, its slot retained the restart and feedback positions and the journaled reader saw the next source transaction. Direct caught up to the same second boundary before a fresh reader returned to it. Dropping each subscription released its slot and ownership records and preserved both readable mirrors. Private project cleanup succeeded. The rehearsal covers quiet-boundary routing through the login's search path. Connection pool and deployment routing still need a pilot rehearsal.
+
 ## Ordered one-hour gate
 
 **Failed the 90-second durable-feedback drain.** The source completed 28,800 mixed transactions at 8/s. The fixture kept one CPU per service, 512 MiB for PostgreSQL, 2 GiB for pgduck, a 1536 MB engine query limit, zero swap, 20-second native maintenance, a five-second authenticated reader cadence and the installed one-second and 32-commit publication bounds.
@@ -35,4 +39,4 @@ The next ordered diagnostic replays the same 32-commit mixed batch at matched mi
 
 ## Follow-up feature validation
 
-Four separate PostgreSQL 18.6 fixtures passed against disposable databases. They checked exact source-guard identity in copy admission, reuse of the original export after copier death, durable chunk recovery from a fresh connection, and the decoded transaction-end boundary for a future schema change. PostgreSQL reports a lost export as SQLSTATE 42704. The first test expected 22023 and its failed run is retained. The chunk and schema fixtures use private PostgreSQL tables. Iceberg activation and the operator schema-change API remain open.
+Five separate PostgreSQL 18.6 fixtures passed against disposable databases. They checked exact source-guard identity in copy admission, reuse of the original export after copier death, durable chunk recovery from a fresh connection, and the decoded transaction-end boundary for a future schema change. The snapshot-keeper experiment retained the original exporter and guard across copier replacement and blocked subsequent staging after losing the export, guard or generation. PostgreSQL reports a lost export as SQLSTATE 42704. The first test expected 22023 and its failed run is retained. The chunk and schema fixtures use private PostgreSQL tables. Iceberg activation and the operator schema-change API remain open.
