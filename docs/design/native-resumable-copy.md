@@ -10,6 +10,22 @@ The internal controller fixture exercises installed managed registration, worker
 
 The staging heap is private and stores the supported source values as JSONB indexed by their bigint key. The trusted controller supplies the snapshot name returned by the exporter and the source reader supplies the ordered rows and exhaustion status. Stage writes are fenced by the current managed identity, original keeper and retained slot boundary. An independent verification pass, automatic supervisor selection and cleanup, Iceberg activation and WAL handoff are future increments. See the [installed fixture](../../tests/direct_management/README.md#managed-resumable-initial-copy-through-private-stage).
 
+The signed b007c85 ARM64 archive passed five installed staging cases covering
+copier replacement before and after page commit, original snapshot contents
+after source writes, lost exporter and guard, a guard lost before page commit,
+and stale generation. Retained feedback stayed fixed and the private staging
+heap and all test slots were removed. The staging-only fixture ran without a
+pgduck service and logged query-engine startup errors. Separate tests with
+pgduck and object storage passed bounded snapshot admission and the native
+lifecycle, including explicit journaled coexistence. [Local evidence](../evidence/2026-12-20-managed-resumable-copy.json)
+
+The controller must keep the staging transaction synchronous and let the
+liveness check run at commit. The encoded page budget covers submitted data.
+Reading and measuring a large TOAST value may consume additional source
+memory. The retained-slot boundary is checked on every page. The attempt's
+lifetime limit still requires a keeper that closes the connections and an
+operator or supervisor that monitors retained WAL and reconciles cleanup.
+
 ## Attempt and attachments
 
 Keep the existing bounded worker and its SQL entry point. Add an internal controller path for one explicit registered source heap with a non-null single bigint primary key and a frozen descriptor. Use the existing subscription, generation, source primary, publication and reserved target identities. The controller opens the source guard and exporter, records their exact backend starts, guard virtual transaction and configured login identities, and admits the attempt before exporting. It records the returned snapshot name and consistent LSN afterward using a READ COMMITTED control transaction. The exporter remains idle. Observation uses another connection, and import is attempted on the actual read connection before any source view is read.

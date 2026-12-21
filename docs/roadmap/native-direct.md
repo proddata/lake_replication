@@ -181,6 +181,13 @@ The first increment targets fresh managed native subscriptions on one primary an
   Private [PostgreSQL fixtures](../qualification/native-direct-default-53a21f7.md#follow-up-feature-validation) verified exporter lifetime, reservation fencing, resumable bigint keyset chunks and the decoded schema-marker boundary. The snapshot keeper retained the source snapshot and guard after killing the copier. The bounded heap activation verified exact coverage, atomic visibility and commit-outcome recovery.
 
   Managed bounded bootstrap binds its reservation to the authenticated generation, exact source guard transaction and live logical exporter at its assigned slot boundary. A [private Iceberg fixture](../qualification/native-direct-default-53a21f7.md#follow-up-feature-validation) moved a verified staged relation into the reserved namespace with ownership and a private receipt in one transaction. A [private PostgreSQL fixture](../../tests/direct_management/README.md#authenticated-copier-replacement) verified that an authenticated replacement copier resumes from the committed chunk boundary on the original snapshot. The [resumable copy design](../design/native-resumable-copy.md) specifies how to connect the keeper and authenticated handoff to managed admission, verify coverage in bounded pages, and bind activation to the production receipt and retained WAL handoff.
+  The signed b007c85 internal staging increment passed five installed cases. It
+  resumed one bigint-key table from the same live snapshot after copier death,
+  preserved the retained slot and isolated incomplete rows in private staging.
+  Bounded bootstrap regression checks also passed. Next wire the keeper into
+  supervisor recovery and connect independent exact-coverage verification to
+  atomic Iceberg activation and the retained WAL handoff. [Installed copy evidence](../evidence/2026-12-20-managed-resumable-copy.json)
+
 - [ ] **N14 · Decide native production promotion** (integrator, N13). Freeze the exact proposed distribution. Qualify contention, sustained maintenance, storage growth, outages, disk and power loss, failover and coordinated restore on the proposed deployment. Document recovery objectives, unsupported topologies and measured capacity. Require independent direct evidence for the proposed scope and route candidate packaging, both architectures, the 24-hour soak, security and signing through the [release gates](release.md). A passing journal suite cannot qualify direct publication. The production release still requires a separate decision.
 
 ### External writer decision after native delivery
