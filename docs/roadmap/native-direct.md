@@ -166,6 +166,13 @@ The first increment targets fresh managed native subscriptions on one primary an
 
   The [unchanged ordered hour on the private projection runtime](../qualification/native-snapshot-exporter-829bffc.md#one-hour-ordered-reader-gate-on-the-private-runtime) passed with 28,800 original commits, exact rows, 712 consistent reader statements and a 4.79-second durable drain. Review a candidate prerequisite for the supported mutation shape and repeat the installed regression matrix and unchanged gate on that distributable runtime. Retain the packaged-runtime failure and explicit grouped selection.
 
+  The [installable projection profile on signed 36a4e99](../qualification/native-ordered-projection-36a4e99.md)
+  passed the unchanged ordered ARM64 hour with 28,800 exact source commits,
+  713 consistent reader statements and a 3.88-second durable drain.
+  Seventeen local and one remote installed fixtures passed 724 assertions.
+  Use this exact runtime for the standalone pilot rehearsal. Capacity for
+  broader table shapes, workloads and architectures remains open.
+
 - [ ] **N12 · Prepare and run the standalone pilot.** Complete the default package and operator documentation before the pilot. Validate a fresh direct registration, explicit journaled coexistence and remote replication, publication immutability, bounded launch and retry failure, reader consistency, explicit rebuild, and reader cutover and rollback. Test the exact installed package and reader prerequisites. Retire unpublished upgrade paths from the package. Preserve pinned development evidence and validate fresh restore separately. Follow the [managed direct guide](../guides/managed-direct.md).
 
   The [signed 53a21f7 archive](../qualification/native-direct-default-53a21f7.md#installed-correctness-and-recovery) passed 345 assertions across 15 installed fixtures, including the remote journaled fresh restore. A separate [reader cutover and rollback rehearsal](../qualification/native-direct-default-53a21f7.md#reader-cutover-and-rollback-rehearsal) passed 35 assertions on the same archive. Deployment routing and the sustained ordered capacity gate remain open.
