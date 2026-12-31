@@ -9,10 +9,14 @@ import subprocess
 import time
 import uuid
 
-from native_snapshot_activation import reject_activation, snapshot_witness
+from native_snapshot_activation import reject_activation
 from native_snapshot_chunks import KEYS, read_chunk, sql_literal
+from native_snapshot_copier_claim import call_stage, refuse
 from native_snapshot_exporter import export_snapshot, import_sql
-from native_snapshot_keeper import session, setup, stage
+from native_snapshot_keeper import session, setup
+from native_snapshot_page_coverage import (
+    verification_boundary, verification_sql, verify_page_statement, verify_remaining,
+)
 
 
 def load_sql(name, **replacements):
@@ -34,13 +38,16 @@ def managed_position(control, slot):
     ) s''')[0])
 
 
-def wait_for_cdc(control, slot, commits):
+def wait_for_cdc(control, slot, commits, previous):
     deadline = time.monotonic() + 90
     while True:
         position = managed_position(control, slot)
         if (position['commits'] == commits and position['service_state'] == 'running'
                 and position['slot_active'] and position['slot_health'] == 'ready'
+                and position['published_lsn'] is not None
                 and position['published_lsn'] == position['replay_floor'] == position['confirmed_flush_lsn']):
+            if control.query(f"SELECT '{position['published_lsn']}'::pg_lsn > '{previous}'::pg_lsn") != ['t']:
+                raise AssertionError(f'CDC did not advance past {previous}: {position}')
             return position
         if (time.monotonic() >= deadline or position['service_state'] == 'error'
                 or (position['commits'] or 0) > commits):
@@ -48,7 +55,56 @@ def wait_for_cdc(control, slot, commits):
         time.sleep(0.2)
 
 
+def observe_pending_commit(control, scope, sub_id, slot, position, mirror, trusted_snapshot, worker):
+    # Hold the first publication after its receipt update, before commit.
+    # The controller owns a session lock across ENABLE and releases it even
+    # when an observation fails. Only the disposable stream has this trigger.
+    control.query(f'''CREATE FUNCTION {scope}.pause_publication() RETURNS trigger
+        LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+        BEGIN
+            PERFORM pg_advisory_xact_lock(1818321765,{sub_id});
+            RETURN NULL;
+        END $$;
+        CREATE CONSTRAINT TRIGGER pause_publication AFTER UPDATE ON lake_direct_{sub_id}.stream
+        DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.commits > OLD.commits)
+        EXECUTE FUNCTION {scope}.pause_publication();
+        SELECT pg_advisory_lock(1818321765,{sub_id})''')
+    try:
+        control.query(f'ALTER SUBSCRIPTION {slot} ENABLE')
+        # Limit fault injection to the login created for this test and a
+        # backend blocked by this connection on the private receipt trigger.
+        blocked = f"""SELECT l.pid FROM pg_locks l JOIN pg_stat_activity a USING (pid)
+            WHERE l.locktype='advisory' AND l.classid=1818321765 AND l.objid={sub_id}
+              AND l.objsubid=2 AND NOT l.granted AND a.usename='{worker}'
+              AND pg_backend_pid()=ANY(pg_blocking_pids(l.pid))
+              AND l.database=(SELECT oid FROM pg_database WHERE datname=current_database())"""
+        observations = []
+        for attempt in range(2):
+            deadline = time.monotonic() + 30
+            while not (waiters := control.query(blocked)):
+                if time.monotonic() >= deadline:
+                    raise AssertionError(f'no pending publication: {managed_position(control, slot)}')
+                time.sleep(0.1)
+            pid, = map(int, waiters)
+            pending = managed_position(control, slot)
+            assert pending['commits'] == pending['publications'] == 0
+            assert pending['published_lsn'] == pending['replay_floor'] == position
+            assert control.query(f"""SELECT confirmed_flush_lsn <= '{position}'::pg_lsn
+                FROM pg_replication_slots WHERE slot_name='{slot}' AND active""") == ['t']
+            assert control.query(f'SELECT id,note FROM {mirror} ORDER BY id') == trusted_snapshot
+            observations.append(dict(pending, publisher_pid=pid))
+            if attempt == 0:
+                terminated = control.query(f"""SELECT pg_terminate_backend(pid,5000)
+                    FROM ({blocked}) AS waiting WHERE pid={pid}""")
+                assert terminated == ['t'], terminated
+        return observations
+    finally:
+        control.query(f'SELECT pg_advisory_unlock(1818321765,{sub_id})')
+
+
 def exercise(connection, handoff=False):
+    if not __debug__:
+        raise RuntimeError('snapshot verification requires Python assertions')
     psql = ['psql', '-XAtq', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose']
     ordinary = psql + ['--dbname', connection + ' replication=false']
     scope = 'native_ice_' + uuid.uuid4().hex[:12]
@@ -93,20 +149,27 @@ def exercise(connection, handoff=False):
                 COMMIT''')
             sub_id, generation = map(int, control.query(f'''SELECT subscription_id::text||'|'||generation
                 FROM lake_replication.native_registration WHERE slot_name='{slot}' AND NOT running''')[0].split('|'))
-            # The fixture never launches a worker. Create the registration's
-            # retained slot as the trusted controller in separate transactions.
+            # Create the registration's retained slot while the managed
+            # service is stopped. Only optional CDC will start the launcher.
             control.query(f"SELECT pg_create_logical_replication_slot('{slot}','pgoutput')")
             control.query(f"UPDATE lake_replication.native_registration SET slot_state='ready' WHERE subscription_id={sub_id}")
-            control.query(load_sql('native_snapshot_activation.sql', copy=scope))
+            control.query(load_sql('native_snapshot_copier_claim.sql', copy=scope))
+            control.query(verification_sql(scope))
             control.query(load_sql('native_snapshot_iceberg_activation.sql', copy=scope, target=target,
                                    slot=slot, reader=reader))
+            copier_functions = (f'{scope}.copier_boundary(text,bigint,bigint), '
+                                f'{scope}.stage_claimed_chunk(text,bigint,bigint,int,bigint,jsonb)')
+            control.query(f'''GRANT USAGE ON SCHEMA {scope} TO {worker};
+                GRANT EXECUTE ON FUNCTION {copier_functions} TO {worker}''')
+            copier_args = psql + ['--dbname', connection + f' replication=false user={worker}']
             if handoff:
                 control.query(load_sql('native_snapshot_iceberg_cdc.sql', copy=scope))
             feedback = f'''SELECT jsonb_build_array(restart_lsn,confirmed_flush_lsn,active,temporary,invalidation_reason)
                 FROM pg_replication_slots WHERE slot_name='{slot}' '''
             before = control.query(feedback)
             assert len(before) == 1
-            stage_iceberg = f'SELECT {scope}.stage_iceberg({attempt_literal},{generation})'
+            create_stage = f'SELECT {scope}.create_iceberg_stage({attempt_literal},{generation})'
+            seal_stage = f"SELECT {scope}.seal_stage({attempt_literal},{generation},'{staged}'::regclass)"
             activation_function = 'activate_for_cdc' if handoff else 'activate_iceberg'
             activate = f'SELECT {scope}.{activation_function}({attempt_literal},{generation})'
 
@@ -123,29 +186,68 @@ def exercise(connection, handoff=False):
                 control.query(f"UPDATE {source} SET note='later'")
                 control.query(f"INSERT INTO {source} VALUES (8,'later')")
 
-                witness_reader = session(connections, ordinary)
-                witness_reader.query(import_sql(snapshot))
-                witness = snapshot_witness(witness_reader, source)
-                witness_reader.query('ROLLBACK')
-                assert json.loads(witness) == [{'id': key, 'note': 'original'} for key in KEYS]
-                control.query(f'INSERT INTO {scope}.witness VALUES ({attempt_literal},{sql_literal(witness)}::jsonb)')
-
-                copy = session(connections, ordinary)
-                copy.query(import_sql(snapshot))
-                assert stage(control, scope, attempt, generation, 0, None, read_chunk(copy, source, None))
-                reject_activation(control, stage_iceberg, 'snapshot receipts are incomplete')
-                assert stage(control, scope, attempt, generation, 1, KEYS[1], read_chunk(copy, source, KEYS[1]))
-                assert stage(control, scope, attempt, generation, 2, KEYS[3], read_chunk(copy, source, KEYS[3]))
-                copy.query('ROLLBACK')
-
-                # Roll back private target creation and data, then retry staging.
                 control.query('BEGIN')
-                assert control.query(stage_iceberg) == ['t']
-                assert control.query(f'SELECT id,note FROM {staged} ORDER BY id') == trusted_snapshot
+                assert control.query(create_stage) == ['t']
                 control.query('ROLLBACK')
                 assert control.query(f"SELECT to_regclass('{staged}') IS NULL AND NOT EXISTS (SELECT FROM {scope}.iceberg_stage)") == ['t']
-                assert control.query(stage_iceberg) == ['t']
+                assert control.query(create_stage) == ['t']
                 staged_oid, = control.query(f"SELECT '{staged}'::regclass::oid")
+
+                first = session(connections, copier_args)
+                replacement = session(connections, copier_args)
+                first_pid, = first.query('SELECT pg_backend_pid()')
+                replacement_pid, = replacement.query('SELECT pg_backend_pid()')
+                attach = f"SELECT {scope}.attach_copier({attempt_literal},{generation},"
+                assert control.query(f"{attach}NULL,'{worker}'::regrole,{int(first_pid)})") == ['1']
+                first_boundary = f'SELECT {scope}.copier_boundary({attempt_literal},{generation},1)'
+                assert json.loads(first.query(first_boundary)[0]) == [0, None, False, snapshot]
+                first_source = session(connections, ordinary)
+                first_source.query(import_sql(snapshot))
+                statement = call_stage(scope, attempt, 1, 0, None,
+                                       read_chunk(first_source, source, None), generation)
+                first_source.query('ROLLBACK')
+                first.query('BEGIN; SET LOCAL synchronous_commit=on')
+                assert first.query(statement) == ['t']
+                assert control.query(f'SELECT count(*) FROM {scope}.receipts') == ['0']
+                first.query('ROLLBACK')
+                assert control.query(f'SELECT count(*) FROM {staged}') == ['0']
+                assert first.query(statement) == ['t']
+                reject_activation(control, seal_stage, 'snapshot receipts are incomplete')
+
+                assert control.query(f"{attach}1,'{worker}'::regrole,{int(replacement_pid)})") == ['2']
+                refuse(first, first_boundary, '42501')
+                refuse(first, statement, '42501')
+                replacement_boundary = f'SELECT {scope}.copier_boundary({attempt_literal},{generation},2)'
+                chunk, after, complete, original_snapshot = json.loads(replacement.query(replacement_boundary)[0])
+                assert [chunk, after, complete, original_snapshot] == [1, KEYS[1], False, snapshot]
+                second_source = session(connections, ordinary)
+                second_source.query(import_sql(original_snapshot))
+                for chunk, after in ((1, KEYS[1]), (2, KEYS[-1])):
+                    statement = call_stage(scope, attempt, 2, chunk, after,
+                                           read_chunk(second_source, source, after), generation)
+                    assert replacement.query(statement) == ['t']
+                second_source.query('ROLLBACK')
+                assert json.loads(replacement.query(replacement_boundary)[0]) == [3, KEYS[-1], True, snapshot]
+                assert control.query(f'SELECT count(*) FROM {scope}.staged') == ['0']
+                assert control.query(f'SELECT id,note FROM {staged} ORDER BY id') == trusted_snapshot
+
+                assert control.query(seal_stage) == ['t']
+                control.query(f'''REVOKE EXECUTE ON FUNCTION {copier_functions} FROM {worker};
+                    REVOKE USAGE ON SCHEMA {scope} FROM {worker}''')
+                reject_activation(control, activate, 'snapshot verification is incomplete')
+                verifier_source = session(connections, ordinary)
+                verifier_source.query(import_sql(snapshot))
+                check_first = verify_page_statement(scope, attempt, generation, 0, None,
+                                                    read_chunk(verifier_source, source, None))
+                verifier_source.query('ROLLBACK')
+                assert control.query(check_first) == ['t']
+                verification_control = session(connections, ordinary)
+                chunk, after, end, oid, export_name = verification_boundary(verification_control, scope, attempt)
+                assert [chunk, after, end, oid, export_name] == [1, KEYS[1], 3, int(staged_oid), snapshot]
+                reject_activation(verification_control, activate, 'snapshot verification is incomplete')
+                verifier_replacement = session(connections, ordinary)
+                verify_remaining(verification_control, verifier_replacement, scope, source, attempt, generation)
+
                 control.query(f'''CREATE TABLE {scope}.abandoned (id bigint) USING iceberg WITH (catalog='postgres');
                     INSERT INTO {scope}.abandoned VALUES (1)''')
                 abandoned_oid, = control.query(f"SELECT '{scope}.abandoned'::regclass::oid")
@@ -217,18 +319,26 @@ def exercise(connection, handoff=False):
             final_rows = trusted_snapshot
             cdc = None
             if handoff:
-                assert control.query(f"SELECT count(*) FROM pg_replication_slots WHERE slot_name='{temporary}'") == ['0']
-                control.query(f'ALTER SUBSCRIPTION {slot} ENABLE')
-                caught_up = wait_for_cdc(control, slot, 2)
+                # The exporter client has exited. Its backend may still be
+                # releasing the temporary slot, so wait for actual removal.
+                deadline = time.monotonic() + 5
+                while control.query(f"SELECT count(*) FROM pg_replication_slots WHERE slot_name='{temporary}'") != ['0']:
+                    if time.monotonic() >= deadline:
+                        raise AssertionError('snapshot exporter slot survived client shutdown')
+                    time.sleep(0.05)
+                pending, retry = observe_pending_commit(
+                    control, scope, sub_id, slot, position, mirror, trusted_snapshot, worker)
+                caught_up = wait_for_cdc(control, slot, 2, position)
                 assert caught_up['generation'] > generation
                 compare_rows = f'''SELECT NOT EXISTS ((TABLE {source} EXCEPT ALL TABLE {mirror})
                     UNION ALL (TABLE {mirror} EXCEPT ALL TABLE {source}))'''
                 assert control.query(compare_rows) == ['t']
                 control.query(f"INSERT INTO {source} VALUES (9,'after enable')")
-                finished = wait_for_cdc(control, slot, 3)
+                finished = wait_for_cdc(control, slot, 3, caught_up['published_lsn'])
                 assert control.query(compare_rows) == ['t']
-                final_rows = control.query(f'SELECT id,note FROM {source} ORDER BY id')
-                cdc = dict(initial=initial, replayed_retained_transactions=caught_up, continued=finished)
+                final_rows = control.query(f'SELECT id,note FROM {mirror} ORDER BY id')
+                cdc = dict(initial=initial, pending_commit=pending, pending_retry=retry,
+                           replayed_retained_transactions=caught_up, continued=finished)
 
             # Controller DROP releases the true native claim and slot. Drop the
             # test table afterwards so the native ownership guard stays active.

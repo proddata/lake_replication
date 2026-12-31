@@ -8,6 +8,16 @@ selects managed native direct for new standalone Iceberg subscriptions. The
 The earlier packaged qualification of candidate 8154ccf documents the journaled
 baseline. The new package and reader prerequisite require fresh evidence.
 
+The [four implementation workstreams](replication.md#first-release-implementation-scope) track readiness for a candidate freeze. Closing them leaves the release gates below in force.
+
+The first production release starts from a fresh database and newly bootstrapped
+mirrors. Development builds may break compatibility with earlier prerelease
+binaries, SQL layouts and private state. Historical upgrade rehearsals remain
+optional engineering tests. Release qualification still covers candidate
+backup and recovery, reader rollback, and the declared PostgreSQL and pg_lake
+runtime combinations. The first production release establishes the baseline
+for subsequent upgrade support.
+
 The [native reader finding](../performance/wal-direct-selective-repeat.md#isolate-the-reader-failure)
 adds a G3 correctness gate for cross-table READ COMMITTED statements. The bundled
 pg_lake prerequisite supports a dedicated reader session setting. Qualify the
@@ -44,9 +54,19 @@ Status values: `PASS`, `PARTIAL`, `NOT STARTED`, `BLOCKED`.
 | G4. Compatibility range | PARTIAL | The release notes name an evidence-backed pg_lake revision range, with at least two independently selected revisions passing the compatibility lane | Historical candidate `b0a703a` from CI run 42201527552 passes 57 artifact-only checks at each exact pg_lake endpoint 8180647d4535 and f609ecb17891 on native ARM64 with the supported patchset and frozen committed recipe. Native AMD64 full qualification separately covers the pinned endpoint. These are two tested points, not every intervening commit. See [refresh evidence](../evidence/2026-11-11-beta5-compatibility-refresh.json) and the [compatibility contract](../../deploy/install/COMPATIBILITY.md). Recheck for changed release archives. |
 | G5. Operations and observability | PASS | Operators can detect unhealthy subscriptions, lag, retries, and last failure without reading ad-hoc files | Local beta.5 lifecycle and admission checks verify documented metrics, failures, fencing, live counters and cleanup. The operations guide now covers split checkpoints, chunk staging, initial-copy session admission and pacing. See [current qualification](../qualification/checkpoint-chunk-migration-results.md). |
 | G6. Supply-chain and security review | PARTIAL | Published files have checksums, SBOMs, signatures, vulnerability results, and an approved runtime license inventory with no unresolved high-severity finding | Candidate `8154ccf` passes both CI archive audits with rustls 0.23.46 and checked dependency/toolchain notices. Publication now applies the same pinned Syft/Grype audit and high/critical gate to the exact newly built assets before signing; published SPDX SBOMs come from that audit. This workflow change still needs execution on the release commit. Published signatures and independent download verification remain outstanding. See [security review](../qualification/dependency-security-review.md) and [verification procedure](../guides/release-verification.md). |
-| G7. Restore and rollback | PARTIAL | Rehearse fresh-install backup and recovery, and reader cutover and rollback | Candidate `8154ccf` passes coordinated physical recovery/rollback, production admission with beta.2 upgrade, and beta.1 package handoff on both native architectures. No SQL downgrade is supplied. See [procedure](../guides/upgrade-and-rollback.md) and [native evidence](../evidence/2026-11-16-beta5-8154ccf-lifecycle.json). |
+| G7. Restore and rollback | PARTIAL | Rehearse fresh-install backup and recovery, and reader cutover and rollback | [Fresh rebuild tests](../qualification/m4-development.md#fresh-rebuild-and-administrator-revocation) exercise local recovery from authoritative application data. [Reader sessions](../qualification/m4-development.md#active-revocation-and-reader-routing) switched and rolled back at a quiet boundary. Historical candidate `8154ccf` passed coordinated physical recovery on both architectures. Repeat recovery and application reader rollback on the frozen candidate. See [procedure](../guides/upgrade-and-rollback.md) and [native evidence](../evidence/2026-11-16-beta5-8154ccf-lifecycle.json). |
 | G8. Operator documentation | PARTIAL | A new operator can install, configure, verify, monitor, recover and remove the fresh beta from the shipped documentation | The managed direct guide covers fresh install, reader routing and rollback. The native pressure guide covers admission, alerts and explicit rebuild. Verify the final bundle and rehearse the procedure through the pilot's application pool. |
 | G9. Signed prerelease publication | PARTIAL | GitHub prerelease `v0.1.0-beta.5` is published and independently verified from downloaded assets on a non-build machine | Worker, primary extension, and artifact versions now match `0.1.0-beta.5`, and prerelease tags create GitHub prereleases. Publish, then verify checksums, Sigstore identities, SBOMs, and installation from downloaded assets. |
+
+### Hosted slot retention qualification
+
+For the Aiven deployment, record the effective slot retention policy,
+available disk space, peak WAL generation and the provider's response to
+low disk space. Rehearse alerts and recovery under load with the application
+pool. Verify the response window for unlimited retention or the checkpoint
+margin and rebuild path for a finite limit. A successful administrator
+preflight alone cannot establish these properties. See the
+[resource qualification procedure](../qualification/managed-resources.md#hosted-closure).
 
 ## Release decision
 
@@ -224,11 +244,9 @@ The [explicit managed-worker login requirement](../guides/worker-login-requireme
 is implemented and locally validated, with final-commit native qualification
 pending. The [non-superuser runtime grant recipe](../guides/worker-runtime-grants.md)
 also passes 61 local ARM64 checks, including negative access checks and recovery,
-with final-commit native qualification pending. Per-subscription credential
-isolation, journal/staging data access, retention and resource-limit
-qualification remain open in the
-[security TODOs](security.md). These are separate hardening and review
-tasks, not completed qualification.
+with final-commit native qualification pending. The scoped journaled getters
+also need packaged qualification. Journal and staging data access, retention,
+and resource limits remain in the [security roadmap](security.md).
 
 ## Execution order
 

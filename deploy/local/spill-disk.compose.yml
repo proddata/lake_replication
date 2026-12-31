@@ -1,0 +1,5 @@
+# Disposable fixture only. Keep pressure away from PGDATA, WAL and the host filesystem.
+services:
+  postgres:
+    tmpfs:
+      - /spill-budget:rw,size=8m,nr_inodes=512,mode=1777

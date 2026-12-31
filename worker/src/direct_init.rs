@@ -1,5 +1,7 @@
 //! Bounded same-instance snapshot bootstrap for the optional direct experiment.
 mod native_activation;
+mod native_keeper;
+use lake_replication_worker::credentials::DirectPasswords;
 use lake_replication_worker::sql::sql_literal;
 use lake_replication_worker::staging::{parse_lsn, single_value};
 use lake_replication_worker::wire::{Client, address_is_loopback};
@@ -14,6 +16,14 @@ fn required(name: &str) -> Result<String> {
 }
 fn ident(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))
+}
+fn oid_array(oids: &[u32]) -> String {
+    let values = oids
+        .iter()
+        .map(u32::to_string)
+        .collect::<Vec<_>>()
+        .join(",");
+    format!("ARRAY[{values}]::oid[]")
 }
 fn main() {
     if let Err(error) = run() {
@@ -31,9 +41,11 @@ fn run() -> Result<()> {
     }
     let database = required("LAKE_DIRECT_DATABASE")?;
     let user = required("LAKE_DIRECT_USER")?;
-    let password = env::var("LAKE_DIRECT_PASSWORD").ok();
+    let DirectPasswords {
+        destination: password,
+        source: source_password,
+    } = DirectPasswords::from_env()?;
     let source_user = env::var("LAKE_DIRECT_SOURCE_USER").ok();
-    let source_password = env::var("LAKE_DIRECT_SOURCE_PASSWORD").ok();
     let (replication_user, replication_password) = match source_user.as_deref() {
         Some("") => return Err("source login must be nonempty".into()),
         Some(login) => (login, source_password.as_deref()),
@@ -77,12 +89,18 @@ fn run() -> Result<()> {
             sql_literal(&control)
         )
     };
-    let rows: u64 = env::var("LAKE_DIRECT_SNAPSHOT_MAX_ROWS")
-        .unwrap_or("100000".into())
-        .parse()?;
-    let bytes: u64 = env::var("LAKE_DIRECT_SNAPSHOT_MAX_BYTES")
-        .unwrap_or("67108864".into())
-        .parse()?;
+    // Explicit limits must still constrain the private keeper. Only its
+    // defaults differ from ordinary bounded bootstrap.
+    let row_limit = env::var("LAKE_DIRECT_SNAPSHOT_MAX_ROWS")
+        .ok()
+        .map(|v| v.parse::<u64>())
+        .transpose()?;
+    let byte_limit = env::var("LAKE_DIRECT_SNAPSHOT_MAX_BYTES")
+        .ok()
+        .map(|v| v.parse::<u64>())
+        .transpose()?;
+    let rows = row_limit.unwrap_or(100000);
+    let bytes = byte_limit.unwrap_or(67108864);
     let pause: u64 = env::var("LAKE_DIRECT_SNAPSHOT_PAUSE_MS")
         .unwrap_or("0".into())
         .parse()?;
@@ -261,18 +279,50 @@ fn run() -> Result<()> {
         let owner_pid: i32 = single_value(&owner_backend, "snapshot exporter PID")?.parse()?;
         let guarded_tables = locks
             .iter()
-            .map(|row| -> Result<String> {
-                let oid: u32 = row
+            .map(|row| -> Result<u32> {
+                Ok(row
                     .get(1)
                     .and_then(Option::as_deref)
                     .ok_or("missing source OID")?
-                    .parse()?;
-                Ok(oid.to_string())
+                    .parse()?)
             })
-            .collect::<Result<Vec<_>>>()?
-            .join(",");
+            .collect::<Result<Vec<_>>>()?;
+        if let Some(size) = native_keeper::requested(&mut sink, &control, subscription)? {
+            if !require_provisioned_slot || !exists {
+                return Err("keeper requires a retained slot".into());
+            }
+            let keeper = native_keeper::Keeper {
+                scope: &control,
+                subscription,
+                generation,
+                sources: &guarded_tables,
+                guard_pid,
+                exporter_pid: owner_pid,
+                max_rows: row_limit.unwrap_or(250_000),
+                max_bytes: byte_limit.unwrap_or(128 * 1024 * 1024),
+                size,
+            };
+            keeper
+                .run(&mut sink, &mut owner, |label| {
+                    Ok(Client::connect_named_secure(
+                        &address,
+                        &user,
+                        &database,
+                        false,
+                        label,
+                        password.as_deref(),
+                        None,
+                    )?)
+                })
+                // PostgreSQL errors can include values from staged source rows.
+                .map_err(|_| "resumable snapshot keeper failed during copy or activation")?;
+            drop(owner);
+            schema_guard.simple_query("COMMIT")?;
+            return Ok(());
+        }
+        let guarded_tables = oid_array(&guarded_tables);
         let reserved = sink.simple_query(&format!(
-            "SELECT estimated_copy_bytes::text,exporter_slot::text FROM lake_replication.reserve_native_snapshot({subscription},{generation},{guard_pid},ARRAY[{guarded_tables}]::oid[],{owner_pid})"
+            "SELECT estimated_copy_bytes::text,exporter_slot::text FROM lake_replication.reserve_native_snapshot({subscription},{generation},{guard_pid},{guarded_tables},{owner_pid})"
         ))?;
         let [row] = reserved.as_slice() else {
             return Err("expected one native snapshot reservation".into());

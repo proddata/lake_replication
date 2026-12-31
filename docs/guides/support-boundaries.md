@@ -18,8 +18,10 @@ product now has one extension, one shared library, one schema, and one version
 boundary named `lake_replication`. Installation, upgrade, backup, launcher
 state, monitoring, and removal all follow that single lifecycle.
 
-The artifact qualification covers fresh installation, the supported `0.1.0`
-upgrade, logical dump and restore of durable state, subscription management,
+The first production release assumes a fresh install and mirror bootstrap.
+Earlier development versions may have incompatible database layouts and
+binaries. The historical artifact qualification covered fresh installation,
+an upgrade from `0.1.0`, logical dump and restore of durable state, subscription management,
 credential rotation with generation fencing, recovery, redaction, slot cleanup,
 and conservative uninstall.
 

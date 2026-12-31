@@ -199,6 +199,10 @@ BEGIN
         RAISE EXCEPTION 'oversized direct batch';
     END IF;
     SELECT * INTO STRICT state FROM __control__.stream WHERE id=1 FOR UPDATE;
+    IF coalesce(state.replay_lsn,state.published_lsn) <> state.published_lsn
+       OR EXISTS (SELECT FROM __control__.stream_transaction WHERE transaction_id=pg_current_xact_id_if_assigned()) THEN
+        RAISE EXCEPTION 'ordinary publication requires completed stream recovery' USING ERRCODE='55000';
+    END IF;
     IF state.system_identifier<>(pg_control_system()).system_identifier::text
        OR state.database_oid<>(SELECT oid FROM pg_database WHERE datname=current_database())
        OR state.timeline<>(pg_control_checkpoint()).timeline_id THEN
@@ -242,3 +246,195 @@ BEGIN
     WHERE id=1;
     RETURN true;
 END $$;
+
+-- Streamed changes and their receipt must commit in the same transaction.
+CREATE TABLE __control__.stream_transaction (
+    transaction_id xid8 PRIMARY KEY,
+    previous_lsn pg_lsn NOT NULL,
+    change_count bigint NOT NULL DEFAULT 0,
+    chunk_count bigint NOT NULL DEFAULT 0
+);
+REVOKE ALL ON TABLE __control__.stream_transaction FROM PUBLIC;
+
+CREATE FUNCTION __control__.require_stream_receipt()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    IF EXISTS (SELECT FROM __control__.stream_transaction WHERE transaction_id=NEW.transaction_id) THEN
+        RAISE EXCEPTION 'native streamed publication has no receipt' USING ERRCODE='55000';
+    END IF;
+    RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER require_stream_receipt
+AFTER INSERT ON __control__.stream_transaction DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW EXECUTE FUNCTION __control__.require_stream_receipt();
+
+CREATE FUNCTION __control__.lock_ordered_stream()
+RETURNS __control__.stream LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
+DECLARE
+    registration record;
+    state __control__.stream%ROWTYPE;
+BEGIN
+    PERFORM lake_replication.assert_native_worker(__subscription__,
+        current_setting('lake_replication.native_generation',true)::bigint);
+    SELECT * INTO STRICT registration FROM lake_replication.native_registration
+    WHERE subscription_id=__subscription__;
+    IF registration.publication_strategy <> 'ordered' THEN
+        RAISE EXCEPTION 'native streamed publication requires ordered strategy' USING ERRCODE='55000';
+    END IF;
+
+    SELECT * INTO STRICT state FROM __control__.stream WHERE id=1 FOR UPDATE;
+    IF state.slot_name <> registration.slot_name OR state.publication <> registration.publication
+       OR state.system_identifier <> registration.system_identifier::text
+       OR state.database_oid <> registration.database_oid OR state.timeline <> registration.timeline
+       OR state.replay_lsn IS NULL OR state.replay_lsn > state.published_lsn THEN
+        RAISE EXCEPTION 'native streamed publication has invalid stream state' USING ERRCODE='55000';
+    END IF;
+    RETURN state;
+END $$;
+
+-- These entry points are granted explicitly for the private streamed fixture.
+CREATE FUNCTION __control__.stream_begin(p_previous pg_lsn)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE
+    state __control__.stream%ROWTYPE;
+BEGIN
+    state := __control__.lock_ordered_stream();
+    IF p_previous IS DISTINCT FROM state.published_lsn THEN
+        RAISE EXCEPTION 'stale streamed publication boundary' USING ERRCODE='55000';
+    END IF;
+    INSERT INTO __control__.stream_transaction(transaction_id,previous_lsn)
+    VALUES (pg_current_xact_id(),p_previous);
+    RETURN true;
+END $$;
+
+CREATE FUNCTION __control__.stream_apply(p_payload jsonb)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE
+    state __control__.stream%ROWTYPE;
+BEGIN
+    state := __control__.lock_ordered_stream();
+    UPDATE __control__.stream_transaction
+    SET change_count=change_count+jsonb_array_length(p_payload), chunk_count=chunk_count+1
+    WHERE transaction_id=pg_current_xact_id() AND previous_lsn=state.published_lsn;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'native streamed publication has not begun' USING ERRCODE='55000';
+    END IF;
+    PERFORM __control__.apply_payload(p_payload);
+    RETURN true;
+END $$;
+
+CREATE FUNCTION __control__.stream_finish(
+    p_previous pg_lsn, p_commit pg_lsn, p_end pg_lsn,
+    p_rows bigint, p_bytes bigint, p_chunks bigint, p_digest text
+) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE
+    state __control__.stream%ROWTYPE;
+BEGIN
+    state := __control__.lock_ordered_stream();
+    IF p_previous IS DISTINCT FROM state.published_lsn OR p_commit IS NULL OR p_end IS NULL
+       OR p_commit<p_previous OR p_end<=p_commit
+       OR p_rows IS NULL OR p_rows<=0 OR p_bytes IS NULL OR p_bytes<=0
+       OR p_chunks IS NULL OR p_chunks<=0 OR p_digest IS NULL OR p_digest !~ '^[0-9a-f]{64}$' THEN
+        RAISE EXCEPTION 'invalid streamed publication receipt' USING ERRCODE='55000';
+    END IF;
+
+    DELETE FROM __control__.stream_transaction
+    WHERE transaction_id=pg_current_xact_id() AND previous_lsn=p_previous
+        AND change_count=p_rows AND chunk_count=p_chunks;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'streamed publication receipt does not match applied changes' USING ERRCODE='55000';
+    END IF;
+    UPDATE __control__.stream
+    SET published_lsn=p_end, last_digest='sha256:'||p_digest, commits=commits+1,
+        publications=publications+1, last_large_rows=p_rows, last_large_bytes=p_bytes, last_large_chunks=p_chunks
+    WHERE id=1;
+    RETURN true;
+END $$;
+
+CREATE FUNCTION __control__.stream_advance(p_published pg_lsn)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE
+    state __control__.stream%ROWTYPE;
+BEGIN
+    state := __control__.lock_ordered_stream();
+    IF p_published IS DISTINCT FROM state.published_lsn
+       OR EXISTS (SELECT FROM __control__.stream_transaction WHERE transaction_id=pg_current_xact_id_if_assigned()) THEN
+        RAISE EXCEPTION 'invalid streamed replay floor advance' USING ERRCODE='55000';
+    END IF;
+    IF state.replay_lsn < p_published THEN
+        UPDATE __control__.stream SET replay_lsn=p_published WHERE id=1;
+    END IF;
+    RETURN true;
+END $$;
+
+-- The supervisor calls this after reaping the capture process. The launcher
+-- replaces the supervisor, and the launch trigger retires the old spill owner.
+CREATE FUNCTION __control__.stream_retire(p_generation bigint)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE
+    registration record;
+    slot_active boolean;
+BEGIN
+    PERFORM FROM lake_replication.service_status
+    WHERE subscription_id=__subscription__ AND desired_state='running'
+    FOR NO KEY UPDATE NOWAIT;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'native worker is stopped or obsolete' USING ERRCODE='42501';
+    END IF;
+    -- Take the update lock before owner admission takes its shared launch lock.
+    PERFORM FROM lake_replication.worker_launch_config
+    WHERE subscription_id=__subscription__ AND config_generation=p_generation
+      AND desired_state='running' AND publication_mode='native' AND native_failure IS NULL
+    FOR NO KEY UPDATE NOWAIT;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'native worker is stopped or obsolete' USING ERRCODE='42501';
+    END IF;
+    PERFORM FROM lake_replication.native_spill_owner(__subscription__,p_generation);
+
+    SELECT * INTO STRICT registration FROM lake_replication.native_registration
+    WHERE subscription_id=__subscription__;
+    IF registration.publication_strategy <> 'ordered' THEN
+        RAISE EXCEPTION 'native stream retirement requires ordered strategy' USING ERRCODE='55000';
+    END IF;
+    SELECT slot.active INTO slot_active FROM pg_replication_slots slot
+    WHERE slot.slot_name=registration.slot_name AND slot.datoid=registration.database_oid
+      AND slot.slot_type='logical' AND slot.plugin='pgoutput' AND NOT slot.temporary;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'native stream retirement requires the registered logical slot' USING ERRCODE='55000';
+    END IF;
+    IF slot_active IS DISTINCT FROM false THEN
+        RAISE EXCEPTION 'native stream retirement requires an inactive slot' USING ERRCODE='55P03';
+    END IF;
+
+    UPDATE lake_replication.worker_launch_config
+    SET config_generation=config_generation+1
+    WHERE subscription_id=__subscription__ AND config_generation=p_generation;
+    RETURN true;
+END $$;
+REVOKE ALL ON FUNCTION __control__.stream_retire(bigint) FROM PUBLIC;
+
+-- A live owner may reconcile an older generation of the same stream. Keep
+-- the live and obsolete owners locked through the filesystem operation.
+CREATE FUNCTION __control__.stream_predecessor(p_generation bigint, p_old bigint)
+RETURNS TABLE(system_identifier text,database_oid text,subscription_id bigint,stream_id uuid,generation bigint)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE
+    owner record;
+BEGIN
+    SELECT * INTO STRICT owner FROM lake_replication.native_spill_owner(__subscription__,p_generation);
+    RETURN QUERY
+        SELECT g.system_identifier::text,g.database_oid::text,g.subscription_id,g.stream_id,g.generation
+        FROM lake_replication.native_spill_generations g
+        JOIN lake_replication.native_registration n ON n.subscription_id=g.subscription_id
+        WHERE g.subscription_id=owner.subscription_id AND g.generation=p_old
+          AND g.generation<owner.generation AND g.obsolete
+          AND g.system_identifier=n.system_identifier AND g.database_oid=n.database_oid
+          AND g.timeline=n.timeline AND g.stream_id=owner.stream_id
+          AND n.publication_strategy='ordered'
+        FOR SHARE OF g NOWAIT;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'native spill predecessor is not an obsolete generation of this ordered stream'
+            USING ERRCODE='42501';
+    END IF;
+END $$;
+REVOKE ALL ON FUNCTION __control__.stream_predecessor(bigint,bigint) FROM PUBLIC;

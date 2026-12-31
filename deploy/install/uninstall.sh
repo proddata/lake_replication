@@ -10,7 +10,7 @@ if ! command -v "$pg_config" >/dev/null 2>&1; then
     exit 1
 fi
 
-postgres_version=$($pg_config --version)
+postgres_version=$("$pg_config" --version)
 case "$postgres_version" in
     "PostgreSQL 18"*) ;;
     *)
@@ -19,8 +19,8 @@ case "$postgres_version" in
         ;;
 esac
 
-shared_extension_dir=$($pg_config --sharedir)/extension
-library_dir=$($pg_config --pkglibdir)
+shared_extension_dir=$("$pg_config" --sharedir)/extension
+library_dir=$("$pg_config" --pkglibdir)
 
 for file in \
     "$destination_root$worker_dir/lake-replication-receiver" \

@@ -41,8 +41,11 @@ class ManagedReaderSoak(ManagedBaseline):
         if self.candidate_image:
             configure_ordered_projection(self, enable=self.strategy == 'ordered')
         elif self.statement_snapshot:
-            libraries = library_hashes(self.evidence['native_runtime_library_sha256'])
-            verify_reader_runtime(self, libraries)
+            self.verify_statement_runtime()
+
+    def verify_statement_runtime(self):
+        libraries = library_hashes(self.evidence['native_runtime_library_sha256'])
+        verify_reader_runtime(self, libraries)
 
     def wait_initial_copy(self):
         super().wait_initial_copy()

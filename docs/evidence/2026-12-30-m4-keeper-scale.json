@@ -1,0 +1,228 @@
+{
+  "_retention": "Local development runs only. Raw results, captured sources and logs in .qualification/<project>/. Transfer to durable artifact storage before promotion.",
+  "date": "2026-12-30",
+  "archive_sha256": "6c0ef3f6a93e763461169d98dca70416ac952004961f61912fe6dbc37c9f5cf3",
+  "source_revision": "75ef217f6940b5dddb11861e41277855542b64a9-dirty",
+  "images": {
+    "PUSH_PG_LAKE_IMAGE": {
+      "reference": "lake-local-iceberg:pilot-fixture-36a4e99",
+      "id": "sha256:abc7eef7530112fb537c99e683a3e102e48c6ec4ac9f7dce49584c6e24f1549b",
+      "architecture": "arm64",
+      "digests": [
+        "lake-local-iceberg@sha256:abc7eef7530112fb537c99e683a3e102e48c6ec4ac9f7dce49584c6e24f1549b"
+      ]
+    },
+    "PUSH_STORAGE_IMAGE": {
+      "reference": "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+      "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+      "architecture": "arm64",
+      "digests": [
+        "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+      ]
+    },
+    "PUSH_STORAGE_INIT_IMAGE": {
+      "reference": "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+      "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+      "architecture": "arm64",
+      "digests": [
+        "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      ]
+    }
+  },
+  "reader_snapshot_runtime": {
+    "patchset": "lake-replication-local-catalog-v2-ordered-projection",
+    "upstream_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+    "patch_sha256": "37fa589834abc82d10785b9c93f1f9f1ec8fde223b266a85e3d169f078a92170",
+    "state": "after",
+    "manifest_sha256": "051c37aa4564534f4eead9770d02e1ea8cb5d209e64d9823287a68f5cf86140d",
+    "postgres_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2)",
+    "libraries": {
+      "pg_lake_iceberg": "607b796f36401b8cc0140b43bd194d38b6e32de6f0002b44fb5675e7ea3e9b0c",
+      "pg_lake_table": "85cc1a40d6cdc1a92f356b1f04607ba283550254f39494df40d72af2df96767a"
+    }
+  },
+  "sources_sha256": {
+    "worker/src/managed.rs": "fe99ac8f0e6b9ae3ceb307e6013ce2402b9ae1995b78c19d8c51b3401eb6f4d7",
+    "worker/src/native_keeper.rs": "76330434adfb899f8b30f57ef5221f61f4736762121978240dd4a87efae2b755",
+    "worker/src/direct_init.rs": "24cf481c1a01e9a47f509fe06ee2d6e896e610413931cf98e258b6b860d98494",
+    "worker/src/supervisor.rs": "6a292cf2436dd8e2a76ce729ac096e64c532a53cacc4bdefda9fdcdc24b380e8",
+    "extensions/lake_replication/native-control.sql": "d94bd40674b4d3c660f3d31da8e6997f97761155d0ab50185b88977664988e8b",
+    "extensions/lake_replication/native-snapshot.sql": "848282dbf6ecd82ac1a216f3329b139f4961b995cdc74727e864761bf4ff8bb1",
+    "tests/direct_management/native_snapshot_installed_activation.py": "fb824db79aae5e55bad4c0c4046ab4fc32fe723cf3cf2bd340a7d58913a710b4",
+    "tests/local_iceberg/managed_snapshot_handoff.py": "7dc73df7b065f876d472118f84a35e1769192450f9e202d0f88d39a960f1b65a",
+    "tests/local_iceberg/managed_operations.py": "d62fc04732a19f204ded3c2e3e99f6696b80e6a99a24d85f323062bef4f81a4f",
+    "tests/local_iceberg/managed_stream_crash.py": "9962ef23f559b3b4887de201b8e261fa68d17a99a2265c4fe1e4fe77242c3308",
+    "tests/direct_management/native_snapshot_reservation.py": "c57175a4a72a7b200d3973ba62550b417441d0a78739777cc9c13087d3a452d1"
+  },
+  "runs": {
+    "large": {
+      "project": "lake-push-probe-20261230-120646-c706d9a2",
+      "scope": "Private keeper activation at both input ceilings and subsequent CDC",
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "tracked_worktree_diff_sha256": "a797f7a9f7ee501135498a663a9c3a27bb5db57c2c76f93a0c261a07f69cb14e",
+      "installer_verified_profile": "ordered-projection",
+      "highest_step": "install fresh archive",
+      "checks": 11,
+      "results_sha256": "b63b4d31482bf138599e0a4e28d4dccd574c69b97ab8cdd3cc5b3629da557f20",
+      "fixture_manifest_sha256": "780d3c0dc7719788a3af41374742c8fe8b4e77460123b283fe5a7f5e734592ab",
+      "large_worker": {
+        "page_size": 1024,
+        "source_rows": 250000,
+        "source_bytes": 127328833,
+        "copied_rows": 250000,
+        "copied_bytes": 134217728,
+        "staged_chunks": 245,
+        "verified_chunks": 245,
+        "attempt_id": 1,
+        "generation": 2,
+        "target_oid": 19857,
+        "boundary": "0/C054AD0",
+        "cdc": {
+          "commits": 1,
+          "generation": 2,
+          "slot_active": true,
+          "slot_health": "ready",
+          "publications": 1,
+          "replay_floor": "0/15B67988",
+          "published_lsn": "0/15B67988",
+          "service_state": "running",
+          "confirmed_flush_lsn": "0/15B67988"
+        }
+      },
+      "fixture_sources_sha256": {
+        "tests/local_iceberg/managed_operations.py": "d62fc04732a19f204ded3c2e3e99f6696b80e6a99a24d85f323062bef4f81a4f",
+        "tests/local_iceberg/managed_snapshot_handoff.py": "dfdf3bd37f34de6c61bca337f647484fde9e159770f2405a37a149d27a0e5a02",
+        "tests/direct_management/native_snapshot_reservation.py": "0c9b1d820480a4e058a6a3be37cd3322039921badbdda22e4bd762ac569d7258",
+        "tests/direct_management/native_snapshot_installed_activation.py": "6e9c80364a19c7591f907c970400c477e686cacc54dc4d0f9d40ad4236b474d3"
+      }
+    },
+    "handoff": {
+      "project": "lake-push-probe-20261230-120716-51e570cd",
+      "scope": "Exercise private staged activation, keeper abandonment, worker replacement and retained-slot CDC.",
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "tracked_worktree_diff_sha256": "66be640c47380a6f79134d799df4ef03afa81d9c509c780d16dbb4dfddc12c20",
+      "installer_verified_profile": "ordered-projection",
+      "highest_step": "verify automatic fresh keeper after initializer process loss",
+      "checks": 58,
+      "results_sha256": "ba8d554dcb1334638edaac7686b1a3e6164a2e93cbb0b1eb37f3bccca3fdd022",
+      "fixture_manifest_sha256": "2bc42897d7fc10dd95fb38977e6915ffdea8157ccf3ec9bcc8fef2a71c20d7f7",
+      "fixture_sources_sha256": {
+        "tests/local_iceberg/managed_operations.py": "d62fc04732a19f204ded3c2e3e99f6696b80e6a99a24d85f323062bef4f81a4f",
+        "tests/local_iceberg/managed_snapshot_handoff.py": "dfdf3bd37f34de6c61bca337f647484fde9e159770f2405a37a149d27a0e5a02",
+        "tests/direct_management/native_snapshot_reservation.py": "c57175a4a72a7b200d3973ba62550b417441d0a78739777cc9c13087d3a452d1",
+        "tests/direct_management/native_snapshot_installed_activation.py": "6e9c80364a19c7591f907c970400c477e686cacc54dc4d0f9d40ad4236b474d3"
+      }
+    },
+    "ops": {
+      "project": "lake-push-probe-20261230-120720-93035516",
+      "scope": "Exercise packaged monitoring, schema drift and journal permissions alongside managed CDC.",
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "tracked_worktree_diff_sha256": "66be640c47380a6f79134d799df4ef03afa81d9c509c780d16dbb4dfddc12c20",
+      "installer_verified_profile": "ordered-projection",
+      "highest_step": "journaled subscription continues publishing",
+      "checks": 48,
+      "results_sha256": "f25de0883ddaeef3268a9ffbc255163f483e32ffa6acd77efc111dd40bf8e7f2",
+      "fixture_manifest_sha256": "e55aaf03f8269b77e5867ba50689009a8fdb07dab352256738a1df5865d494d4",
+      "fixture_sources_sha256": {
+        "tests/local_iceberg/managed_operations.py": "d62fc04732a19f204ded3c2e3e99f6696b80e6a99a24d85f323062bef4f81a4f",
+        "tests/local_iceberg/managed_snapshot_handoff.py": "dfdf3bd37f34de6c61bca337f647484fde9e159770f2405a37a149d27a0e5a02"
+      }
+    },
+    "resume": {
+      "project": "lake-push-probe-20261230-120757-8658bda8",
+      "scope": "Private keeper activation at both input ceilings and subsequent CDC",
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "tracked_worktree_diff_sha256": "66be640c47380a6f79134d799df4ef03afa81d9c509c780d16dbb4dfddc12c20",
+      "installer_verified_profile": "ordered-projection",
+      "highest_step": "install fresh archive",
+      "checks": 12,
+      "results_sha256": "2989bf8adbc027f52a6f06de7cdead4f055dd938685e246905041d0db0f1cfd5",
+      "fixture_manifest_sha256": "19fe11a218f2f3528c918826d4a6e6d6150f5677b390c7b3e5e008e6dae41f7f",
+      "large_worker": {
+        "checkpoint": {
+          "key": 131072,
+          "rows": 131072,
+          "bytes": 70353392,
+          "pages": 128
+        },
+        "killed_pid": 139,
+        "replacement_pid": 150,
+        "copier_epoch": 2,
+        "page_size": 1024,
+        "source_rows": 250000,
+        "source_bytes": 127328833,
+        "copied_rows": 250000,
+        "copied_bytes": 134217728,
+        "staged_chunks": 245,
+        "verified_chunks": 245,
+        "attempt_id": 1,
+        "generation": 2,
+        "target_oid": 19859,
+        "boundary": "0/C0506D0",
+        "cdc": {
+          "commits": 1,
+          "generation": 2,
+          "slot_active": true,
+          "slot_health": "ready",
+          "publications": 1,
+          "replay_floor": "0/15C050B0",
+          "published_lsn": "0/15C050B0",
+          "service_state": "running",
+          "confirmed_flush_lsn": "0/15C050B0"
+        }
+      },
+      "fixture_sources_sha256": {
+        "tests/local_iceberg/managed_operations.py": "d62fc04732a19f204ded3c2e3e99f6696b80e6a99a24d85f323062bef4f81a4f",
+        "tests/local_iceberg/managed_snapshot_handoff.py": "7dc73df7b065f876d472118f84a35e1769192450f9e202d0f88d39a960f1b65a",
+        "tests/direct_management/native_snapshot_reservation.py": "c57175a4a72a7b200d3973ba62550b417441d0a78739777cc9c13087d3a452d1",
+        "tests/direct_management/native_snapshot_installed_activation.py": "fb824db79aae5e55bad4c0c4046ab4fc32fe723cf3cf2bd340a7d58913a710b4"
+      }
+    },
+    "final": {
+      "project": "lake-push-probe-20261230-120806-c6dc5e30",
+      "scope": "Exercise private staged activation, keeper abandonment, worker replacement and retained-slot CDC.",
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "tracked_worktree_diff_sha256": "66be640c47380a6f79134d799df4ef03afa81d9c509c780d16dbb4dfddc12c20",
+      "installer_verified_profile": "ordered-projection",
+      "highest_step": "verify automatic fresh keeper after initializer process loss",
+      "checks": 58,
+      "results_sha256": "491c2dfac03b9f4bc0b68869f2508104ca5139179b48d193afe5b48b5ac3248c",
+      "fixture_manifest_sha256": "19fe11a218f2f3528c918826d4a6e6d6150f5677b390c7b3e5e008e6dae41f7f",
+      "fixture_sources_sha256": {
+        "tests/local_iceberg/managed_operations.py": "d62fc04732a19f204ded3c2e3e99f6696b80e6a99a24d85f323062bef4f81a4f",
+        "tests/local_iceberg/managed_snapshot_handoff.py": "7dc73df7b065f876d472118f84a35e1769192450f9e202d0f88d39a960f1b65a",
+        "tests/direct_management/native_snapshot_reservation.py": "c57175a4a72a7b200d3973ba62550b417441d0a78739777cc9c13087d3a452d1",
+        "tests/direct_management/native_snapshot_installed_activation.py": "fb824db79aae5e55bad4c0c4046ab4fc32fe723cf3cf2bd340a7d58913a710b4"
+      }
+    }
+  },
+  "archive_files_sha256": {
+    "JOURNAL_RETENTION.sql": "536ea33d60dd674c1d1042401162fa1e293e98f2adb8a60f5b37a5975b188357",
+    "SHA256SUMS": "67dacfde8209013534938c574812ec0052d14c5ed24ac8699feda949ec5b3d0a",
+    "WORKER_GRANTS.sql": "8df3ccaeca3efc72edc9261509c111a6fb1d416789fe16890f3ea050dcfc1f13",
+    "payload/bin/lake-replication-direct": "a1862349eebeb17ebab6fc54cc51262e2a63178ee25468a4c15615ed4bb8a4a0",
+    "payload/bin/lake-replication-direct-init": "04624a4cc992393eb6118ac92dcacda1c0e84687997a59c8ff0d0e16324376b2",
+    "payload/bin/lake-replication-initial-sync": "6478dd1933ca801de307ab42b865b8f387c40c165fb00d883971f8f3fb18725f",
+    "payload/bin/lake-replication-publisher": "9b347bf64d11281adde5408b89b1f0c6fea3d9e41d47a5c0360b85a99b06d0a1",
+    "payload/bin/lake-replication-receiver": "6dd9855d1b9f3876b5410562d7cc079f8d84247a92a871119ee897625109c89a",
+    "payload/bin/lake-replication-supervisor": "a14bdf0d96fe9f696f26263046c136c9363b35356dc3f7c23b82d91021fcf227",
+    "payload/extension/lake_replication--0.1.0-beta.5.sql": "c59dc92c5b873f038cb1e1aa63c1cb5cfcdf54f1924247f56fcdae30e16b80b8",
+    "payload/lib/lake_replication.so": "1772b1c8c4737264ccc7df9d4b00a28d7a2fbb7347ac7237080224272d6b78fe"
+  },
+  "checks": {
+    "command": "make check-fast test-postgres-fast test-snapshot-fast check",
+    "counts_scope": "check-fast and PostgreSQL fixture count only",
+    "local_log_sha256": "55e286306244bf4774848a9a08ac4b985861a718d25b1599e7e965d9751b1f51",
+    "rust_passed": 136,
+    "rust_ignored": 2,
+    "python_cases": 214,
+    "python_skipped": 2,
+    "postgres_fixtures": 15
+  },
+  "source_note": "The first large and handoff probes preceded extraction of the shared copier fault helpers. The resume and final probes exercise the updated fixtures. All projects used the same Linux ARM64 archive."
+}

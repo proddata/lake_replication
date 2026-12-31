@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Acceptance test for the installed, supervisor-managed native lifecycle."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import sys
@@ -12,6 +13,12 @@ from probe import LocalIcebergProbe
 
 
 class ManagedNative(LocalIcebergProbe):
+    check_monitor = False
+
+    @property
+    def installer_profile(self):
+        return 'ordered-projection' if self.check_monitor else None
+
     def __init__(self):
         super().__init__()
         self.archive = Path(os.environ['LAKE_MANAGED_NATIVE_ARCHIVE']).resolve(strict=True)
@@ -44,20 +51,32 @@ class ManagedNative(LocalIcebergProbe):
         return sum(line.endswith(f'started supervisor for subscription_id={subscription}')
                    for line in logs.splitlines())
 
-    def install(self):
+    def install(self, *, development_upgrade=False):
+        profile = 'ordered-projection' if self.candidate_image else self.installer_profile
+        self.evidence['installer_verified_profile'] = profile
         if self.candidate_image:
             verify_running_image(self, self.candidate_image)
             verify_reader_runtime(self, installed_library_hashes(self), PROJECTION_MANIFEST)
         self.command(self.compose + ['cp', str(self.archive), 'postgres:/tmp/native-bundle.tar.gz'])
         self.evidence['installed_archive_binary_sha256'] = self.command(
             self.compose + ['exec', '-T', '-u', 'root', 'postgres', 'sh', '-ec', '''
+            profile=$1
+            development_upgrade=$2
             bundle_dir=$(mktemp -d)
             tar -xzf /tmp/native-bundle.tar.gz -C "$bundle_dir" --strip-components=1
             set -- "$bundle_dir"/payload/extension/*.sql
             test "$#" -eq 1
             test "$(basename "$1")" = lake_replication--0.1.0-beta.5.sql
-            test ! -e "$bundle_dir/DEVELOPMENT_UPDATES"
-            "$bundle_dir/install.sh" >&2
+            set --
+            if test "$development_upgrade" = yes; then
+                set -- --enable-development-upgrade
+            else
+                test ! -e "$bundle_dir/DEVELOPMENT_UPDATES"
+            fi
+            if test -n "$profile"; then
+                set -- "$@" --verify-profile "$profile"
+            fi
+            "$bundle_dir/install.sh" "$@" >&2
             for file in "$bundle_dir"/payload/bin/*; do
                 installed=/usr/local/bin/$(basename "$file")
                 cmp "$file" "$installed"
@@ -68,10 +87,26 @@ class ManagedNative(LocalIcebergProbe):
             sha256sum "$library"
             test -x /usr/local/bin/lake-replication-direct
             test -x /usr/local/bin/lake-replication-direct-init
-        ''']).stdout.splitlines()
+        ''', 'install-archive', profile or '', 'yes' if development_upgrade else 'no']).stdout.splitlines()
         self.command(self.compose + ['restart', 'postgres'])
         self.wait('SELECT 1', '1')
         self.sql('DROP EXTENSION lake_replication; CREATE EXTENSION lake_replication')
+
+    def prepare_trusted_overlay(self):
+        if self.candidate_image:
+            raise ValueError('trusted installation requires a disposable development fixture')
+        # Root creates a private copy in the disposable server. No package
+        # or cluster-wide control setting is modified.
+        self.evidence['test_overlay_sha256'] = self.command(self.compose + [
+            'exec', '-T', '-u', 'root', 'postgres', 'sh', '-ec', """
+            src="$(pg_config --sharedir)/extension"
+            dst=/opt/lake-trusted-test/extension
+            mkdir -m 755 /opt/lake-trusted-test "$dst"
+            cp "$src/lake_replication.control" "$src/lake_replication--0.1.0-beta.5.sql" "$dst/"
+            echo 'trusted = true' >> "$dst/lake_replication.control"
+            chmod 644 "$dst"/*
+            sha256sum "$dst"/*
+        """]).stdout.splitlines()
 
     def native_equal(self):
         self.wait('''SELECT NOT EXISTS (
@@ -161,11 +196,14 @@ class ManagedNative(LocalIcebergProbe):
         self.sql(statement)
         self.native_equal()
 
-    def stop_and_verify(self):
+    def stop_native(self):
         self.sql('ALTER SUBSCRIPTION managed_native DISABLE')
         self.wait("SELECT health_state FROM lake_replication.subscription_status "
                   "WHERE subscription_name='managed_native'", 'stopped')
         self.wait("SELECT NOT active FROM pg_replication_slots WHERE slot_name='managed_native'", 't')
+
+    def stop_and_verify(self):
+        self.stop_native()
         self.sql("INSERT INTO native_source VALUES (4,'while stopped')")
         self.check('stopped mirror excludes pending row',
                    self.value('SELECT count(*) FROM native_mirror.native_source WHERE id=4'), '0')
@@ -225,6 +263,28 @@ os.kill(workers[0], signal.SIGKILL)
         self.sql("INSERT INTO a VALUES (100,'journal after native drop')")
         self.wait('SELECT count(*) FROM iceberg_mirror.a WHERE id=100', '1')
         self.equal()
+
+    def setup(self):
+        if not self.check_monitor:
+            return super().setup()
+        if not self.candidate_image:
+            verify_reader_runtime(self, installed_library_hashes(self), PROJECTION_MANIFEST)
+        super().setup()
+        self.sql('SELECT lake_replication.set_native_filesystem_limits(1,1)')
+        with tarfile.open(self.archive) as archive:
+            entry, = [m for m in archive.getmembers() if m.name.endswith('/check-native.py') and m.isfile()]
+            with archive.extractfile(entry) as program:
+                self.monitor = program.read().decode()
+
+    def verify_monitor(self, status, code, subscription='managed_native', *options):
+        result = self.command(self.compose + ['exec', '-T', '-u', 'postgres', '-e', 'PGDATABASE=capture',
+                              'postgres', 'python3', '-', '--check-schema', '--expect', subscription, *options],
+                              input=self.monitor, required=False)
+        self.check('monitor exit for ' + status, result.returncode, code)
+        report = json.loads(result.stdout)
+        self.evidence.setdefault('monitor', []).append(report)
+        self.check('monitor reports ' + status, report['status'], status)
+        return report
 
 
 if __name__ == '__main__':

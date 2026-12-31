@@ -1,0 +1,595 @@
+{
+  "date": "2026-12-31",
+  "_retention": "Local development evidence only. Raw projects under .qualification/<project>. Retain exact artifacts durably for release.",
+  "scope": "Fresh PostgreSQL 18.6 Linux ARM64 with local MinIO, stock installation unless marked trusted. Hosted deployment and candidate qualification remain open.",
+  "archives": {
+    "35": {
+      "archive_sha256": "e9935874df0dceb2ee5e57825de111952ac5304fdc037eb217315982db311b16",
+      "manifest_sha256": "3899c5887bde742c753c90ea959dd239cbb63b14deee550554974667db406a5a",
+      "revision": "75ef217f6940b5dddb11861e41277855542b64a9-dirty",
+      "payload_sha256": {
+        "payload/bin/lake-replication-direct": "a6809822d6955dc8a70834593fa68e80ceefd58dcf2faea1bed07298ef221064",
+        "payload/bin/lake-replication-direct-init": "edbd11cabbbb8b478d94b00b9f986b31ff1408e563256d93ade9f10f95656a4f",
+        "payload/bin/lake-replication-initial-sync": "3b77987dcdcce2ac1e980a9a849aeed7e6adb4f2eeccd83721c9ad45a1b92317",
+        "payload/bin/lake-replication-publisher": "f0448fffdec7d7746ab06efc5e54442fb52e00947c081f037102816cb8cd6134",
+        "payload/bin/lake-replication-receiver": "d921a39252c4ad5506ea1923cb60a4573c574d74e55396459df5171d9dfe6912",
+        "payload/bin/lake-replication-supervisor": "67d1c4fadef8d9bdef833884257b2f6ff0b2de23d87a97f655a8a35472819fb6",
+        "payload/extension/lake_replication--0.1.0-beta.5.sql": "0a86bace65ea0502615f094537d6fb0a22da6a57aaf0255df02d05d35edf904b",
+        "payload/extension/lake_replication.control": "c75350bf7dff06e75a9ef5fe4d2225095f1722851e76faecf600c1caf47e0884",
+        "payload/lib/lake_replication.so": "2876eb8ef5d269c541cda5ef3911248399e4486f665a54599cfbde4b1add9dd1"
+      },
+      "installed_binaries_sha256": [
+        "a6809822d6955dc8a70834593fa68e80ceefd58dcf2faea1bed07298ef221064  /usr/local/bin/lake-replication-direct",
+        "edbd11cabbbb8b478d94b00b9f986b31ff1408e563256d93ade9f10f95656a4f  /usr/local/bin/lake-replication-direct-init",
+        "3b77987dcdcce2ac1e980a9a849aeed7e6adb4f2eeccd83721c9ad45a1b92317  /usr/local/bin/lake-replication-initial-sync",
+        "f0448fffdec7d7746ab06efc5e54442fb52e00947c081f037102816cb8cd6134  /usr/local/bin/lake-replication-publisher",
+        "d921a39252c4ad5506ea1923cb60a4573c574d74e55396459df5171d9dfe6912  /usr/local/bin/lake-replication-receiver",
+        "67d1c4fadef8d9bdef833884257b2f6ff0b2de23d87a97f655a8a35472819fb6  /usr/local/bin/lake-replication-supervisor",
+        "2876eb8ef5d269c541cda5ef3911248399e4486f665a54599cfbde4b1add9dd1  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ]
+    },
+    "36": {
+      "archive_sha256": "256a7fb3e992b10d8a3a85c7c32811e2bc028f5a447f6f19ca04a5695cedb874",
+      "manifest_sha256": "a13216eb18779043ec6c123d0c3561cae5507bf5f7a2a3564fe8ec13bcd9bcab",
+      "revision": "75ef217f6940b5dddb11861e41277855542b64a9-dirty",
+      "payload_sha256": {
+        "payload/bin/lake-replication-direct": "9dce8456a4eba8794171e2c788bc94a59dae0136b8b46b15a0484c7c0a75df43",
+        "payload/bin/lake-replication-direct-init": "efe70940c54cec7a116827033fc3b1b24912adedd55e3f5115dd0395b3171c7d",
+        "payload/bin/lake-replication-initial-sync": "c127214b7798601ccf1f5831e73dc9d43fbe82468bf3553a4167bec72d33fafa",
+        "payload/bin/lake-replication-publisher": "3bf77aded683ea5fd85903155cc886a0340e3289432a312ab39ad29a892e7141",
+        "payload/bin/lake-replication-receiver": "afd932c17334744ccf8250b8b1785aa4822228bacc33d6967e365144caa52b42",
+        "payload/bin/lake-replication-supervisor": "0c8b104039d7cd5edf74d55f110ac0321e03b463546bb46d2dd456f20b0ea80f",
+        "payload/extension/lake_replication--0.1.0-beta.5.sql": "0a86bace65ea0502615f094537d6fb0a22da6a57aaf0255df02d05d35edf904b",
+        "payload/extension/lake_replication.control": "c75350bf7dff06e75a9ef5fe4d2225095f1722851e76faecf600c1caf47e0884",
+        "payload/lib/lake_replication.so": "2876eb8ef5d269c541cda5ef3911248399e4486f665a54599cfbde4b1add9dd1"
+      },
+      "installed_binaries_sha256": [
+        "9dce8456a4eba8794171e2c788bc94a59dae0136b8b46b15a0484c7c0a75df43  /usr/local/bin/lake-replication-direct",
+        "efe70940c54cec7a116827033fc3b1b24912adedd55e3f5115dd0395b3171c7d  /usr/local/bin/lake-replication-direct-init",
+        "c127214b7798601ccf1f5831e73dc9d43fbe82468bf3553a4167bec72d33fafa  /usr/local/bin/lake-replication-initial-sync",
+        "3bf77aded683ea5fd85903155cc886a0340e3289432a312ab39ad29a892e7141  /usr/local/bin/lake-replication-publisher",
+        "afd932c17334744ccf8250b8b1785aa4822228bacc33d6967e365144caa52b42  /usr/local/bin/lake-replication-receiver",
+        "0c8b104039d7cd5edf74d55f110ac0321e03b463546bb46d2dd456f20b0ea80f  /usr/local/bin/lake-replication-supervisor",
+        "2876eb8ef5d269c541cda5ef3911248399e4486f665a54599cfbde4b1add9dd1  /usr/lib/postgresql/18/lib/lake_replication.so"
+      ]
+    }
+  },
+  "runs": {
+    "managed-admin": {
+      "project": "lake-push-probe-20261231-104707-d98e74f4",
+      "checks": 25,
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "archive": 35,
+      "results_sha256": "25cb4a0a33484ddedae2d583354229100d241ec287a74d4cb4df7ffdb4395f0d",
+      "manifest_sha256": "5225218ef17f3318d4f9caeec2d3977c28923720472659f9bf6901c9ea3df3cd",
+      "diff_sha256": "4e2a252bea27be7eb2d601666b9a4d7a07ee27ebc183c44f5cd5a0b378c3e2b9",
+      "worker/src/managed.rs": "cbebf2baa7ba65e3a6265968fa90ee9f72294bffd7e0aab7fb8612137cd4492f",
+      "tests/direct_management/native_snapshot_selfservice.py": "68904c64fcc786ddf8b58afc6236b685f2877d2956f9f785473bb27a822ea868",
+      "tests/local_iceberg/managed_snapshot_handoff.py": "254b68eb900387bde7c2806ab14b857a6ccc0b8c4d906ed2d8bfa47ec2adaffc",
+      "admin": {
+        "aiven_admin": true,
+        "trusted_install": false,
+        "admin_preflight": true,
+        "provider_ownership_preserved": true,
+        "local_source_rotated": true,
+        "extension_dump_secret_free": true,
+        "active_revocation_stopped": true,
+        "regrant_stayed_stopped": true,
+        "dropped": true,
+        "credentials_cleared": true
+      },
+      "inflight_revocation": {
+        "launcher_naptime_ms": 1000,
+        "blocked_after_revocation_ms": 3177,
+        "publisher_pid": 335,
+        "supervisor_pid": 331,
+        "before": {
+          "commits": 2,
+          "generation": 3,
+          "slot_active": true,
+          "slot_health": "ready",
+          "publications": 2,
+          "replay_floor": "0/273AA10",
+          "published_lsn": "0/273AA10",
+          "service_state": "running",
+          "confirmed_flush_lsn": "0/273AA10"
+        },
+        "stopped": {
+          "commits": 3,
+          "generation": 3,
+          "slot_active": false,
+          "slot_health": "ready",
+          "publications": 3,
+          "replay_floor": "0/2746838",
+          "published_lsn": "0/2746838",
+          "service_state": "stopped",
+          "confirmed_flush_lsn": "0/273AA10"
+        },
+        "recovered": {
+          "commits": 4,
+          "generation": 4,
+          "slot_active": true,
+          "slot_health": "ready",
+          "publications": 4,
+          "replay_floor": "0/2753270",
+          "published_lsn": "0/2753270",
+          "service_state": "running",
+          "confirmed_flush_lsn": "0/2753270"
+        },
+        "retained_floor": "0/27531D0",
+        "stopped_rows_exact": true,
+        "recovered_rows_exact": true,
+        "original_identity_preserved": true
+      }
+    },
+    "snapshot-selfservice": {
+      "project": "lake-push-probe-20261231-104706-60189df8",
+      "checks": 15,
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "archive": 35,
+      "results_sha256": "ff8412b30f6e502ecc6908967acea05471815f645c0b750f79239f942a0d591c",
+      "manifest_sha256": "5225218ef17f3318d4f9caeec2d3977c28923720472659f9bf6901c9ea3df3cd",
+      "diff_sha256": "4e2a252bea27be7eb2d601666b9a4d7a07ee27ebc183c44f5cd5a0b378c3e2b9",
+      "worker/src/managed.rs": "cbebf2baa7ba65e3a6265968fa90ee9f72294bffd7e0aab7fb8612137cd4492f",
+      "tests/direct_management/native_snapshot_selfservice.py": "68904c64fcc786ddf8b58afc6236b685f2877d2956f9f785473bb27a822ea868",
+      "tests/local_iceberg/managed_snapshot_handoff.py": "254b68eb900387bde7c2806ab14b857a6ccc0b8c4d906ed2d8bfa47ec2adaffc",
+      "admin": {
+        "aiven_admin": false,
+        "trusted_install": false,
+        "admin_preflight": true,
+        "provider_ownership_preserved": true,
+        "local_source_rotated": false,
+        "extension_dump_secret_free": false,
+        "active_revocation_stopped": false,
+        "regrant_stayed_stopped": false,
+        "dropped": true,
+        "credentials_cleared": true
+      }
+    },
+    "trusted-admin": {
+      "project": "lake-push-probe-20261231-104706-634e457a",
+      "checks": 28,
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "archive": 35,
+      "results_sha256": "de23d39ef6356780f9fcd1f90cf40f8b5162ad24bc8f0909ad21fb7fe99bd7f3",
+      "manifest_sha256": "5225218ef17f3318d4f9caeec2d3977c28923720472659f9bf6901c9ea3df3cd",
+      "diff_sha256": "4e2a252bea27be7eb2d601666b9a4d7a07ee27ebc183c44f5cd5a0b378c3e2b9",
+      "worker/src/managed.rs": "cbebf2baa7ba65e3a6265968fa90ee9f72294bffd7e0aab7fb8612137cd4492f",
+      "tests/direct_management/native_snapshot_selfservice.py": "68904c64fcc786ddf8b58afc6236b685f2877d2956f9f785473bb27a822ea868",
+      "tests/local_iceberg/managed_snapshot_handoff.py": "254b68eb900387bde7c2806ab14b857a6ccc0b8c4d906ed2d8bfa47ec2adaffc",
+      "admin": {
+        "aiven_admin": false,
+        "trusted_install": true,
+        "admin_preflight": true,
+        "provider_ownership_preserved": false,
+        "local_source_rotated": true,
+        "extension_dump_secret_free": true,
+        "active_revocation_stopped": true,
+        "regrant_stayed_stopped": true,
+        "dropped": true,
+        "credentials_cleared": true
+      }
+    },
+    "outage": {
+      "project": "lake-push-probe-20261231-104858-04dc4fcc",
+      "checks": 38,
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "archive": 35,
+      "results_sha256": "312cfe8547f4d6b47de241e8ba902c47bf13eec9a14d172ff0822dbcf57affb2",
+      "manifest_sha256": "4c10ea7835bf4486ffa96bcec6feab2b806899ef60012f3fe651b3467d8af4d7",
+      "diff_sha256": "2316abd64cb65f0837177efd939861b86dc288c65f0be2f4e40b0f01c909a751",
+      "worker/src/managed.rs": "cbebf2baa7ba65e3a6265968fa90ee9f72294bffd7e0aab7fb8612137cd4492f",
+      "tests/local_iceberg/managed_commit_crash.py": "7c26bdc8192d168e79ed0d3ca6650988df7f4f062fa36a63300eceeb0ed28175",
+      "tests/local_iceberg/managed_snapshot_handoff.py": "254b68eb900387bde7c2806ab14b857a6ccc0b8c4d906ed2d8bfa47ec2adaffc",
+      "observations": [
+        "storage outage preserves commits",
+        "storage outage preserves publications",
+        "storage outage preserves reserved_cdc_buffer_bytes",
+        "retained WAL crosses the configured alert threshold",
+        "operator sees critical WAL pressure and recovery guidance",
+        "monitor exit for critical",
+        "monitor reports critical",
+        "monitor identifies WAL pressure on the affected subscription",
+        "outage preserves healthy slot history and reports the expected failure state",
+        "transient recovery preserves the native generation",
+        "recovery accounted for every original transaction once",
+        "publication continues after storage recovery",
+        "monitor exit for ok",
+        "monitor reports ok",
+        "local Iceberg mirror equals heap a",
+        "local Iceberg mirror equals heap b"
+      ]
+    },
+    "slot_loss": {
+      "project": "lake-push-probe-20261231-104859-b7df8a0e",
+      "checks": 42,
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "archive": 35,
+      "results_sha256": "666a0bc9c132d799f1dbde8ee1cedf4b1e2bcecb0346b0c19e3977f6a2304d32",
+      "manifest_sha256": "4c10ea7835bf4486ffa96bcec6feab2b806899ef60012f3fe651b3467d8af4d7",
+      "diff_sha256": "2316abd64cb65f0837177efd939861b86dc288c65f0be2f4e40b0f01c909a751",
+      "worker/src/managed.rs": "cbebf2baa7ba65e3a6265968fa90ee9f72294bffd7e0aab7fb8612137cd4492f",
+      "tests/local_iceberg/managed_commit_crash.py": "7c26bdc8192d168e79ed0d3ca6650988df7f4f062fa36a63300eceeb0ed28175",
+      "tests/local_iceberg/managed_snapshot_handoff.py": "254b68eb900387bde7c2806ab14b857a6ccc0b8c4d906ed2d8bfa47ec2adaffc",
+      "observations": [
+        "monitor recommends explicit rebuild after database restart",
+        "terminal state after database restart",
+        "no relaunch after database restart",
+        "no replacement slot after database restart",
+        "unchanged progress after database restart",
+        "resume requires rebuild",
+        "published mirror remains available while rebuild is prepared",
+        "rebuild uses a fresh subscription and ownership claim",
+        "fresh consistent bootstrap includes source changes after slot loss",
+        "new stream records one original commit and owns its target",
+        "rebuild has left the old mirror available",
+        "monitor exit for ok",
+        "monitor reports ok",
+        "rebuild owns and cleans up its separate slot",
+        "local Iceberg mirror equals heap a",
+        "local Iceberg mirror equals heap b"
+      ]
+    },
+    "admin": {
+      "project": "lake-push-probe-20261231-105133-a3a957d6",
+      "checks": 25,
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "archive": 36,
+      "results_sha256": "dd94090b38e2e4fc89a14480a677b5eb84615ef60d03e81a95f5f64ca69d1766",
+      "manifest_sha256": "bf16a327df490c82de1b3f8d712775daed16f7516561239b87a2b6cbf18f0671",
+      "diff_sha256": "89f2be7ffa0cd8de8524494ba5f2d8df3e31c04f8c5383afafe86d832bc2323c",
+      "worker/src/managed.rs": "48f98df75918b289ac632cfd0f9ef7ad1e0b15346d26aba8c58bdc75587821b8",
+      "tests/local_iceberg/managed_commit_crash.py": "2295be75ff4be2dfcf053b3875e851e0f29aa320a92c555c3c736f3f471e4023",
+      "tests/direct_management/native_snapshot_selfservice.py": "68904c64fcc786ddf8b58afc6236b685f2877d2956f9f785473bb27a822ea868",
+      "tests/local_iceberg/managed_snapshot_handoff.py": "254b68eb900387bde7c2806ab14b857a6ccc0b8c4d906ed2d8bfa47ec2adaffc",
+      "admin": {
+        "aiven_admin": true,
+        "trusted_install": false,
+        "admin_preflight": true,
+        "provider_ownership_preserved": true,
+        "local_source_rotated": true,
+        "extension_dump_secret_free": true,
+        "active_revocation_stopped": true,
+        "regrant_stayed_stopped": true,
+        "dropped": true,
+        "credentials_cleared": true
+      },
+      "inflight_revocation": {
+        "launcher_naptime_ms": 1000,
+        "blocked_after_revocation_ms": 3009,
+        "publisher_pid": 340,
+        "supervisor_pid": 336,
+        "before": {
+          "commits": 2,
+          "generation": 3,
+          "slot_active": true,
+          "slot_health": "ready",
+          "publications": 2,
+          "replay_floor": "0/27402B8",
+          "published_lsn": "0/27402B8",
+          "service_state": "running",
+          "confirmed_flush_lsn": "0/27402B8"
+        },
+        "stopped": {
+          "commits": 3,
+          "generation": 3,
+          "slot_active": false,
+          "slot_health": "ready",
+          "publications": 3,
+          "replay_floor": "0/27ADBA0",
+          "published_lsn": "0/27ADBA0",
+          "service_state": "stopped",
+          "confirmed_flush_lsn": "0/27402B8"
+        },
+        "recovered": {
+          "commits": 4,
+          "generation": 4,
+          "slot_active": true,
+          "slot_health": "ready",
+          "publications": 4,
+          "replay_floor": "0/27BA738",
+          "published_lsn": "0/27BA738",
+          "service_state": "running",
+          "confirmed_flush_lsn": "0/27BA738"
+        },
+        "retained_floor": "0/27BA698",
+        "stopped_rows_exact": true,
+        "recovered_rows_exact": true,
+        "original_identity_preserved": true
+      }
+    },
+    "sync": {
+      "project": "lake-push-probe-20261231-105133-dc846ddb",
+      "checks": 31,
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "archive": 36,
+      "results_sha256": "197881721c74144538a4dcc74caf74dda537ddb0fc5a3f53b983ec7a77065c90",
+      "manifest_sha256": "aa857089567806123ac7130893fc884b25a29e5b728b8f277100a244177a367d",
+      "diff_sha256": "89f2be7ffa0cd8de8524494ba5f2d8df3e31c04f8c5383afafe86d832bc2323c",
+      "worker/src/managed.rs": "48f98df75918b289ac632cfd0f9ef7ad1e0b15346d26aba8c58bdc75587821b8",
+      "tests/local_iceberg/managed_commit_crash.py": "2295be75ff4be2dfcf053b3875e851e0f29aa320a92c555c3c736f3f471e4023",
+      "tests/local_iceberg/managed_snapshot_handoff.py": "254b68eb900387bde7c2806ab14b857a6ccc0b8c4d906ed2d8bfa47ec2adaffc",
+      "worker_async_defaults": false,
+      "before_fault": {
+        "native": {
+          "replay": "0/26A5B78",
+          "commits": 3,
+          "feedback": "0/26A5B78",
+          "published": "0/26A5B78",
+          "publications": 3
+        },
+        "journal": {
+          "staged": "0/26AAF80",
+          "feedback": "0/26AAF80",
+          "published": "0/26AAF80",
+          "acknowledged": "0/26AAF80"
+        }
+      },
+      "at_crash": {
+        "native": {
+          "replay": "0/26A5B78",
+          "commits": 3,
+          "feedback": "0/26A5B78",
+          "published": "0/26A5B78",
+          "publications": 3
+        },
+        "journal": {
+          "staged": "0/26B3270",
+          "feedback": "0/26B3270",
+          "published": "0/26AAF80",
+          "acknowledged": "0/26B3270"
+        }
+      },
+      "recovered": {
+        "native": {
+          "replay": "0/26B3270",
+          "commits": 4,
+          "feedback": "0/26B3270",
+          "published": "0/26B3270",
+          "publications": 4
+        },
+        "journal": {
+          "staged": "0/26B3270",
+          "feedback": "0/26B3270",
+          "published": "0/26B3270",
+          "acknowledged": "0/26B3270"
+        }
+      },
+      "before_feedback": false
+    },
+    "async": {
+      "project": "lake-push-probe-20261231-105133-e8e36c82",
+      "checks": 33,
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "archive": 36,
+      "results_sha256": "dd71a9793b779b0d4ba4f8f28d37b71483302ac3e641a1d5a3fa6afb9dd49f84",
+      "manifest_sha256": "aa857089567806123ac7130893fc884b25a29e5b728b8f277100a244177a367d",
+      "diff_sha256": "89f2be7ffa0cd8de8524494ba5f2d8df3e31c04f8c5383afafe86d832bc2323c",
+      "worker/src/managed.rs": "48f98df75918b289ac632cfd0f9ef7ad1e0b15346d26aba8c58bdc75587821b8",
+      "tests/local_iceberg/managed_commit_crash.py": "2295be75ff4be2dfcf053b3875e851e0f29aa320a92c555c3c736f3f471e4023",
+      "tests/local_iceberg/managed_snapshot_handoff.py": "254b68eb900387bde7c2806ab14b857a6ccc0b8c4d906ed2d8bfa47ec2adaffc",
+      "worker_async_defaults": true,
+      "before_fault": {
+        "native": {
+          "replay": "0/26A58A0",
+          "commits": 3,
+          "feedback": "0/26A58A0",
+          "published": "0/26A58A0",
+          "publications": 3
+        },
+        "journal": {
+          "staged": "0/26AAE38",
+          "feedback": "0/26AAE38",
+          "published": "0/26AAE38",
+          "acknowledged": "0/26AAE38"
+        }
+      },
+      "at_crash": {
+        "native": {
+          "replay": "0/26A58A0",
+          "commits": 3,
+          "feedback": "0/26A58A0",
+          "published": "0/26A58A0",
+          "publications": 3
+        },
+        "journal": {
+          "staged": "0/26B3A68",
+          "feedback": "0/26B3A68",
+          "published": "0/26AAE38",
+          "acknowledged": "0/26B3A68"
+        }
+      },
+      "recovered": {
+        "native": {
+          "replay": "0/26B3A68",
+          "commits": 4,
+          "feedback": "0/26B3A68",
+          "published": "0/26B3A68",
+          "publications": 4
+        },
+        "journal": {
+          "staged": "0/26B3A68",
+          "feedback": "0/26B3A68",
+          "published": "0/26B3A68",
+          "acknowledged": "0/26B3A68"
+        }
+      },
+      "before_feedback": false
+    },
+    "after": {
+      "project": "lake-push-probe-20261231-105331-6528f077",
+      "checks": 33,
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "archive": 36,
+      "results_sha256": "e49f6f3896fb68e5e7a9b64bc2c4d5fb9d4c7997dd02c40c485dc9c850331707",
+      "manifest_sha256": "c215d9c0c1ae0d10dc674b04264c12140d3d283b0db922d589b3d6905fafb4a5",
+      "diff_sha256": "89f2be7ffa0cd8de8524494ba5f2d8df3e31c04f8c5383afafe86d832bc2323c",
+      "worker/src/managed.rs": "48f98df75918b289ac632cfd0f9ef7ad1e0b15346d26aba8c58bdc75587821b8",
+      "tests/local_iceberg/managed_commit_crash.py": "577f225c3f05372c79432505b149aee8ffe5d0a07f2a2f6dae15913592160335",
+      "tests/local_iceberg/managed_snapshot_handoff.py": "254b68eb900387bde7c2806ab14b857a6ccc0b8c4d906ed2d8bfa47ec2adaffc",
+      "worker_async_defaults": true,
+      "before_fault": {
+        "native": {
+          "replay": "0/26A0568",
+          "commits": 3,
+          "feedback": "0/26A0568",
+          "published": "0/26A0568",
+          "publications": 3
+        },
+        "journal": {
+          "staged": "0/26A5B88",
+          "feedback": "0/26A5B88",
+          "published": "0/26A5B88",
+          "acknowledged": "0/26A5B88"
+        }
+      },
+      "at_crash": {
+        "native": {
+          "replay": "0/26A0568",
+          "commits": 3,
+          "feedback": "0/26A0568",
+          "published": "0/26A0568",
+          "publications": 3
+        },
+        "journal": {
+          "staged": "0/26AD7F8",
+          "feedback": "0/26AD7F8",
+          "published": "0/26A5B88",
+          "acknowledged": "0/26AD7F8"
+        }
+      },
+      "recovered": {
+        "native": {
+          "replay": "0/26AD7F8",
+          "commits": 4,
+          "feedback": "0/26AD7F8",
+          "published": "0/26AD7F8",
+          "publications": 4
+        },
+        "journal": {
+          "staged": "0/26AD7F8",
+          "feedback": "0/26AD7F8",
+          "published": "0/26AD7F8",
+          "acknowledged": "0/26AD7F8"
+        }
+      },
+      "before_feedback": false
+    },
+    "before": {
+      "project": "lake-push-probe-20261231-105330-1978ee0a",
+      "checks": 33,
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "archive": 36,
+      "results_sha256": "5f041ad8c20e3ce67c6cbdd1e6049c83c7239f07baabc51517be28479fecbc39",
+      "manifest_sha256": "c215d9c0c1ae0d10dc674b04264c12140d3d283b0db922d589b3d6905fafb4a5",
+      "diff_sha256": "89f2be7ffa0cd8de8524494ba5f2d8df3e31c04f8c5383afafe86d832bc2323c",
+      "worker/src/managed.rs": "48f98df75918b289ac632cfd0f9ef7ad1e0b15346d26aba8c58bdc75587821b8",
+      "tests/local_iceberg/managed_commit_crash.py": "577f225c3f05372c79432505b149aee8ffe5d0a07f2a2f6dae15913592160335",
+      "tests/local_iceberg/managed_snapshot_handoff.py": "254b68eb900387bde7c2806ab14b857a6ccc0b8c4d906ed2d8bfa47ec2adaffc",
+      "worker_async_defaults": true,
+      "before_fault": {
+        "native": {
+          "replay": "0/26A0640",
+          "commits": 3,
+          "feedback": "0/26A0640",
+          "published": "0/26A0640",
+          "publications": 3
+        },
+        "journal": {
+          "staged": "0/26A5320",
+          "feedback": "0/26A5320",
+          "published": "0/26A5320",
+          "acknowledged": "0/26A5320"
+        }
+      },
+      "at_crash": {
+        "native": {
+          "replay": "0/26A0640",
+          "commits": 3,
+          "feedback": "0/26A0640",
+          "published": "0/26A0640",
+          "publications": 3
+        },
+        "journal": {
+          "staged": "0/26AD210",
+          "feedback": "0/26A5320",
+          "published": "0/26A5320",
+          "acknowledged": "0/26A5320"
+        }
+      },
+      "recovered": {
+        "native": {
+          "replay": "0/26AD210",
+          "commits": 4,
+          "feedback": "0/26AD210",
+          "published": "0/26AD210",
+          "publications": 4
+        },
+        "journal": {
+          "staged": "0/26AD210",
+          "feedback": "0/26AD210",
+          "published": "0/26AD210",
+          "acknowledged": "0/26A5320"
+        }
+      },
+      "before_feedback": true
+    }
+  },
+  "checks_log_sha256": "b3c23ac6669c57729807352adab0f4c027acd5f3d51e8e447ff8209410089a1b",
+  "images": {
+    "PUSH_PG_LAKE_IMAGE": {
+      "reference": "lake-local-iceberg:pilot-fixture-36a4e99",
+      "id": "sha256:abc7eef7530112fb537c99e683a3e102e48c6ec4ac9f7dce49584c6e24f1549b",
+      "architecture": "arm64",
+      "digests": [
+        "lake-local-iceberg@sha256:abc7eef7530112fb537c99e683a3e102e48c6ec4ac9f7dce49584c6e24f1549b"
+      ]
+    },
+    "PUSH_STORAGE_IMAGE": {
+      "reference": "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+      "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+      "architecture": "arm64",
+      "digests": [
+        "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+      ]
+    },
+    "PUSH_STORAGE_INIT_IMAGE": {
+      "reference": "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+      "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+      "architecture": "arm64",
+      "digests": [
+        "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      ]
+    }
+  },
+  "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+  "reader_snapshot_runtime": {
+    "patchset": "lake-replication-local-catalog-v2-ordered-projection",
+    "upstream_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+    "patch_sha256": "37fa589834abc82d10785b9c93f1f9f1ec8fde223b266a85e3d169f078a92170",
+    "state": "after",
+    "manifest_sha256": "051c37aa4564534f4eead9770d02e1ea8cb5d209e64d9823287a68f5cf86140d",
+    "postgres_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2)",
+    "libraries": {
+      "pg_lake_iceberg": "607b796f36401b8cc0140b43bd194d38b6e32de6f0002b44fb5675e7ea3e9b0c",
+      "pg_lake_table": "85cc1a40d6cdc1a92f356b1f04607ba283550254f39494df40d72af2df96767a"
+    }
+  },
+  "initial_failure": {
+    "project": "lake-push-probe-20261231-105222-099a94f3",
+    "results_sha256": "bc98847129bb3c4e141816d670821ea599fa39f94cb26abe5624590b918381b2",
+    "cleanup_returncode": 0,
+    "reason": "Test helper could not inspect an unrelated process in the disposable container. Restricted the lookup to the journal supervisor's children and repeated the test."
+  },
+  "installed_checks": 303
+}

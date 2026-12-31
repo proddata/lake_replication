@@ -3,25 +3,83 @@ ALTER TABLE lake_replication.service_status
     ADD COLUMN native_sample_generation bigint,
     ADD COLUMN native_sample_pid bigint,
     ADD COLUMN native_sample_rss_bytes bigint,
-    ADD COLUMN native_sample_at timestamptz;
+    ADD COLUMN native_sample_at timestamptz,
+    ADD COLUMN native_spill_generation bigint,
+    ADD COLUMN native_spill_supervisor_pid bigint,
+    ADD COLUMN native_spill_child_pid bigint,
+    ADD COLUMN native_spill_sample_at timestamptz,
+    ADD COLUMN native_spill_sample jsonb;
 
 CREATE FUNCTION lake_replication.sample_native_worker(
     p_subscription bigint, p_generation bigint, p_supervisor bigint, p_child bigint, p_rss bigint
 ) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE
+    sampled_at timestamptz;
 BEGIN
     PERFORM FROM lake_replication.service_status
     WHERE subscription_id=p_subscription AND desired_state='running' AND supervisor_pid=p_supervisor
     FOR NO KEY UPDATE SKIP LOCKED;
     IF FOUND AND lake_replication.native_control_admitted(p_subscription,p_generation) THEN
+        sampled_at := clock_timestamp();
         UPDATE lake_replication.service_status
         SET native_sample_generation=p_generation, native_sample_pid=p_child,
-            native_sample_rss_bytes=p_rss, native_sample_at=clock_timestamp(), heartbeat_at=clock_timestamp()
+            native_sample_rss_bytes=p_rss, native_sample_at=sampled_at, heartbeat_at=sampled_at,
+            -- The supervisor adds the matching spill sample in this transaction
+            -- only for a streaming child. A new ordinary child clears old data.
+            native_spill_generation=NULL, native_spill_supervisor_pid=NULL,
+            native_spill_child_pid=NULL, native_spill_sample_at=NULL, native_spill_sample=NULL
         WHERE subscription_id=p_subscription;
     END IF;
 EXCEPTION WHEN lock_not_available THEN
     RETURN;
 END $$;
 REVOKE ALL ON FUNCTION lake_replication.sample_native_worker(bigint,bigint,bigint,bigint,bigint) FROM PUBLIC;
+
+CREATE FUNCTION lake_replication.sample_native_spill(
+    p_subscription bigint, p_generation bigint, p_supervisor bigint, p_child bigint, p_sample jsonb
+) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE
+    sample_keys constant text[] := ARRAY[
+        'device','charged_bytes','abandoned_bytes','reservations','filesystem_charged_bytes',
+        'filesystem_abandoned_bytes','filesystem_limit_bytes','subscription_limit_bytes',
+        'available_bytes','available_inodes','min_free_bytes'
+    ];
+BEGIN
+    IF p_child IS NULL OR p_child <= 0 THEN
+        RAISE EXCEPTION 'invalid native spill child PID' USING ERRCODE='22023';
+    END IF;
+    IF p_sample IS NOT NULL THEN
+        IF jsonb_typeof(p_sample) <> 'object' OR NOT p_sample ?& sample_keys
+           OR p_sample - (sample_keys || ARRAY['extent_bytes']) <> '{}'::jsonb THEN
+            RAISE EXCEPTION 'invalid native spill sample fields' USING ERRCODE='22023';
+        END IF;
+        IF EXISTS (SELECT FROM jsonb_each(p_sample)
+                   WHERE jsonb_typeof(value) <> 'number'
+                      OR value #>> '{}' !~ '^(0|[1-9][0-9]{0,19})$'
+                      OR value > '18446744073709551615'::jsonb) THEN
+            RAISE EXCEPTION 'invalid native spill sample value' USING ERRCODE='22023';
+        END IF;
+    END IF;
+
+    -- Require a worker heartbeat from this child after the latest service transition.
+    PERFORM FROM lake_replication.service_status
+    WHERE subscription_id=p_subscription AND desired_state='running' AND state='running'
+      AND supervisor_pid=p_supervisor AND native_sample_generation=p_generation
+      AND native_sample_pid=p_child AND native_sample_at >= started_at AND native_sample_at >= heartbeat_at
+    FOR NO KEY UPDATE SKIP LOCKED;
+    IF FOUND AND lake_replication.native_control_admitted(p_subscription,p_generation) THEN
+        UPDATE lake_replication.service_status
+        SET native_spill_generation=CASE WHEN p_sample IS NOT NULL THEN p_generation END,
+            native_spill_supervisor_pid=CASE WHEN p_sample IS NOT NULL THEN p_supervisor END,
+            native_spill_child_pid=CASE WHEN p_sample IS NOT NULL THEN p_child END,
+            native_spill_sample_at=CASE WHEN p_sample IS NOT NULL THEN clock_timestamp() END,
+            native_spill_sample=p_sample
+        WHERE subscription_id=p_subscription;
+    END IF;
+EXCEPTION WHEN lock_not_available THEN
+    RETURN;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.sample_native_spill(bigint,bigint,bigint,bigint,jsonb) FROM PUBLIC;
 
 -- Installed only in the opt-in bundle. The caller is the supervisor's scoped
 -- login. A concurrent stop or generation change wins over a stale report.
@@ -73,7 +131,7 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION lake_replication.park_native_startup_failure(bigint,bigint) FROM PUBLIC;
 
--- Read only the singleton receipt belonging to a registered, extension-owned
+-- Read only the singleton receipt belonging to a registered, provider-owned
 -- schema. Missing receipts are legitimate before bootstrap and during DROP.
 CREATE FUNCTION lake_replication.native_receipt(p_subscription bigint)
 RETURNS TABLE(published_lsn pg_lsn, replay_floor pg_lsn, commits bigint, publications bigint)
@@ -100,11 +158,21 @@ GRANT EXECUTE ON FUNCTION lake_replication.native_receipt(bigint) TO lake_replic
 -- retained byte distances together, since slots can pin the same segments.
 CREATE VIEW lake_replication.native_subscription_status AS
 WITH observation AS (
-    SELECT n.subscription_id, s.subscription_name, n.publication_strategy, n.generation,
+    SELECT n.subscription_id, s.subscription_name, n.publication_strategy, n.snapshot_mode, n.generation,
            n.running, l.native_failure, ss.state AS service_state, ss.supervisor_pid,
            ss.total_failures, ss.consecutive_failures, ss.last_error, ss.next_retry_at,
            ss.native_sample_generation, ss.native_sample_pid, ss.native_sample_rss_bytes, ss.native_sample_at,
-           false AS streaming_enabled,
+           -- The receipt and generated control schemas share the provider owner.
+           (ss.native_spill_sample IS NOT NULL OR EXISTS (
+               SELECT FROM pg_proc p
+               JOIN pg_namespace ns ON ns.oid=p.pronamespace
+               JOIN pg_proc receipt ON receipt.oid='lake_replication.native_receipt(pg_catalog.int8)'::pg_catalog.regprocedure
+                                  AND receipt.proowner=ns.nspowner
+               WHERE ns.oid=n.control_namespace AND ns.nspname='lake_direct_' || n.subscription_id
+                 AND p.proowner=ns.nspowner
+                 AND p.proname='stream_settings' AND p.pronargs=0 AND p.prokind='f'
+                 AND NOT p.proretset AND p.prorettype='pg_catalog.jsonb'::regtype
+           )) AS streaming_enabled,
            n.cdc_buffer_bytes, n.wal_warning_bytes, n.wal_critical_bytes,
            b.reserved_subscriptions, b.max_running_subscriptions,
            b.reserved_cdc_buffer_bytes, b.max_total_cdc_buffer_bytes,
@@ -152,8 +220,62 @@ SELECT pressure.*,
             WHEN pressure_state='warning' THEN 'check publication throughput and retained WAL'
             WHEN pressure_state='critical' THEN 'inspect service failure'
             WHEN pressure_state='unknown' THEN 'check primary and slot provisioning'
-            ELSE NULL END AS recovery_action
-FROM pressure;
+            ELSE NULL END AS recovery_action,
+       keeper.state AS snapshot_keeper_state,
+       keeper.age_seconds AS snapshot_keeper_age_seconds,
+       coalesce(keeper.state='cleanup_waiting',false) AS snapshot_cleanup_waiting,
+       spill.state AS spill_sample_state,
+       spill.sample_at AS spill_sample_at,
+       metrics.device AS spill_device,
+       metrics.charged_bytes AS spill_charged_bytes,
+       metrics.abandoned_bytes AS spill_abandoned_bytes,
+       metrics.reservations AS spill_reservations,
+       metrics.filesystem_charged_bytes AS spill_filesystem_charged_bytes,
+       metrics.filesystem_abandoned_bytes AS spill_filesystem_abandoned_bytes,
+       metrics.filesystem_limit_bytes AS spill_filesystem_limit_bytes,
+       metrics.subscription_limit_bytes AS spill_subscription_limit_bytes,
+       metrics.available_bytes AS spill_available_bytes,
+       metrics.available_inodes AS spill_available_inodes,
+       metrics.min_free_bytes AS spill_min_free_bytes,
+       metrics.extent_bytes AS spill_extent_bytes
+FROM pressure
+LEFT JOIN LATERAL (
+    SELECT CASE WHEN k.released_at IS NOT NULL THEN 'dispatch_pending'
+                WHEN k.activated OR k.invalidation_reason IS NOT NULL OR NOT pressure.running
+                  OR k.generation <> pressure.generation OR reservation.attempt_id IS NULL THEN 'cleanup_waiting'
+                WHEN k.consistent_lsn IS NULL THEN 'admitted'
+                ELSE 'copying' END AS state,
+           greatest(0, floor(extract(epoch FROM statement_timestamp() -
+               coalesce(k.released_at,k.admitted_at))))::bigint AS age_seconds
+    FROM lake_replication.native_snapshot_keepers k
+    LEFT JOIN lake_replication.native_snapshot_reservations reservation
+      ON (reservation.subscription_id,reservation.attempt_id,reservation.generation)=
+         (k.subscription_id,k.attempt_id,k.generation)
+    WHERE k.subscription_id=pressure.subscription_id
+      AND (k.released_at IS NULL OR (k.activated AND k.dispatch_verified_at IS NULL))
+    ORDER BY k.released_at IS NULL DESC, k.attempt_id DESC LIMIT 1
+) keeper ON true
+JOIN LATERAL (
+    SELECT CASE WHEN ss.native_spill_sample IS NULL THEN 'unavailable'
+                WHEN pressure.running AND ss.desired_state='running' AND ss.state='running'
+                  AND ss.native_spill_generation=pressure.generation
+                  AND ss.native_spill_supervisor_pid=ss.supervisor_pid
+                  AND ss.native_spill_child_pid=ss.native_sample_pid
+                  AND ss.native_sample_generation=ss.native_spill_generation
+                  -- The launch heartbeat also fences the gap before a replacement child's first sample.
+                  AND ss.native_spill_sample_at >= greatest(ss.started_at,ss.heartbeat_at,ss.native_sample_at)
+                  AND ss.native_spill_sample_at >= statement_timestamp() - interval '30 seconds' THEN 'current'
+                ELSE 'stale' END AS state,
+           ss.native_spill_sample_at AS sample_at, ss.native_spill_sample AS payload
+    FROM lake_replication.service_status ss
+    WHERE ss.subscription_id=pressure.subscription_id
+) spill ON true
+LEFT JOIN LATERAL jsonb_to_record(CASE WHEN spill.state='current' THEN spill.payload END) AS metrics (
+    device numeric, charged_bytes numeric, abandoned_bytes numeric, reservations numeric,
+    filesystem_charged_bytes numeric, filesystem_abandoned_bytes numeric, filesystem_limit_bytes numeric,
+    subscription_limit_bytes numeric, available_bytes numeric, available_inodes numeric, min_free_bytes numeric,
+    extent_bytes numeric
+) ON true;
 REVOKE ALL ON lake_replication.native_subscription_status FROM PUBLIC;
 GRANT SELECT ON lake_replication.native_subscription_status TO lake_replication_admin;
 

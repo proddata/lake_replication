@@ -1,8 +1,141 @@
 # Upgrade, backup, and rollback
 
-This procedure applies to the `v0.1.0-beta.5` development candidate on PostgreSQL 18 with a
-supported pg_lake installation. Rehearse it on a restored copy before changing
-a production-like destination.
+The standard beta.5 bundle supports **fresh installation only**. It contains
+one extension SQL file. Earlier development databases need a fresh database,
+fresh mirrors and a rehearsed reader cutover. Keep the original database,
+matching programs and required objects available through rollback. Follow
+[managed setup and cutover](managed-direct.md) or the
+[journaled setup](local-iceberg.md#setup). Rehearse restoration before moving
+readers. The current package includes credential scope in the fresh SQL file.
+Assign every non-superuser journal login with `lake_journal_worker` as described
+in [worker grants](worker-runtime-grants.md#reassign-or-revoke-a-journaled-worker).
+
+## Rebuild from a recovered application database
+
+Use this path when the application tables are authoritative and the
+replication state belongs to a different installation. Select the recovery
+point with the application owner. A mirror can lag the application backup.
+Changes missing from that backup need separate recovery before cutover.
+
+1. Preserve the original database, slots, mirror and object files. Keep
+   inherited subscriptions disabled. If inspecting an older snapshot, use
+   a separate read-only attachment and retain the objects it references.
+2. Restore the application schema and data to a fresh database. Exclude
+   the old extension state, slot bindings and writable mirror definitions.
+   Have the provider install the current extension and its prerequisites.
+3. Create a new publication and dedicated target schema. Provision the
+   worker and register a new subscription with a distinct slot name.
+   Follow the [managed direct procedure](managed-direct.md) for the default
+   local path or the [journaled procedure](local-iceberg.md#setup) for
+   explicit journaled publication. Allow a complete initial copy.
+4. Verify exact source and target rows at a quiet boundary, ownership of
+   the new slot and checkpoint progress after a controlled source change.
+   Reapply reader grants and [rehearse reader cutover and rollback](managed-direct.md#switch-application-readers-and-roll-back)
+   before retiring any original resources.
+
+For a cross-database cutover, change the database endpoint for new reader
+connections and drain existing physical sessions. A prepared statement in a
+pooled connection continues reading its original database. On a fresh
+connection verify `current_database()`, `current_user`, `current_schema()`
+and the resolved mirror before routing traffic. Use a dedicated read-only
+login with SELECT on the mirror and USAGE on its schema. At the same quiet
+boundary, rehearse switching back with another fresh connection. Once writes
+diverge, establish a new consistent boundary before attempting rollback.
+See the [reader session rehearsal](../qualification/m4-development.md#active-revocation-and-reader-routing).
+
+The [fresh rebuild rehearsal](../qualification/m4-development.md#fresh-rebuild-and-administrator-revocation)
+used a journaled mirror, a separate application heap backup and an isolated
+target in the same PostgreSQL cluster. It did not redirect application traffic.
+
+## Rehearse a provider-managed development update
+
+The [separate development archive](../../deploy/install/README.md#rehearse-the-beta4-development-upgrade)
+contains one optional beta.4 to beta.5 update. Use it only on disposable
+copies. It requires a provider-owned extension and control schema, no
+customer CREATE on that schema and no schema-specific default privileges
+for the updating role. The provider runs the update. A customer administrator
+can continue managing subscriptions under the ordinary runtime grants.
+
+For an offline heap rehearsal, set `LAKE_MANAGED_NATIVE_ARCHIVE` to the
+development archive with its adjacent checksum and `PUSH_PG_LAKE_IMAGE`
+to the local PostgreSQL 18 fixture. Run `make test-packaged-development-upgrade`.
+For the populated journaled mirror, also set
+`PUSH_STORAGE_IMAGE` and `PUSH_STORAGE_INIT_IMAGE` to the pinned MinIO and
+client images in the [fixture evidence](../evidence/2026-12-31-m4-packaged-upgrade.json). Run
+`make test-packaged-iceberg-upgrade`. Both use generated beta.4 SQL and
+the current library. See the [local results](../qualification/m4-development.md#packaged-development-update-and-read-only-iceberg-restore).
+
+The Iceberg rehearsal records the metadata location while stopped and
+excludes the writable foreign table from the dump. In a separate database
+it restores pre-data, attaches that exact snapshot read-only under the
+original qualified name, reapplies reader access and restores data and
+post-data. Retain all referenced metadata and data files throughout.
+The clone stays stopped. This procedure allows inspection of retained
+data only. It does not recover missing objects or authorize a worker to
+publish to the original mirror.
+
+## Remove the extension safely
+
+Keep PostgreSQL, the launcher and storage available until cleanup finishes.
+On a provider-managed installation, coordinate removal with the provider.
+The current package requires provider installation and removal.
+
+1. Inventory subscriptions and their source slots. Confirm readers have moved
+   or will deliberately keep reading a static mirror. Preserve any recovery
+   records and backups you need before removing the control tables.
+2. Disable subscriptions and wait for their workers to stop. Drop each
+   subscription using its authorized login. Verify that its slot is absent
+   on the source. Clear SQL-managed worker credentials before retiring logins.
+   See the [administrator procedure](managed-direct.md#database-administrator-workflow).
+3. Have the provider check for remaining work in the affected database.
+   These queries require access to private control tables.
+
+~~~sql
+SELECT count(*) AS subscriptions FROM lake_replication.subscriptions;
+SELECT count(*) AS pending_slots FROM lake_replication.pending_cleanup;
+SELECT count(*) AS pending_spill_cleanups
+FROM lake_replication.native_spill_generations WHERE cleanup_pending;
+~~~
+
+4. Wait for all counts to reach zero. Keep the launcher running while it
+   retries spill cleanup. If work remains, investigate the source connection,
+   slot ownership and spill storage before proceeding. Never delete queue
+   rows to force removal.
+5. The extension owner can then run `DROP EXTENSION lake_replication`.
+   Verify retained mirrors and shared roles before considering separate
+   cleanup. Check every database before uninstalling server binaries.
+
+With the current library loaded, PostgreSQL rejects removal with SQLSTATE
+`55000` while registrations or cleanup work remain. This includes stopped
+subscriptions. Avoid `CASCADE` and `DROP OWNED` for routine removal because
+they can also delete unrelated objects. The guard covers extension member
+deletion. Database deletion and removal of program files are separate
+operations. See the [local rehearsal](../qualification/m4-development.md#extension-removal-and-upgrade-rehearsal).
+
+## Verify a coordinated cold restore
+
+The current archive includes `check-cold-restore.py` for offline PostgreSQL 18
+and local object-store trees. Stop writers and both services, confirm PostgreSQL
+shut down cleanly, and keep the trees offline and read-only while scanning them.
+Capture a manifest with the independently verified bundle SHA-256 and retain it
+in trusted storage outside both trees. Before starting either restored service,
+verify both restored trees and the selected archive digest against that manifest.
+Start the services only after verification returns exit zero with `matched`.
+Verify slot history, publication receipts and mirror data before enabling workers.
+Follow the [packaged checker procedure](../../deploy/install/README.md#verify-a-cold-restore).
+
+For a development rehearsal on disposable local volumes, see the
+[coordinated cold restore fixture](../qualification/m4-development.md#coordinated-cold-restore).
+It exercises both publication modes on a single host. Verify independent
+backup retention and recovery on the intended infrastructure before relying
+on a production recovery plan.
+
+## Historical development procedures
+
+The upgrade and binary refresh instructions below describe earlier archives
+with development update scripts or source-generated extension SQL. They do
+not apply to the current fresh-install distribution. Keep that distinction
+when using the historical backup and recovery evidence.
 
 ## Before upgrading
 
@@ -22,6 +155,11 @@ upgrade that changes runtime objects, reapply the matching recipe before
 enabling subscriptions and requalify its permissions. The script is additive;
 it does not remove older excess privileges. Read `WORKER_GRANTS.md` in the
 archive or the [runtime grant guide](https://github.com/proddata/lake_replication/blob/main/docs/guides/worker-runtime-grants.md) for the scope.
+
+The credential-scope migration `0037_worker_credential_scope.sql` applies to
+fresh installs and the beta.4-to-beta.5 development SQL upgrade. After this SQL
+upgrade, assign the configured non-superuser destination login to each stopped
+journaled subscription before enabling it. Follow the [worker assignment procedure](worker-runtime-grants.md#reassign-or-revoke-a-journaled-worker).
 
 The update-key filter is migration `0030_update_key_filter.sql`. Fresh beta.5
 installs and the beta.4-to-beta.5 upgrade include it. It replaces the existing
@@ -121,7 +259,21 @@ RLS, triggers, dependent user views/functions and non-owner grant chains. See
 for the writable logical interfaces and restrictions. Rehearse customizations
 separately before attempting the upgrade.
 
-After logical restore and before enabling subscriptions, run:
+The disabled triggers also skip journal target ownership records. In the
+current development build, after post-data, leave the launcher offline and
+every subscription stopped. For a journal-only database, have the provider
+run these statements with ordinary triggers enabled at READ COMMITTED.
+The first call rebuilds missing claims from restored local relation identities,
+refuses conflicting mappings and returns zero on a second pass. It does
+not rebind a destination or authorize reuse of the original source slot.
+Keep workers disabled until destination identity, slot continuity and
+object-store consistency have been verified.
+
+```sql
+SELECT lake_replication.rebuild_restored_journal_claims();
+```
+
+Then validate the restored runtime state.
 
 ```sql
 SELECT lake_replication.validate_runtime_state();
@@ -130,7 +282,7 @@ SELECT lake_replication.validate_runtime_state();
 The paired checkpoint foreign keys require the disabled-trigger data pass above.
 Keep both PostgreSQL and object-store backups; SQL downgrade is not supplied.
 
-## Upgrade to beta.5
+## Historical upgrade to beta.5
 
 1. Verify the new archive checksum and unpack it.
 2. Stop PostgreSQL. Run the new bundle's `install.sh` as root; it replaces the

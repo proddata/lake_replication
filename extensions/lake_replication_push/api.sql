@@ -4,7 +4,8 @@ BEGIN
     IF current_setting('server_version_num')::integer/10000<>18
        OR (SELECT extversion FROM pg_extension WHERE extname='lake_replication') IS DISTINCT FROM '0.1.0-beta.5'
        OR to_regprocedure('lake_replication.assert_worker(bigint,bigint)') IS NULL
-       OR to_regprocedure('lake_replication.source_tls_settings(bigint)') IS NULL THEN
+       OR to_regprocedure('lake_replication.source_tls_settings(bigint)') IS NULL
+       OR to_regprocedure('lake_replication.journal_worker_login_oid(text)') IS NULL THEN
         RAISE EXCEPTION 'optional push prototype requires the qualified PostgreSQL 18 / lake_replication beta.5 worker and TLS interfaces';
     END IF;
 END $$;
@@ -23,7 +24,7 @@ CREATE FUNCTION lake_replication.create_push_subscription(
 ) RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,lake_replication,pg_temp AS $$
 DECLARE sub bigint;item jsonb;column_definition text;target_name name;
-    relation_version bigint;relation_id oid:=0;binding_stream uuid;binding_generation bigint;runtime_role name;ordered boolean;initial_definitions jsonb;
+    relation_version bigint;relation_id oid:=0;binding_stream uuid;binding_generation bigint;runtime_role name;runtime_oid oid;ordered boolean;initial_definitions jsonb;
 BEGIN
     IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname=session_user)
        AND NOT pg_has_role(session_user,'lake_replication_admin','MEMBER') THEN
@@ -41,11 +42,11 @@ BEGIN
         RAISE EXCEPTION 'unsupported push schema mode';
     END IF;
     ordered:=coalesce(source_config->>'schema_mode','frozen')='ordered';
-    runtime_role:=nullif(source_config->>'destination_user','')::name;
-    IF runtime_role IS NULL OR NOT EXISTS(SELECT FROM pg_roles WHERE rolname=runtime_role
-        AND rolcanlogin AND (rolsuper OR pg_has_role(oid,'lake_replication_worker','MEMBER'))) THEN
+    runtime_oid:=journal_worker_login_oid(nullif(source_config->>'destination_user',''));
+    IF runtime_oid IS NULL THEN
         RAISE EXCEPTION 'push requires an explicit destination LOGIN with lake_replication_worker privileges';
     END IF;
+    SELECT rolname INTO STRICT runtime_role FROM pg_roles WHERE oid=runtime_oid;
     IF jsonb_typeof(table_registry) IS DISTINCT FROM 'array' OR jsonb_array_length(table_registry)<>2
        OR octet_length(table_registry::text)>2097152 THEN
         RAISE EXCEPTION 'push requires two bounded frozen table registrations';
@@ -105,11 +106,11 @@ BEGIN
     INSERT INTO source_connections(subscription_id,conninfo) VALUES(sub,source_config->>'conninfo');
     INSERT INTO worker_launch_config(subscription_id,slot_name,publication_name,source_database,
         destination_database,source_address,destination_address,destination_schema,credential_file,
-        create_slot,desired_state,origin_system_identifier,origin_database_oid)
+        create_slot,desired_state,origin_system_identifier,origin_database_oid,journal_worker_oid)
     SELECT sub,slot_name,'push_transport',source_config->>'source_database',current_database(),
         source_config->>'source_address','127.0.0.1:'||current_setting('port'),target_schema,
         credential_file,false,'stopped',destination_system_identifier(),
-        (SELECT oid FROM pg_database WHERE datname=current_database()) FROM subscriptions WHERE subscription_id=sub;
+        (SELECT oid FROM pg_database WHERE datname=current_database()),runtime_oid FROM subscriptions WHERE subscription_id=sub;
     UPDATE subscriptions SET state='streaming' WHERE subscription_id=sub;
     IF ordered THEN
         SELECT jsonb_agg(jsonb_build_object('table_id',r->>'table_id','definition',r->'definition'))

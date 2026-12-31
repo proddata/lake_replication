@@ -11,9 +11,9 @@ from native_snapshot_exporter import export_snapshot, import_sql
 from native_snapshot_keeper import session, setup
 
 
-def call_stage(schema, attempt, epoch, chunk, after, rows):
+def call_stage(schema, attempt, epoch, chunk, after, rows, generation=1):
     payload = sql_literal(json.dumps(rows, separators=(',', ':')))
-    return f'''SELECT {schema}.stage_claimed_chunk({sql_literal(attempt)},1,{epoch},
+    return f'''SELECT {schema}.stage_claimed_chunk({sql_literal(attempt)},{generation},{epoch},
         {chunk},{sql_key(after)},{payload}::jsonb)'''
 
 

@@ -28,14 +28,6 @@ def install_database(database):
     return await_worker(database)
 
 
-def observe(name, operation):
-    try:
-        operation()
-    except Exception as error:
-        q.EVIDENCE["findings"].append({"case": name, "error": str(error)})
-        print(f"FINDING {name}: {error}", flush=True)
-
-
 def lifecycle_without_subscriptions():
     first = await_worker("analytics")
     second = install_database("lifecycle_second")
@@ -129,23 +121,28 @@ def active_extension_drop():
     wait_note("lifecycle_drop", "one,two,three")
     child = q.sql("destination", "lifecycle_drop", "SELECT supervisor_pid FROM lake_replication.service_status")
     assert child.isdigit()
-    launcher = worker_pid("lifecycle_drop")
     before = q.sql("destination", "analytics", "SELECT pg_postmaster_start_time()")
     q.compose("exec", "-T", "destination", "kill", "-STOP", child)
     try:
-        q.sql("destination", "lifecycle_drop", "SET statement_timeout='12s'; DROP EXTENSION lake_replication CASCADE")
-        remaining = q.wait_for("destination", "analytics", f"SELECT count(*) FROM pg_stat_activity WHERE datname='lifecycle_drop' AND (backend_type='lake_replication supervisor' OR pid={launcher})", "0", timeout=10)
-        alive = q.compose("exec", "-T", "destination", "sh", "-c", f"kill -0 {child} 2>/dev/null", check_result=False).returncode == 0
-        # Record both independent cleanup observations before reporting failure.
-        for name, actual, expected in (
-            ("extension drop removes its replication worker connections", remaining, "0"),
-            ("extension drop explicitly terminates a paused external supervisor", alive, False),
-            ("active extension drop does not restart PostgreSQL", q.sql("destination", "analytics", "SELECT pg_postmaster_start_time()"), before),
-        ):
-            observe(name, lambda n=name, a=actual, e=expected: q.check(n, a, e))
+        rejected = q.sql_result("destination", "lifecycle_drop",
+                                "SET statement_timeout='12s'; DROP EXTENSION lake_replication CASCADE",
+                                check_result=False)
+        q.check("active extension removal is rejected even with a paused supervisor",
+                rejected.returncode != 0 and "cannot drop extension lake_replication" in rejected.stderr, True)
     finally:
         q.compose("exec", "-T", "destination", "sh", "-c", f"kill -CONT {child} 2>/dev/null || true", check_result=False)
-        q.compose("exec", "-T", "destination", "sh", "-c", f"kill -TERM {child} 2>/dev/null || true", check_result=False)
+    await_worker("lifecycle_drop")
+    q.check("refused removal preserves the source slot", q.sql("source", "application",
+            "SELECT count(*) FROM pg_replication_slots WHERE slot_name='lifecycle_drop_sub'"), "1")
+    q.sql("source", "application", "INSERT INTO public.lifecycle_items VALUES(4,'four')")
+    wait_note("lifecycle_drop", "one,two,three,four")
+    q.sql("destination", "lifecycle_drop", "DROP SUBSCRIPTION lifecycle_drop_sub")
+    q.check("subscription cleanup removes the slot", q.sql("source", "application",
+            "SELECT count(*) FROM pg_replication_slots WHERE slot_name='lifecycle_drop_sub'"), "0")
+    q.sql("destination", "lifecycle_drop", "DROP EXTENSION lake_replication")
+    q.check("clean removal preserves the mirror", replica_note("lifecycle_drop"), "one,two,three,four")
+    q.check("extension removal does not restart PostgreSQL",
+            q.sql("destination", "analytics", "SELECT pg_postmaster_start_time()"), before)
     q.sql("destination", "analytics", "DROP DATABASE lifecycle_drop WITH (FORCE)")
 
 

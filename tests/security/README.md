@@ -32,7 +32,43 @@ streaming mutations, nullable-column addition, worker/source/destination
 restarts, password rotation, maintenance and operator cleanup. Negative tests
 cover unrelated existing/future tables, raw secrets, server files, role changes,
 launch settings and subscription management. This is a database-wide trusted
-replication role, not subscription or object-store isolation.
+replication role with database-wide data-plane and storage capabilities.
+
+## Journal and staging access
+
+The packaged minimum-grants lane runs
+[`journal_data_access.sql`](journal_data_access.sql). It seeds two journaled
+subscriptions with distinguishable journal, streamed and initial-copy
+payloads. It checks ordinary, credential-only, operator, runtime and
+`pg_read_all_data` logins against the backing tables, the combined staging
+view and selected helpers. The assigned worker can stage data across
+subscriptions and can read source credentials only for its assigned
+subscription. The fixture rolls back its changes.
+
+Run the fixture on its own as the installer in a disposable database. Apply
+the matching worker grant recipe first.
+
+```sh
+psql -X --dbname analytics -v worker_login=lake_worker \
+  --file tests/security/journal_data_access.sql
+```
+
+## Journal retention report
+
+Run this fixture as the installer in a fresh disposable PostgreSQL 18 database
+with `lake_replication` installed. It seeds journal and staging data, uses a heap
+stand-in to exercise the SQL initial-copy cutover, and checks aggregate counts
+and ages, DBA access, checkpoint-aware maintenance, failed-copy reset, and
+stream abort. The fixture writes data to the database.
+
+```sh
+python3 tests/security/journal_retention.py 'dbname=analytics'
+```
+
+To test the copy from an extracted bundle, pass
+`--script /path/to/JOURNAL_RETENTION.sql`.
+
+## Other regressions
 
 `make check` runs `test_secure_log.py`, compiling and exercising the launcher's
 actual POSIX log opener. It checks private creation and append, unsafe file and
@@ -72,7 +108,10 @@ creates a short-lived test CA and TLS/plaintext servers, and checks discovery,
 managed worker policy, access restrictions, URI input, and source slot cleanup.
 Bad CAs, wrong hostnames, and plaintext servers must be refused. The worker
 integration check also verifies that an environment override cannot disable the
-stored policy. No object storage or Iceberg publication is needed for this probe.
+stored policy. Two authenticated destination logins exercise credential and TLS
+access to assigned subscriptions, cross-subscription denial, `SET ROLE`,
+reassignment, and revocation. No object storage or Iceberg publication is needed
+for this probe.
 
 For the same-version beta.5 upgrade, build the new release archive and set
 `QUALIFICATION_ARCHIVE` to it, then run:

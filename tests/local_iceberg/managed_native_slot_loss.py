@@ -64,6 +64,12 @@ class SlotLoss(ManagedNative):
                 self.command(self.compose + ['restart', 'postgres'])
                 self.wait('SELECT 1', '1')
             time.sleep(3 * int(self.value('SHOW lake_replication.launcher_naptime_ms')) / 1000)
+            if self.check_monitor:
+                report = self.verify_monitor('critical', 2)
+                native, = report['subscriptions']
+                self.check('monitor recommends explicit rebuild ' + stage,
+                           [native['slot_health'], 'rebuild' in (native['recovery_action'] or '')],
+                           [self.mode, True])
             self.check('terminal state ' + stage, self.value(status), 't')
             self.check('no relaunch ' + stage, self.supervisor_starts(subscription), launches + 1)
             self.check('no replacement slot ' + stage, self.value(lost), 't')
@@ -103,6 +109,8 @@ class SlotLoss(ManagedNative):
             FROM lake_direct_{rebuilt}.stream'''), 't')
         self.check('rebuild has left the old mirror available', self.value(
             'SELECT count(*) FROM native_mirror.native_source WHERE id IN (900,901)'), '0')
+        if self.check_monitor:
+            self.verify_monitor('ok', 0, 'rebuilt_native')
         self.sql('DROP SUBSCRIPTION rebuilt_native')
         self.check('rebuild owns and cleans up its separate slot', self.value('''SELECT NOT EXISTS (
             SELECT FROM pg_replication_slots WHERE slot_name IN ('managed_native','rebuilt_native'))'''), 't')
@@ -110,7 +118,11 @@ class SlotLoss(ManagedNative):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check-monitor', action='store_true',
+                        help='exercise the packaged monitor on the ordered-projection runtime')
     parser.add_argument('mode', choices=('missing', 'invalidated'))
     parser.add_argument('--rebuild', action='store_true')
     args = parser.parse_args()
-    sys.exit(SlotLoss(args.mode, args.rebuild).run())
+    fixture = SlotLoss(args.mode, args.rebuild)
+    fixture.check_monitor = args.check_monitor
+    sys.exit(fixture.run())

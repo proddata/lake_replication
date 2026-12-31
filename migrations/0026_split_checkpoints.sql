@@ -11,7 +11,21 @@ END $$;
 -- rather than silently redirecting them to a renamed physical side table.
 DO $$ DECLARE relation regclass; BEGIN
  FOREACH relation IN ARRAY ARRAY['lake_replication.checkpoints'::regclass,'lake_replication.initial_copy_rows'::regclass] LOOP
-  IF EXISTS(SELECT FROM pg_class WHERE oid=relation AND relowner<>(SELECT extowner FROM pg_extension WHERE extname='lake_replication'))
+  -- A trusted install can have different owners for the extension and its
+  -- member objects. Compare the tables to the extension-owned control schema.
+  IF NOT EXISTS(
+    SELECT FROM pg_class c
+    JOIN pg_namespace n ON n.oid=c.relnamespace AND n.nspowner=c.relowner
+    JOIN pg_extension e ON e.extname='lake_replication'
+    JOIN pg_depend schema_member ON schema_member.classid='pg_namespace'::regclass
+      AND schema_member.objid=n.oid AND schema_member.objsubid=0
+      AND schema_member.refclassid='pg_extension'::regclass
+      AND schema_member.refobjid=e.oid AND schema_member.refobjsubid=0 AND schema_member.deptype='e'
+    JOIN pg_depend table_member ON table_member.classid='pg_class'::regclass
+      AND table_member.objid=c.oid AND table_member.objsubid=0
+      AND table_member.refclassid='pg_extension'::regclass
+      AND table_member.refobjid=e.oid AND table_member.refobjsubid=0 AND table_member.deptype='e'
+    WHERE c.oid=relation)
    OR EXISTS(SELECT FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a WHERE c.oid=relation AND a.grantor<>c.relowner)
    OR EXISTS(SELECT FROM pg_attribute t JOIN pg_class c ON c.oid=t.attrelid CROSS JOIN LATERAL aclexplode(t.attacl) a WHERE t.attrelid=relation AND a.grantor<>c.relowner)
    OR EXISTS(SELECT FROM pg_class WHERE oid=relation AND (relrowsecurity OR relforcerowsecurity))

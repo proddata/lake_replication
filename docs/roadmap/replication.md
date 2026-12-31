@@ -4,7 +4,110 @@ The product direction is ordinary PostgreSQL tables continuously mirrored into I
 
 Start with [supported direction and current boundaries](../design/direct-publication.md). Release execution lives in [release gates](release.md), security work in [the security roadmap](security.md), and proposed conversion/typed-write experiments in [the direct write-path plan](direct-write-path.md). Those proposals are not implemented interfaces.
 
-## Next work
+## First release implementation scope
+
+The 31 December 2026 scope decision fixes four P0 implementation workstreams.
+Target a fresh PostgreSQL 18 database on one Aiven primary. The provider
+supplies pg_lake, extension binaries and the stock installation. An authorized
+`avnadmin` manages ordinary subscriptions through SQL. Use native direct
+by default for local Iceberg mirrors and preserve the explicit journaled
+path. The [documented limits](../guides/managed-direct.md) apply.
+All four implementation workstreams are closed for this scope. The release
+candidate and its binaries have yet to be frozen.
+
+| ID | Implementation decision | Exit evidence |
+| --- | --- | --- |
+| P0-1 | Closed for provider installation | [Ownership and grant review](../qualification/managed-ownership.md) covers the supported owner model, permission checks and the decision to keep customer installation disabled. |
+| P0-2 | Closed for extension safeguards | [Admission, pressure, recovery and the retention advisory](../qualification/managed-resources.md) passed locally. Verify cluster retention policy and disk protection during [hosted qualification](release.md#hosted-slot-retention-qualification). |
+| P0-3 | Closed for bounded development coverage | [Recovery matrix](../qualification/managed-recovery.md) covers both acknowledgement boundaries, recovery with intact storage and explicit rebuild after history loss. The rebuilt archive passed both journal feedback crash tests. |
+| P0-4 | Closed for local integration | [Stock administrator lifecycle](../qualification/managed-ownership.md#evidence-and-remaining-qualification) passed with restricted logins, provider ownership, local credentials and default native publication. Hosted qualification remains a release gate. |
+
+Reopen a workstream for a demonstrated risk of data loss, privilege escalation,
+unrecoverable failure, disruption of the application database or failure of
+the supported deployment. Track other enhancements in their existing topic
+plans. Automatic schema changes, automatic failover, cross-cluster spill
+coordination, additional types and architectures, and throughput optimization
+are outside this implementation scope. Historical prerelease upgrades remain
+optional.
+
+Keep [release qualification](release.md#required-gates) separate. The exact
+provider service, candidate correctness and recovery matrix, reader routing,
+one-hour trial, endurance, security review and signed artifacts still need
+the applicable release evidence. Local rehearsals do not qualify hosted Aiven.
+
+## Implementation and qualification milestones
+
+Work on M4 in parallel. Run focused checks with each change and batch the
+installed and endurance runs at the milestones below. The linked plans own
+their checklists. Keep implementation status and qualification evidence in
+separate columns when reporting progress.
+
+| Milestone | Scope | Exit evidence |
+| --- | --- | --- |
+| M4 · integrated features | Runtime verification, filesystem admission, credential scope, retention controls, resumable copy, managed spill and guarded schema evolution | Relevant L0 and L1 results for each change, then the L2 installed smoke on the integrated package |
+| M5 · frozen production candidate | Freeze the source, archive, pg_lake profile and deployment settings for the proposed scope | Installed correctness and recovery matrix, security checks, backup and restore, application pool rehearsal and the unchanged ordered one-hour trial |
+| M6 · release qualification | [Release gates](release.md) and [native promotion decision](native-direct.md#beyond-the-pilot) | Final native architectures, compatibility, coordinated recovery, approved 24-hour run, signed artifacts and independent verification |
+
+Use **implemented** for code that builds, **tested** for passing focused checks,
+**integrated** after a combined package run and **qualified** only for the exact
+configuration covered by retained evidence. Record any missing test environment
+or failed run with the relevant task. A feature outside the frozen scope stays
+disabled or explicitly unsupported.
+
+### Validation levels
+
+| Level | When | Commands and scope |
+| --- | --- | --- |
+| L0 | During implementation | `make check-fast` generates SQL, checks formatting, runs journaled and direct Rust unit tests, and discovers Python unit tests. Requires a cached Rust toolchain and dependencies, Python 3, Make, C compiler and local loopback sockets. No Docker services. |
+| L1 | At a feature boundary | Run the relevant `test-*-fast` targets below plus a small disposable PostgreSQL fixture for database behavior. Use small limits and explicit crash points. |
+| L2 | After merging related work | Run `make check` and `make test-integration` with a prepared archive and images. This covers managed lifecycle, journaled coexistence and a 320-commit ordered reader smoke. Run the affected installed fault and restore fixtures separately. |
+| L3 | Frozen candidates | Run M5 and M6 qualification separately using the [pilot procedure](../qualification/native-ordered-projection-36a4e99.md#repeat-the-local-gate) and [release gates](release.md). Preserve exact source and runtime identities, failures and journaled regressions. |
+
+Use `make test-installed-managed-admin` for the stock administrator workflow
+and `make test-installed-commit-crash` for both journal feedback boundaries
+in disposable installations. Both use the installed fixture environment.
+
+Use `make test-native-fast` for native workers, admission and runtime profiles,
+`make test-snapshot-fast` for activation and dispatch, `make test-streaming-fast`
+for spill and cleanup, `make test-security-fast` for log and credential tests,
+and `make test-recovery-fast` for retry and schema boundary tests. These are
+unit tests. Use `make test-postgres-fast` with a PostgreSQL 18 server installation to run the [direct management fixtures](../../tests/direct_management/README.md)
+for live PostgreSQL checks. The [security roadmap](security.md) tracks live
+role and grants tests. Review [N10 through N13](native-direct.md#wave-3--qualify-the-integrated-candidate)
+for remaining resource and lifecycle work.
+
+The [M4 installed checks](../qualification/m4-development.md) use
+`make test-installed-m4` for the current group of changes. Add
+`make test-installed-recovery` for a short object-store interruption and
+an invalidated slot with an explicit rebuild. Use `make test-installed-restore`
+to copy the stopped PostgreSQL and MinIO volumes into a second isolated
+project, reject a mismatched object store and test replay after recovery.
+Use `make test-installed-iceberg-rebuild` to verify a read-only logical
+clone and a separate writable journaled mirror rebuilt from application
+data on a fresh install. That fixture checks read-only connections and
+prepared statements during a quiet cutover and rollback. Use `make test-installed-schema` for the private transactional nullable text
+append and subsequent CDC. Run `make test-installed-streaming` to check
+interleaved commits and replay after an injected exit under private grants.
+Use `make test-installed-stream-configured` for administrator opt-in,
+provisioning, crash replay and dropped-subscription cleanup on the
+PostgreSQL data filesystem. Use `make test-installed-stream-crash` for separate capture-child and
+supervisor termination tests. Run `make test-installed-stream-drop` for
+rollback, locked claims and automatic cleanup after removal. Use
+`make test-installed-stream-pressure`
+for fixed-extent refusal and replay. Run `make test-installed-stream-shared`
+for two supervised subscriptions competing for a common spill quota.
+Use `make test-installed-stream-growth` to exercise incremental reservation
+growth and automatic replay under that quota. Run
+`make test-installed-stream-disk` to exhaust bytes and inodes with a
+competing process on a dedicated 8 MiB tmpfs during active capture.
+Use `make test-streaming-disk-race` for the Linux library test that consumes
+the remaining space between measurement and write on a private Docker tmpfs.
+These targets create disposable installations. The separate `make test-installed-reader` target runs 320
+ordered transactions with a statement snapshot reader on the development
+projection runtime. It checks the archive checksum and revision marker.
+Use the clean candidate procedure for qualification.
+
+### Earlier performance work
 
 - [x] Attribute native publishing-backend CPU on the coordinated runtime with three rotated baseline/disabled/enabled comparisons. The [profile](../performance/wal-direct-native-stages.md) identifies catalog loading as the largest measured CPU stage; measured PostgreSQL CSV callbacks and typed JSON reconstruction are small in this workload. Engine-side parsing/encoding/upload separation and wider/bulk shapes remain open.
 
@@ -15,7 +118,7 @@ Start with [supported direction and current boundaries](../design/direct-publica
 - [x] Complete the corrected one-hour reader run: 723 consistent reads and no OOM/retry, but the 8/second envelope still fails its drain deadline, with 27,483/28,800 published in the last observation. Preserve the failure and missing final row verification; see [reader qualification](../performance/wal-direct-selective-repeat.md).
 - [x] Run the no-reader and increased engine-memory controls. Both missed the deadline. At 3 GiB the engine recorded no memory-limit events and publication reached 27,993/28,800. See the [investigation record](direct-write-path.md#efficient-investigation-of-late-run-slowdown).
 
-Continue with the [native direct delivery plan](native-direct.md). It owns the open direct implementation and qualification tasks, starting with the writer boundary, sustained-load diagnosis, recovery tests and subscription design. Managed native direct is the fresh-install default for the standalone topology. Journaled publication is explicit. External writing is deferred.
+The [native direct delivery plan](native-direct.md) owns the remaining direct implementation and qualification tasks. Managed native direct is the fresh-install default for the standalone topology. Journaled publication is explicit. External writing is deferred.
 
 The existing source-push change-log transport is an optional separate experiment, not a prerequisite for local direct publication. Its detailed work and unfinished experiment-specific tasks are retained in the [historical source-push checklist](../archive/source-push-implementation-checklist.md).
 
@@ -55,4 +158,4 @@ The existing source-push change-log transport is an optional separate experiment
 - [x] Profile publication growth with fixed batches, native query/decode counters and compaction. Repeated full file-catalog loads for UPDATE/DELETE dominate the growing cost; compaction cuts observed batch apply from 4.300 to 2.411 seconds while preserving rows/checkpoint. A tested unused-stats candidate has no useful gain. See [profile](../performance/wal-direct-publication-profile.md).
 - [x] Add bounded whole-publication deadlock recovery and repeat sustained load with maintenance. The v13 qualification passes 345 native checks, including exact replay of 1,000 transactions at 4/second, one recovered deadlock and a 1.18-second final drain. The 3,000-transaction run at 10/second still fails its drain deadline despite recovering 15 deadlocks; production capacity remains open; the later prelock experiment above addresses the measured lock cycle in bounded fixtures. See [recovery report](../qualification/wal-direct-deadlock-recovery.md).
 
-Large resumable snapshots, managed direct lifecycle and production qualification remain in the [native direct delivery plan](native-direct.md). Bounded streamed spill and outage/history-loss recovery are already implemented and tested above.
+Large resumable snapshots and production qualification remain in the [native direct delivery plan](native-direct.md). Bounded streamed spill and outage/history-loss recovery are already implemented and tested above.

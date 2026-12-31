@@ -38,8 +38,7 @@ BEGIN
     END IF;
 
     LOCK TABLE ONLY __copy__.source_rows IN ACCESS SHARE MODE;
-    SELECT coalesce(sum(pg_column_size(to_jsonb(s))),0) INTO input_bytes
-    FROM (SELECT id,note FROM __copy__.staged WHERE attempt=p_attempt) s;
+    SELECT verified_bytes INTO STRICT input_bytes FROM __copy__.sealed_stage WHERE attempt=p_attempt;
     native_scope := 'lake_direct_' || prepared.subscription_id;
     PERFORM lake_replication.install_native_control(prepared.subscription_id);
     UPDATE lake_replication.native_registration SET control_namespace=to_regnamespace(native_scope::text)

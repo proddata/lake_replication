@@ -14,6 +14,7 @@ CREATE TABLE __copy__.receipts (
     after_key bigint,
     last_key bigint,
     row_count int NOT NULL,
+    encoded_bytes int NOT NULL CHECK (encoded_bytes BETWEEN 2 AND 8192),
     terminal boolean NOT NULL,
     PRIMARY KEY (attempt, chunk)
 );
@@ -24,6 +25,12 @@ CREATE TABLE __copy__.staged (
     note text NOT NULL,
     PRIMARY KEY (attempt, id)
 );
+
+CREATE FUNCTION __copy__.insert_staged_rows(p_attempt text,p_rows jsonb)
+RETURNS void LANGUAGE sql SET search_path=pg_catalog,pg_temp AS $$
+    INSERT INTO __copy__.staged (attempt,id,note)
+        SELECT p_attempt,id,note FROM jsonb_to_recordset(p_rows) AS r(id bigint,note text)
+$$;
 
 CREATE FUNCTION __copy__.stage_chunk(p_attempt text,p_chunk int,p_after bigint,p_rows jsonb)
 RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
@@ -52,11 +59,11 @@ BEGIN
         RAISE EXCEPTION 'snapshot chunk exceeds its key boundary or row limit' USING ERRCODE='22023';
     END IF;
 
-    INSERT INTO __copy__.staged (attempt,id,note)
-        SELECT p_attempt,id,note FROM jsonb_to_recordset(p_rows) AS r(id bigint,note text);
-    INSERT INTO __copy__.receipts (attempt,chunk,after_key,last_key,row_count,terminal)
-        VALUES (p_attempt,p_chunk,p_after,last_key,rows_count,rows_count<2);
+    PERFORM __copy__.insert_staged_rows(p_attempt,p_rows);
+    INSERT INTO __copy__.receipts (attempt,chunk,after_key,last_key,row_count,encoded_bytes,terminal)
+        VALUES (p_attempt,p_chunk,p_after,last_key,rows_count,octet_length(p_rows::text),rows_count<2);
     UPDATE __copy__.progress SET next_chunk=p_chunk+1,after_key=coalesce(last_key,p_after),complete=rows_count<2
         WHERE id;
 END $$;
 REVOKE ALL ON FUNCTION __copy__.stage_chunk(text,int,bigint,jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION __copy__.insert_staged_rows(text,jsonb) FROM PUBLIC;

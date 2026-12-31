@@ -71,6 +71,7 @@ PUBLICATION local_iceberg_pub
 WITH (
     lake_target='iceberg', lake_publication_mode='journaled',
     lake_target_schema='iceberg_mirror',
+    lake_journal_worker='local_worker',
     lake_credential_file='/absolute/server/path/local-iceberg.env'
 );
 ```

@@ -69,7 +69,7 @@ class LocalIcebergProbe(Probe):
         self.sql("""CREATE SUBSCRIPTION local_iceberg CONNECTION
             'host=127.0.0.1 port=5432 dbname=capture user=local_source sslmode=disable'
             PUBLICATION local_iceberg_pub WITH(lake_target='iceberg', lake_publication_mode = 'journaled',lake_target_schema='iceberg_mirror',
-            lake_credential_file='/tmp/local-iceberg.env')""")
+            lake_journal_worker='local_worker', lake_credential_file='/tmp/local-iceberg.env')""")
 
     def wait_initial_copy(self):
         self.wait("SELECT count(*) FROM lake_replication.initial_copies c JOIN lake_replication.subscriptions s USING(subscription_id) WHERE s.subscription_name='local_iceberg' AND c.state='ready'",'2')

@@ -10,8 +10,9 @@
 
 BEGIN;
 -- Run as the extension installer. Use a fresh, unprivileged LOGIN and a
--- dedicated destination schema. This recipe is database-wide for the
--- replication control plane; it does not isolate subscriptions or storage.
+-- dedicated destination schema. Register each subscription with
+-- lake_journal_worker set to this login. The replication data-plane grants
+-- apply across the database.
 SELECT EXISTS (
     SELECT FROM pg_catalog.pg_roles
     WHERE rolname=:'worker_login' AND rolcanlogin AND rolinherit

@@ -143,6 +143,10 @@ def exercise(recipe):
     q.check('recipe explicitly grants required database TEMPORARY', worker(
             "SELECT has_database_privilege(current_user,current_database(),'TEMPORARY')::text"), 'true')
     negative_checks()
+    fixture = Path(__file__).with_name('journal_data_access.sql').read_text()
+    q.compose('exec', '-T', 'destination', 'psql', '-Xq', '-v', 'ON_ERROR_STOP=1',
+              '-v', 'worker_login='+WORKER, '-U', 'postgres', '-d', 'analytics', input=fixture)
+    q.check('journal data ACLs enforce the documented role boundaries', True, True)
     write_credentials()
     source("CREATE TABLE grants_items(id bigint PRIMARY KEY,payload text NOT NULL); "
            "INSERT INTO grants_items SELECT g,'snapshot-'||g FROM generate_series(1,6000) g; "
@@ -154,7 +158,8 @@ def exercise(recipe):
     connection=f"postgresql://lake_source:{quote(q.SOURCE_PASSWORD,safe='')}@source:5432/application?sslmode=disable"
     destination('CREATE SUBSCRIPTION grants_sub CONNECTION '+literal(connection)+
                 " PUBLICATION grants_pub WITH(lake_target='iceberg', lake_publication_mode = 'journaled',lake_target_schema='worker_lake',"
-                "lake_credential_file='/credentials/grants-worker.env')")
+                "lake_credential_file='/credentials/grants-worker.env', "
+                f"lake_journal_worker='{WORKER}')")
     identity=int(destination("SELECT subscription_id FROM lake_replication.subscriptions WHERE subscription_name='grants_sub'"))
     postmaster=destination('SELECT pg_postmaster_start_time()')
     for name, sql in [

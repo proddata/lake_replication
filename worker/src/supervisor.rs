@@ -1,5 +1,8 @@
-use lake_replication_worker::credentials::Settings;
+use lake_replication_worker::credentials::{
+    DIRECT_PASSWORDS_STDIN, DirectPasswords, NATIVE_LOGIN_STDIN, Settings,
+};
 use lake_replication_worker::logging::event as log_event;
+use lake_replication_worker::managed::{native_bootstrap_query, native_control_query};
 use lake_replication_worker::sql::sql_literal;
 use lake_replication_worker::wire::{Client, Error as WireError, TlsConfig, address_is_loopback};
 use std::env;
@@ -9,8 +12,8 @@ use std::process::{Child, Command, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-#[cfg(test)]
 mod native_dispatch;
+mod native_stream_dispatch;
 
 #[derive(Debug)]
 enum CycleError {
@@ -32,6 +35,9 @@ fn main() {
 }
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
+    if env::args_os().nth(1).as_deref() == Some("--reclaim-dropped-spill".as_ref()) {
+        return native_stream_dispatch::reclaim_dropped(env::args().skip(2).collect());
+    }
     let config = Config::from_env()?;
     let executable_directory = env::current_exe()?
         .parent()
@@ -39,8 +45,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .to_owned();
     let initial_sync = executable_directory.join(binary_name("lake-replication-initial-sync"));
     let mut destination = config.connect()?;
-    acquire_supervisor_lock(&mut destination, config.subscription_id)?;
-    if env::var("LAKE_PUBLICATION_MODE").as_deref() == Ok("native") {
+    let native = env::var("LAKE_PUBLICATION_MODE").as_deref() == Ok("native");
+    acquire_supervisor_lock(&mut destination, config.subscription_id, native)?;
+    if native {
         if !cfg!(feature = "wal-direct-prototype") {
             return Err(
                 "managed native publication requires the opt-in native worker build".into(),
@@ -248,11 +255,32 @@ fn launch_config_replaced(
     Ok(current != config.config_generation)
 }
 
+// A killed supervisor's PostgreSQL session may briefly outlive its OS
+// process. Retry only explicit contention on the same startup connection.
+// Reissuing after an ambiguous reply could acquire a session lock twice.
+fn startup_lock<E>(
+    mut acquire: impl FnMut() -> Result<bool, E>,
+    delays: impl Iterator<Item = Duration>,
+) -> Result<bool, E> {
+    for delay in delays {
+        if acquire()? {
+            return Ok(true);
+        }
+        thread::sleep(delay);
+    }
+    acquire()
+}
+
 fn acquire_supervisor_lock(
     destination: &mut Client,
     subscription_id: i64,
+    native: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    if !try_acquire_supervisor_lock(destination, subscription_id)? {
+    let retries = if native { 20 } else { 0 };
+    if !startup_lock(
+        || try_acquire_supervisor_lock(destination, subscription_id),
+        std::iter::repeat_n(Duration::from_millis(250), retries),
+    )? {
         return Err(
             format!("subscription {subscription_id} already has an active supervisor").into(),
         );
@@ -379,11 +407,15 @@ fn try_acquire_supervisor_lock(
     let rows = destination.simple_query(&format!(
         "SELECT pg_try_advisory_lock(hashtextextended('lake-replication-supervisor:{subscription_id}', 0))::text"
     ))?;
-    Ok(field(
+    match field(
         rows.first().ok_or("advisory lock query returned no row")?,
         0,
         "advisory lock",
-    )? == "true")
+    )? {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        _ => Err("invalid supervisor lock reply".into()),
+    }
 }
 
 #[derive(Debug)]
@@ -885,38 +917,68 @@ fn run_native(
     let generation = config.config_generation;
     let publication = required("LAKE_PUBLICATION")?;
     let target = required("LAKE_DESTINATION_SCHEMA")?;
-    destination.simple_query(&format!(
-        "SELECT lake_replication.start_native_service({subscription},{generation},{})",
-        std::process::id()
-    ))?;
+    native_bootstrap_query(
+        destination,
+        &format!(
+            "SELECT lake_replication.start_native_service({subscription},{generation},{})",
+            std::process::id()
+        ),
+    )?;
     let mut consecutive_failures = 0;
+    let mut initializing = true;
+    let mut last_init_failed = false;
     loop {
-        let desired = native_desired_state(destination, config)?;
+        let desired = native_desired_state(destination, config, initializing)?;
         if desired == "stopped" {
             report_native_stopped(destination, config)?;
             return Ok(());
         }
-        let rows = destination.simple_query(&format!(
-            "SELECT control_schema, activated::text, cdc_buffer_bytes::text FROM lake_replication.prepare_native_worker({subscription},{generation})"
-        ))?;
-        // An empty result commits a terminal admission failure and launch fence.
-        let Some(row) = rows.first() else {
-            return Ok(());
+        let rows = native_bootstrap_query(
+            destination,
+            &format!(
+                "SELECT control_schema, activated::text, cdc_buffer_bytes::text FROM lake_replication.prepare_native_worker({subscription},{generation})"
+            ),
+        )?;
+        let prepared = match native_dispatch::parse_prepared_worker(&rows, subscription)? {
+            native_dispatch::Admission::Parked => return Ok(()),
+            native_dispatch::Admission::WaitingForKeeper => {
+                thread::sleep(Duration::from_millis(500));
+                continue;
+            }
+            native_dispatch::Admission::Ready(prepared) => prepared,
         };
-        let schema = field(row, 0, "native control schema")?;
-        let activated = match field(row, 1, "native activation status")? {
-            "true" => true,
-            "false" => false,
-            _ => return Err("invalid native activation status".into()),
+        let capturing = prepared.phase == native_dispatch::Phase::Capture;
+        if last_init_failed && !capturing {
+            // Only a fresh admission after keeper cleanup may decide that the
+            // final initializer attempt failed to commit activation.
+            return park_native_retries(destination, config);
+        }
+        if initializing && capturing {
+            consecutive_failures = 0;
+        }
+        initializing = !capturing;
+        last_init_failed = false;
+        let streaming = if capturing {
+            match native_stream_dispatch::prepare(destination, config)? {
+                native_stream_dispatch::Dispatch::Ordinary => None,
+                native_stream_dispatch::Dispatch::Retired => return Ok(()),
+                native_stream_dispatch::Dispatch::Streaming(settings) => Some(settings),
+            }
+        } else {
+            None
         };
-        let cdc_buffer_bytes = field(row, 2, "native CDC buffer bytes")?;
-        let mut command = Command::new(if activated { &capture } else { &initialize });
-        if activated {
-            destination.simple_query(&format!(
-                "SELECT lake_replication.report_native_service_cycle({subscription},{generation})"
-            ))?;
+        let mut command = Command::new(if capturing { &capture } else { &initialize });
+        if capturing {
+            native_control_query(
+                destination,
+                &format!(
+                    "SELECT lake_replication.report_native_service_cycle({subscription},{generation})"
+                ),
+            )?;
         }
         command
+            .stdin(Stdio::piped())
+            .env(DIRECT_PASSWORDS_STDIN, "1")
             .env("LAKE_DIRECT_EXPERIMENT", "1")
             .env("LAKE_DIRECT_ADDRESS", &config.destination_address)
             .env("LAKE_DIRECT_DATABASE", &config.destination_database)
@@ -925,22 +987,25 @@ fn run_native(
             .env("LAKE_DIRECT_SLOT", &config.slot)
             .env("LAKE_DIRECT_PUBLICATION", &publication)
             .env("LAKE_DIRECT_TARGET_SCHEMA", &target)
-            .env("LAKE_DIRECT_CONTROL_SCHEMA", schema)
+            .env("LAKE_DIRECT_CONTROL_SCHEMA", prepared.control_schema)
             .env("LAKE_DIRECT_SLOT_PROVISIONING", "preprovisioned")
             .env("LAKE_DIRECT_MAX_COMMITS", "continuous")
-            .env("LAKE_DIRECT_MAX_BYTES", cdc_buffer_bytes)
+            .env(
+                "LAKE_DIRECT_MAX_BYTES",
+                prepared.cdc_buffer_bytes.to_string(),
+            )
             .env("LAKE_DIRECT_PUBLISH_INTERVAL_MS", "1000")
             .env("LAKE_DIRECT_BATCH_MAX_TRANSACTIONS", "32")
             .env("LAKE_SUBSCRIPTION_ID", subscription.to_string())
             .env("LAKE_CONFIG_GENERATION", generation.to_string())
             .env_remove("LAKE_DIRECT_STREAMING")
+            .env_remove(NATIVE_LOGIN_STDIN)
+            .env_remove("LAKE_DESTINATION_PASSWORD")
+            .env_remove("LAKE_SOURCE_PASSWORD")
             .env_remove("LAKE_DIRECT_PASSWORD")
             .env_remove("LAKE_DIRECT_SOURCE_PASSWORD");
-        if let Some(password) = &config.destination_password {
-            command.env("LAKE_DIRECT_PASSWORD", password);
-        }
-        if let Some(password) = &config.source_password {
-            command.env("LAKE_DIRECT_SOURCE_PASSWORD", password);
+        if let Some(stream) = &streaming {
+            stream.settings.configure(&mut command);
         }
         #[cfg(target_os = "linux")]
         {
@@ -961,29 +1026,48 @@ fn run_native(
             }
         }
         let mut child = command.spawn()?;
+        let transfer = child
+            .stdin
+            .take()
+            .ok_or_else(|| io::Error::other("native worker stdin pipe is unavailable"))
+            .and_then(|input| {
+                DirectPasswords::write(
+                    input,
+                    config.destination_password.as_deref(),
+                    config.source_password.as_deref(),
+                )
+            });
+        if let Err(error) = transfer {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(format!("could not send native worker credentials: {error}").into());
+        }
         let mut next_sample = Instant::now() + Duration::from_secs(1);
         let outcome =
             (|| -> Result<Option<std::process::ExitStatus>, Box<dyn std::error::Error>> {
                 loop {
                     if let Some(status) = child.try_wait()? {
+                        // A quota refusal can exit before the first periodic sample.
+                        if let Some(stream) = streaming.as_deref() {
+                            sample_capture(destination, config, child.id(), Some(stream), false)?;
+                        }
                         return Ok(Some(status));
                     }
                     // Avoid reconnecting the control connection while a child is
                     // active. Losing the supervisor lock requires reaping first.
-                    if native_desired_state(destination, config)? != "running" {
+                    if native_desired_state(destination, config, initializing)? != "running" {
                         return Ok(None);
                     }
-                    if activated && Instant::now() >= next_sample {
-                        let pid = child.id();
-                        let rss = std::fs::read_to_string(format!("/proc/{pid}/status"))
-                            .ok()
-                            .and_then(|status| native_rss_bytes(&status))
-                            .map_or_else(|| "NULL".to_owned(), |bytes| bytes.to_string());
-                        destination.simple_query(&format!(
-                            "SELECT lake_replication.sample_native_worker({subscription},{generation},{},{pid},{rss})",
-                            std::process::id()
-                        ))?;
-                        next_sample = Instant::now() + Duration::from_secs(10);
+                    if capturing && Instant::now() >= next_sample {
+                        sample_capture(
+                            destination,
+                            config,
+                            child.id(),
+                            streaming.as_deref(),
+                            true,
+                        )?;
+                        let seconds = if streaming.is_some() { 2 } else { 10 };
+                        next_sample = Instant::now() + Duration::from_secs(seconds);
                     }
                     thread::sleep(config.poll_interval);
                 }
@@ -996,23 +1080,27 @@ fn run_native(
             report_native_stopped(destination, config)?;
             return Ok(());
         };
-        if !activated && status.success() {
+        if !capturing && status.success() {
             consecutive_failures = 0;
             continue;
         }
-        if activated
+        if capturing
             && status.code() == Some(lake_replication_worker::managed::NATIVE_BUFFER_LIMIT_EXIT)
         {
-            destination.simple_query(&format!(
-                "SELECT lake_replication.report_native_buffer_limit({subscription},{generation})"
-            ))?;
+            native_control_query(
+                destination,
+                &format!(
+                    "SELECT lake_replication.report_native_buffer_limit({subscription},{generation})"
+                ),
+            )?;
             return Ok(());
         }
         if consecutive_failures == 8 {
-            destination.simple_query(&format!(
-                "SELECT lake_replication.report_native_retry_exhausted({subscription},{generation})"
-            ))?;
-            return Ok(());
+            if initializing {
+                last_init_failed = true;
+                continue;
+            }
+            return park_native_retries(destination, config);
         }
         let delay = retry_delay(
             config.base_backoff,
@@ -1020,20 +1108,68 @@ fn run_native(
             consecutive_failures,
         );
         consecutive_failures += 1;
-        destination.simple_query(&format!(
-            "SELECT lake_replication.report_native_service_failure({subscription},{generation},{},{})",
-            sql_literal(&format!("managed native worker exited with {status}")),
-            delay.as_millis()
-        ))?;
+        let report = if initializing {
+            native_bootstrap_query
+        } else {
+            native_control_query
+        };
+        report(
+            destination,
+            &format!(
+                "SELECT lake_replication.report_native_service_failure({subscription},{generation},{},{})",
+                sql_literal(&format!("managed native worker exited with {status}")),
+                delay.as_millis()
+            ),
+        )?;
         let deadline = Instant::now() + delay;
         while let Some(remaining) = deadline.checked_duration_since(Instant::now()) {
             thread::sleep(remaining.min(config.poll_interval));
-            if native_desired_state(destination, config)? != "running" {
+            if native_desired_state(destination, config, initializing)? != "running" {
                 report_native_stopped(destination, config)?;
                 return Ok(());
             }
         }
     }
+}
+
+fn park_native_retries(
+    destination: &mut Client,
+    config: &Config,
+) -> Result<(), Box<dyn std::error::Error>> {
+    native_control_query(
+        destination,
+        &format!(
+            "SELECT lake_replication.report_native_retry_exhausted({},{})",
+            config.subscription_id, config.config_generation
+        ),
+    )?;
+    Ok(())
+}
+
+fn sample_capture(
+    destination: &mut Client,
+    config: &Config,
+    pid: u32,
+    streaming: Option<&native_stream_dispatch::Stream>,
+    running: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let supervisor = std::process::id();
+    let subscription = config.subscription_id;
+    let generation = config.config_generation;
+    let rss = running
+        .then(|| std::fs::read_to_string(format!("/proc/{pid}/status")).ok())
+        .flatten()
+        .and_then(|status| native_rss_bytes(&status))
+        .map_or_else(|| "NULL".to_owned(), |bytes| bytes.to_string());
+    let mut query = format!(
+        "SELECT lake_replication.sample_native_worker({subscription},{generation},{supervisor},{pid},{rss})"
+    );
+    if let Some(stream) = streaming {
+        let sample = stream.sample()?;
+        query.push_str(&format!("; SELECT lake_replication.sample_native_spill({subscription},{generation},{supervisor},{pid},{}::jsonb)",sql_literal(&sample)));
+    }
+    native_control_query(destination, &query)?;
+    Ok(())
 }
 
 fn native_rss_bytes(status: &str) -> Option<i64> {
@@ -1051,11 +1187,20 @@ fn native_rss_bytes(status: &str) -> Option<i64> {
 fn native_desired_state(
     destination: &mut Client,
     config: &Config,
+    initializing: bool,
 ) -> Result<String, Box<dyn std::error::Error>> {
-    let rows = destination.simple_query(&format!(
-        "SELECT desired_state FROM lake_replication.native_service_state({},{})",
-        config.subscription_id, config.config_generation
-    ))?;
+    let query = if initializing {
+        native_bootstrap_query
+    } else {
+        native_control_query
+    };
+    let rows = query(
+        destination,
+        &format!(
+            "SELECT desired_state FROM lake_replication.native_service_state({},{})",
+            config.subscription_id, config.config_generation
+        ),
+    )?;
     let row = rows
         .first()
         .ok_or("native service status row disappeared")?;
@@ -1066,10 +1211,13 @@ fn report_native_stopped(
     destination: &mut Client,
     config: &Config,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    destination.simple_query(&format!(
-        "SELECT lake_replication.report_native_service_stopped({},{})",
-        config.subscription_id, config.config_generation
-    ))?;
+    native_control_query(
+        destination,
+        &format!(
+            "SELECT lake_replication.report_native_service_stopped({},{})",
+            config.subscription_id, config.config_generation
+        ),
+    )?;
     Ok(())
 }
 
@@ -1687,6 +1835,26 @@ mod tests {
             failover: false,
             confirmed_lsn: 0x100,
             current_lsn: 0x180,
+        }
+    }
+
+    #[test]
+    fn startup_lock_retries_only_explicit_contention() {
+        for (retries, outcomes, expected, calls) in [
+            (0, vec![Ok(false), Ok(true)], Ok(false), 1),
+            (2, vec![Ok(false), Ok(true)], Ok(true), 2),
+            (1, vec![Ok(false), Ok(false)], Ok(false), 2),
+            (2, vec![Err("lost reply"), Ok(true)], Err("lost reply"), 1),
+        ] {
+            let mut attempts = 0;
+            let result = startup_lock(
+                || {
+                    attempts += 1;
+                    outcomes[attempts - 1]
+                },
+                std::iter::repeat_n(Duration::ZERO, retries),
+            );
+            assert_eq!((result, attempts), (expected, calls));
         }
     }
 

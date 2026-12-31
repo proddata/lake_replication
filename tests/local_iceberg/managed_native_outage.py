@@ -71,6 +71,13 @@ class ManagedOutage(ManagedNative):
             guidance = 'disable and enable' if self.exhaust_retries else 'WAL'
             self.check('operator sees critical WAL pressure and recovery guidance',
                        down['pressure_state'] == 'critical' and guidance in (down['recovery_action'] or ''), True)
+            if self.check_monitor:
+                report = self.verify_monitor('critical', 2)
+                native, = report['subscriptions']
+                self.check('monitor identifies WAL pressure on the affected subscription',
+                           [native['subscription_name'], native['pressure_state'],
+                            native['confirmed_flush_lsn'], native['replay_floor']],
+                           ['managed_native', 'critical', before['confirmed_flush_lsn'], before['replay_floor']])
             expected_failure = 'retry_exhausted' if self.exhaust_retries else None
             self.check('outage preserves healthy slot history and reports the expected failure state',
                        [down['slot_health'], down['native_failure']], ['ready', expected_failure])
@@ -113,10 +120,17 @@ class ManagedOutage(ManagedNative):
         self.wait_feedback(subscription)
         self.check('publication continues after storage recovery', self.value(
             "SELECT pressure_state='normal' AND commits=" + str(expected+1) + status), 't')
+        if self.check_monitor:
+            self.verify_monitor('ok', 0)
         super().drop_and_verify(subscription)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check-monitor', action='store_true',
+                        help='exercise the packaged monitor on the ordered-projection runtime')
     parser.add_argument('--exhaust-retries', action='store_true')
-    sys.exit(ManagedOutage(parser.parse_args().exhaust_retries).run())
+    args = parser.parse_args()
+    fixture = ManagedOutage(args.exhaust_retries)
+    fixture.check_monitor = args.check_monitor
+    sys.exit(fixture.run())

@@ -74,6 +74,22 @@ checksums. An upstream commit alone does not identify this runtime. The
 upstream submodule remains unchanged; this local patchset can be removed when
 an upstream revision containing an equivalent reviewed fix is qualified.
 
+## Verify an installed profile
+
+Run the following inside the unpacked bundle to check the pilot profile.
+Use `--profile default` for the original v2 runtime. Select the PostgreSQL
+installation with `PG_CONFIG` if it is outside PATH.
+
+    python3 PG_LAKE_PREREQUISITE/patchset.py verify --profile ordered-projection
+
+This read-only command requires no source checkout or running database. It
+checks the installed marker against the bundle and rehashes both libraries.
+Keep the JSON output with deployment records. Protect the marker and compare
+the reported hashes to a trusted build record when verifying provenance.
+Restart PostgreSQL after a library change and verify settings in fresh
+authenticated sessions. Files on disk cannot identify code already loaded
+in a backend.
+
 ## Install the ordered projection candidate
 
 This optional candidate uses the same manifest cleanup and reader snapshot as

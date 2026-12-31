@@ -5,6 +5,34 @@ script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 pg_config=${PG_CONFIG:-pg_config}
 destination_root=${DESTDIR:-}
 worker_dir=/usr/local/bin
+profile=
+development_upgrade=false
+upgrade_file=lake_replication--0.1.0-beta.4--0.1.0-beta.5.sql
+upgrade_payload=DEVELOPMENT_UPDATES/$upgrade_file
+
+usage() {
+    echo "usage: ./install.sh [--verify-profile default|ordered-projection] [--enable-development-upgrade]" >&2
+    exit 1
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --verify-profile)
+            [ "$#" -ge 2 ] && [ -z "$profile" ] || usage
+            case "$2" in
+                default|ordered-projection) profile=$2 ;;
+                *) usage ;;
+            esac
+            shift 2
+            ;;
+        --enable-development-upgrade)
+            ! "$development_upgrade" || usage
+            development_upgrade=true
+            shift
+            ;;
+        *) usage ;;
+    esac
+done
 
 if ! command -v sha256sum >/dev/null 2>&1; then
     echo "lake-replication install: sha256sum is required to verify the bundle" >&2
@@ -15,22 +43,35 @@ if ! (cd "$script_dir" && sha256sum -c --quiet SHA256SUMS); then
     exit 1
 fi
 
+if "$development_upgrade"; then
+    if [ ! -f "$script_dir/$upgrade_payload" ] || ! awk -v path="$upgrade_payload" '
+        $2 == "./" path || $2 == path { count++ }
+        END { exit count != 1 }
+    ' "$script_dir/SHA256SUMS"; then
+        echo "lake-replication install: --enable-development-upgrade requires the verified development upgrade archive" >&2
+        exit 1
+    fi
+elif [ -d "$script_dir/DEVELOPMENT_UPDATES" ]; then
+    echo "lake-replication install: development upgrade archive requires --enable-development-upgrade" >&2
+    exit 1
+fi
+
 if ! command -v "$pg_config" >/dev/null 2>&1; then
     echo "lake-replication install: pg_config was not found" >&2
     exit 1
 fi
 
-postgres_version=$($pg_config --version)
+postgres_version=$("$pg_config" --version)
 case "$postgres_version" in
-    "PostgreSQL 18"*) ;;
+    "PostgreSQL 18."*) ;;
     *)
         echo "lake-replication install: PostgreSQL 18 is required; found $postgres_version" >&2
         exit 1
         ;;
 esac
 
-shared_extension_dir=$($pg_config --sharedir)/extension
-library_dir=$($pg_config --pkglibdir)
+shared_extension_dir=$("$pg_config" --sharedir)/extension
+library_dir=$("$pg_config" --pkglibdir)
 if [ ! -f "$shared_extension_dir/pg_lake.control" ]; then
     echo "lake-replication install: pg_lake must be installed before this bundle" >&2
     exit 1
@@ -42,6 +83,25 @@ fi
 if [ ! -f "$shared_extension_dir/dblink.control" ]; then
     echo "lake-replication install: the PostgreSQL dblink extension is required" >&2
     exit 1
+fi
+if [ ! -f "$shared_extension_dir/btree_gist.control" ]; then
+    echo "lake-replication install: the PostgreSQL btree_gist extension is required" >&2
+    exit 1
+fi
+
+# PostgreSQL discovers update paths from the whole extension directory,
+# including scripts left by another build. Never silently expose those paths
+# with the fresh-only package or remove files owned by another installation.
+if ! "$development_upgrade"; then
+    for file in "$destination_root$shared_extension_dir"/lake_replication--*.sql \
+                "$destination_root$shared_extension_dir"/lake_replication--*.control; do
+        [ -e "$file" ] || [ -L "$file" ] || continue
+        if [ "${file##*/}" = lake_replication--0.1.0-beta.5.sql ] && [ -f "$file" ] && [ ! -L "$file" ]; then
+            continue
+        fi
+        echo "lake-replication install: fresh installation requires a clean extension directory. Conflicting file: $file" >&2
+        exit 1
+    done
 fi
 
 case "$(cat "$script_dir/TARGETARCH")" in
@@ -57,6 +117,13 @@ if [ "$(uname -m)" != "$expected_machine" ]; then
     exit 1
 fi
 
+if [ -n "$profile" ]; then
+    PG_CONFIG="$pg_config" python3 "$script_dir/PG_LAKE_PREREQUISITE/patchset.py" verify --profile="$profile"
+    echo "Verified installed pg_lake profile: $profile"
+else
+    echo "Installed pg_lake profile has not been verified. Use --verify-profile to check before installation."
+fi
+
 install -d "$destination_root$worker_dir"
 install -d "$destination_root$shared_extension_dir"
 install -d "$destination_root$library_dir"
@@ -65,10 +132,19 @@ for binary in "$script_dir"/payload/bin/lake-replication-*; do
 done
 install -m 0755 "$script_dir/payload/lib/lake_replication.so" \
     "$destination_root$library_dir/lake_replication.so"
-for extension_file in "$script_dir"/payload/extension/*; do
-    install -m 0644 "$extension_file" \
-        "$destination_root$shared_extension_dir/$(basename -- "$extension_file")"
+for extension_file in lake_replication.control lake_replication--0.1.0-beta.5.sql; do
+    install -m 0644 "$script_dir/payload/extension/$extension_file" \
+        "$destination_root$shared_extension_dir/$extension_file"
 done
+
+if "$development_upgrade"; then
+    install -m 0644 "$script_dir/$upgrade_payload" "$destination_root$shared_extension_dir/$upgrade_file"
+    cat <<'EOF'
+Installed the offline beta.4 to beta.5 development SQL update. Keep
+subscriptions stopped and follow the development upgrade procedure in README.md
+before running ALTER EXTENSION in each destination database as a superuser.
+EOF
+fi
 
 cat <<EOF
 Installed lake_replication $(cat "$script_dir/VERSION") for $postgres_version
@@ -77,8 +153,8 @@ from source revision $(cat "$script_dir/SOURCE_REVISION").
 Compatibility was validated against pg_lake 3.6 at commit
 8180647d4535fdb1ed223f92f301ba6094a8ec3e. See COMPATIBILITY.md in the bundle;
 the installed pg_lake source revision cannot be determined from pg_config.
-Native direct uses the separately installed lake-replication-local-catalog-v2
-prerequisite. See PG_LAKE_PREREQUISITE/README.md and MANAGED_DIRECT.md.
+Native direct requires a separately installed pg_lake profile.
+See PG_LAKE_PREREQUISITE/README.md and MANAGED_DIRECT.md.
 
 Before creating subscriptions:
 1. Add pg_extension_base to shared_preload_libraries and restart PostgreSQL.

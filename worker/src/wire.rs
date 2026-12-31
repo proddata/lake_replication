@@ -60,6 +60,7 @@ pub struct Client {
     reader: MessageReader,
     trace: Option<crate::trace::QueryTrace>,
     last_query_sqlstate: Option<String>,
+    idle_after_error: bool,
 }
 
 enum Transport {
@@ -239,6 +240,7 @@ impl Client {
             reader: MessageReader::default(),
             trace,
             last_query_sqlstate: None,
+            idle_after_error: false,
         };
         let mut scram = None;
         let mut scram_verified = false;
@@ -407,8 +409,13 @@ impl Client {
         self.last_query_sqlstate.as_deref()
     }
 
+    pub(crate) fn idle_after_error(&self) -> bool {
+        self.idle_after_error
+    }
+
     fn simple_query_inner(&mut self, sql: &str) -> Result<Vec<Vec<Option<String>>>, Error> {
         self.last_query_sqlstate = None;
+        self.idle_after_error = false;
         self.send_message(b'Q', nul_terminated(sql).as_slice())?;
         let mut rows = Vec::new();
         let mut server_error = None;
@@ -421,6 +428,7 @@ impl Client {
                     b'Z' => {
                         if body.len() == 1 && matches!(body[0], b'I' | b'T' | b'E') {
                             self.last_query_sqlstate = server_code;
+                            self.idle_after_error = body[0] == b'I';
                         }
                         return Err(server_error.take().unwrap());
                     }
@@ -489,6 +497,7 @@ impl Client {
 
     pub fn read_copy_data(&mut self) -> Result<Vec<u8>, Error> {
         self.last_query_sqlstate = None;
+        self.idle_after_error = false;
         loop {
             let (tag, body) = self.read_message()?;
             match tag {

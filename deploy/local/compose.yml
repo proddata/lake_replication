@@ -13,7 +13,7 @@ services:
       - -c
       - max_worker_processes=24
       - -c
-      - max_slot_wal_keep_size=1024MB
+      - max_slot_wal_keep_size=${LAKE_FIXTURE_SLOT_WAL_LIMIT:-1024MB}
       - -c
       - shared_preload_libraries=pg_extension_base
       - -c

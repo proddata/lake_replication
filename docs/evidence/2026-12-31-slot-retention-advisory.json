@@ -1,0 +1,96 @@
+{
+  "date": "2026-12-31",
+  "_retention": "Local development only. Raw runs under .qualification/<project> and logs in /private/tmp. Archive durably before release.",
+  "scope": "Fresh provider installation on disposable PostgreSQL 18.6 Linux ARM64. No hosted service changes or production sizing.",
+  "archive_sha256": "8a0dab252687830546089e0073d9420e15a3b863198df0971839eab92e0d1238",
+  "manifest_sha256": "fc985c06250d279a04ecfaf6a4fed39c41729549066c63d90fc57625862b1344",
+  "revision": "75ef217f6940b5dddb11861e41277855542b64a9-dirty",
+  "packaged_files": {
+    "MANAGED_ADMIN_CHECK.sql": "a6bde5fbf2106f761b2533acb005109833d7701da3558bfe44e73ea1286a3d56",
+    "README.md": "8985bee4a19ed5fab555e04d8e3b9eba68eb60d198d8e88d05ba9b886206ee08",
+    "MANAGED_DIRECT.md": "6a8fa61dccde076f76f6b07097be2661640f7907401e1368565ec8bb4be38629",
+    "NATIVE_PRESSURE.md": "da6b1c1c80ec0f76403adbb3deb168c37dded938dbc621df01ad7db6ef76af65"
+  },
+  "runs": {
+    "snapshot-selfservice": {
+      "project": "lake-push-probe-20261231-110012-13a85c37",
+      "checks": 16,
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "results_sha256": "db8dd9c8769298adc5c3ab2f0ed94aaacddaeea0881c03fefedc880d51e8b606",
+      "max_slot_wal_keep_size": "1GB",
+      "slot_wal_retention": "absent",
+      "valid_worker_exit": 0,
+      "unmanaged_worker_exit": 3
+    },
+    "managed-admin": {
+      "project": "lake-push-probe-20261231-110013-23f02870",
+      "checks": 26,
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "results_sha256": "237f44d32b567f7ade0ab3558079369ad580fabc07a18c7073f6625d6e88661b",
+      "max_slot_wal_keep_size": "-1",
+      "slot_wal_retention": "warning",
+      "valid_worker_exit": 0,
+      "unmanaged_worker_exit": 3
+    }
+  },
+  "images": {
+    "PUSH_PG_LAKE_IMAGE": {
+      "reference": "lake-local-iceberg:pilot-fixture-36a4e99",
+      "id": "sha256:abc7eef7530112fb537c99e683a3e102e48c6ec4ac9f7dce49584c6e24f1549b",
+      "architecture": "arm64",
+      "digests": [
+        "lake-local-iceberg@sha256:abc7eef7530112fb537c99e683a3e102e48c6ec4ac9f7dce49584c6e24f1549b"
+      ]
+    },
+    "PUSH_STORAGE_IMAGE": {
+      "reference": "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+      "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+      "architecture": "arm64",
+      "digests": [
+        "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+      ]
+    },
+    "PUSH_STORAGE_INIT_IMAGE": {
+      "reference": "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+      "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+      "architecture": "arm64",
+      "digests": [
+        "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      ]
+    }
+  },
+  "pg_lake_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+  "reader_snapshot_runtime": {
+    "patchset": "lake-replication-local-catalog-v2-ordered-projection",
+    "upstream_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+    "patch_sha256": "37fa589834abc82d10785b9c93f1f9f1ec8fde223b266a85e3d169f078a92170",
+    "state": "after",
+    "manifest_sha256": "051c37aa4564534f4eead9770d02e1ea8cb5d209e64d9823287a68f5cf86140d",
+    "postgres_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2)",
+    "libraries": {
+      "pg_lake_iceberg": "607b796f36401b8cc0140b43bd194d38b6e32de6f0002b44fb5675e7ea3e9b0c",
+      "pg_lake_table": "85cc1a40d6cdc1a92f356b1f04607ba283550254f39494df40d72af2df96767a"
+    }
+  },
+  "installed_archive_binary_sha256": [
+    "9dce8456a4eba8794171e2c788bc94a59dae0136b8b46b15a0484c7c0a75df43  /usr/local/bin/lake-replication-direct",
+    "efe70940c54cec7a116827033fc3b1b24912adedd55e3f5115dd0395b3171c7d  /usr/local/bin/lake-replication-direct-init",
+    "c127214b7798601ccf1f5831e73dc9d43fbe82468bf3553a4167bec72d33fafa  /usr/local/bin/lake-replication-initial-sync",
+    "3bf77aded683ea5fd85903155cc886a0340e3289432a312ab39ad29a892e7141  /usr/local/bin/lake-replication-publisher",
+    "afd932c17334744ccf8250b8b1785aa4822228bacc33d6967e365144caa52b42  /usr/local/bin/lake-replication-receiver",
+    "0c8b104039d7cd5edf74d55f110ac0321e03b463546bb46d2dd456f20b0ea80f  /usr/local/bin/lake-replication-supervisor",
+    "2876eb8ef5d269c541cda5ef3911248399e4486f665a54599cfbde4b1add9dd1  /usr/lib/postgresql/18/lib/lake_replication.so"
+  ],
+  "sources_sha256": {
+    "deploy/local/compose.yml": "c9e7cfa2b95783250c0a0139d84aade154a6262e50a566756a518028894cdecd",
+    "tests/direct_management/native_snapshot_selfservice.py": "25cd42bc4b38cdc04224ff3d4ebb761acca4c03ff6d0f03f6b11880edcad66a6",
+    "tests/local_iceberg/managed_snapshot_handoff.py": "64495359fd3512adb23d9f0161ecb8a3062f4535d607c50d61307532938bd204",
+    "tests/direct_management/native_admin_capacity.py": "3cad1b039499c8197355054d2ee8aef57455693c261fe8074da5adb0d6a11b37"
+  },
+  "local_logs_sha256": {
+    "check": "94639fb4013dc327a113c20732d00b9ac84e659573a465af42d7aa1c8dc2d57c",
+    "capacity": "946dde81e1b3b11b8437140006f94f8018eb4ae5d949e95532d7ba902a048110"
+  }
+}

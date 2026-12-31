@@ -155,7 +155,166 @@ poc-stop:
 	$(POC_COMPOSE) stop
 poc-down:
 	$(POC_COMPOSE) down -v
+# L0 runs without Docker. Keep the default journal build alongside the native binaries.
+.PHONY: check-fast test-native-fast test-snapshot-fast test-streaming-fast test-streaming-disk-race test-security-fast test-recovery-fast test-postgres-fast test-installed-stream-shared test-installed-stream-growth test-installed-stream-disk test-installed-stream-drop test-installed-stream-configured test-installed-stream-pressure test-installed-stream-crash test-installed-streaming test-installed-snapshot-handoff test-installed-snapshot-multi test-installed-snapshot-typed test-installed-snapshot-mixed test-installed-snapshot-fanout test-installed-snapshot-optin test-installed-snapshot-delegated test-installed-snapshot-selfservice test-installed-managed-admin test-installed-trusted-admin test-installed-trusted-spill test-development-iceberg-upgrade test-packaged-iceberg-upgrade test-packaged-development-upgrade test-development-upgrade test-installed-snapshot-large test-installed-snapshot-varied test-installed-snapshot-retry test-installed-m4 test-installed-recovery test-installed-commit-crash test-installed-restore test-installed-iceberg-rebuild test-installed-schema test-installed-reader test-integration
+check-fast: lake-replication-extension
+	python3 extensions/lake_replication/build-native-control.py experiments/wal_direct/install.sql extensions/lake_replication/native-control.sql > /dev/null
+	cargo fmt --all -- --check
+	cargo test --locked --workspace --quiet
+	cargo test --locked --features wal-direct-prototype --bin lake-replication-direct --bin lake-replication-direct-init --quiet
+	@set -e; for suite in admission direct_management performance qualification replication security soak streaming support upstream; do \
+		echo "Unit tests in tests/$$suite"; \
+		python3 -m unittest discover -s tests/$$suite -p 'test_*.py'; \
+	done
+	sh -n deploy/install/install.sh
+
+test-native-fast: lake-replication-extension
+	python3 -m unittest discover -s tests/qualification -p 'test_native_monitor.py'
+	python3 -m unittest discover -s tests/admission
+	python3 -m unittest discover -s tests/qualification -p 'test_*profile.py'
+	cargo test --locked --features wal-direct-prototype --bin lake-replication-direct --bin lake-replication-direct-init
+
+test-snapshot-fast:
+	cargo test --locked --features wal-direct-prototype --bin lake-replication-direct-init
+	cargo test --locked --bin lake-replication-supervisor native_dispatch
+
+test-streaming-fast:
+	cargo test --locked --lib direct_spill
+	python3 -m unittest discover -s tests/streaming
+	cargo test --locked --features wal-direct-prototype --bin lake-replication-direct
+
+test-streaming-disk-race:
+	docker build --no-cache-filter spill-race-test --target spill-race-test -f deploy/install/Dockerfile .
+
+test-security-fast:
+	python3 -m unittest discover -s tests/security
+	cargo test --locked --workspace credentials
+
+test-recovery-fast:
+	cargo test --locked --features wal-direct-prototype --bin lake-replication-direct direct_retry
+	python3 -m unittest discover -s tests/direct_management
+
+test-postgres-fast:
+	python3 tests/direct_management/fast_postgres.py
+
+# Focused installed checks using the projection runtime and one development archive.
+test-installed-stream-shared:
+	python3 tests/local_iceberg/managed_stream_shared.py
+
+test-installed-stream-growth:
+	python3 tests/local_iceberg/managed_stream_shared.py --incremental
+
+test-installed-stream-disk:
+	python3 tests/local_iceberg/managed_stream_pressure.py --exhaust
+
+test-installed-stream-pressure:
+	python3 tests/local_iceberg/managed_stream_pressure.py
+
+test-installed-stream-drop:
+	python3 tests/local_iceberg/managed_stream_crash.py --drop
+
+test-installed-stream-configured:
+	python3 tests/local_iceberg/managed_stream_crash.py --configured
+	python3 tests/local_iceberg/managed_stream_crash.py --configured --drop
+
+test-installed-stream-crash:
+	python3 tests/local_iceberg/managed_stream_crash.py
+	python3 tests/local_iceberg/managed_stream_crash.py --kill-supervisor
+
+test-installed-streaming:
+	python3 tests/local_iceberg/managed_native_streaming.py
+
+test-installed-reader:
+	python3 tests/local_iceberg/managed_development_reader.py
+
+test-installed-schema:
+	python3 tests/local_iceberg/managed_schema_cutover.py
+
+test-installed-snapshot-handoff:
+	python3 tests/local_iceberg/managed_snapshot_handoff.py
+
+test-installed-snapshot-multi:
+	python3 tests/local_iceberg/managed_snapshot_handoff.py --multi-worker
+
+test-installed-snapshot-typed:
+	python3 tests/local_iceberg/managed_snapshot_handoff.py --typed-worker
+
+test-installed-snapshot-mixed:
+	python3 tests/local_iceberg/managed_snapshot_handoff.py --mixed-worker
+
+test-installed-snapshot-fanout:
+	python3 tests/local_iceberg/managed_snapshot_handoff.py --fanout-worker
+
+test-installed-snapshot-optin:
+	python3 tests/local_iceberg/managed_snapshot_handoff.py --optin-worker
+
+test-installed-snapshot-delegated:
+	python3 tests/local_iceberg/managed_snapshot_handoff.py --delegated-worker
+
+test-packaged-iceberg-upgrade:
+	python3 tests/local_iceberg/managed_iceberg_upgrade.py --packaged
+
+test-development-iceberg-upgrade:
+	python3 tests/local_iceberg/managed_iceberg_upgrade.py
+
+test-packaged-development-upgrade:
+	sh tests/local_iceberg/development_upgrade.sh "$(LAKE_MANAGED_NATIVE_ARCHIVE)" "$(PUSH_PG_LAKE_IMAGE)" --packaged
+
+test-development-upgrade:
+	sh tests/local_iceberg/development_upgrade.sh "$(LAKE_MANAGED_NATIVE_ARCHIVE)" "$(PUSH_PG_LAKE_IMAGE)"
+
+test-installed-trusted-spill:
+	python3 tests/local_iceberg/managed_stream_crash.py --configured --drop --trusted-install
+
+test-installed-managed-admin:
+	LAKE_FIXTURE_SLOT_WAL_LIMIT=-1 python3 tests/local_iceberg/managed_snapshot_handoff.py --selfservice-worker --aiven-admin
+
+test-installed-trusted-admin:
+	python3 tests/local_iceberg/managed_snapshot_handoff.py --selfservice-worker --trusted-install
+
+test-installed-snapshot-selfservice:
+	python3 tests/local_iceberg/managed_snapshot_handoff.py --selfservice-worker
+
+test-installed-snapshot-large:
+	python3 tests/local_iceberg/managed_snapshot_handoff.py --large-worker
+
+test-installed-snapshot-varied:
+	python3 tests/local_iceberg/managed_snapshot_handoff.py --varied-worker
+
+# Uses the full supervisor backoff schedule.
+test-installed-snapshot-retry:
+	python3 tests/local_iceberg/managed_snapshot_handoff.py --final-retry
+
+test-installed-commit-crash:
+	python3 tests/local_iceberg/managed_commit_crash.py --worker-async-defaults --before-feedback
+	python3 tests/local_iceberg/managed_commit_crash.py --worker-async-defaults
+
+test-installed-m4:
+	python3 tests/local_iceberg/managed_operations.py
+	python3 tests/local_iceberg/managed_native_filesystem.py
+	python3 tests/local_iceberg/managed_snapshot_handoff.py
+	python3 tests/local_iceberg/managed_retention.py
+
+# Temporary object storage interruption and disposable slot loss with a fresh rebuild.
+test-installed-recovery:
+	python3 tests/local_iceberg/managed_native_outage.py --check-monitor
+	python3 tests/local_iceberg/managed_native_slot_loss.py invalidated --rebuild --check-monitor
+
+# Offline copy of both disposable volumes, with a second isolated Compose project.
+test-installed-iceberg-rebuild:
+	python3 tests/local_iceberg/managed_iceberg_rebuild.py
+
+test-installed-restore:
+	python3 tests/local_iceberg/managed_cold_restore.py
+
+# L2 needs an existing archive and pinned local images. Keep the reader run bounded.
+test-integration:
+	python3 tests/local_iceberg/managed_native.py
+	python3 tests/local_iceberg/managed_reader_soak.py --strategy ordered --smoke --statement-snapshot
+
 check:
+	python3 -m compileall -q tests/direct_management
+	python3 -m unittest discover -s tests/direct_management
 	python3 -m unittest discover -s tests/security -p 'test_*.py'
 	python3 -m py_compile tests/security/probe_sql.py tests/security/probe_tls.py tests/security/archive_tls_upgrade.py
 	python3 -m py_compile tests/security/worker_identity_probe.py

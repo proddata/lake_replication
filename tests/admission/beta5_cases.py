@@ -55,6 +55,24 @@ def upgrade_and_restore(q,c):
         rejected('upgrade refuses to flatten custom grant chains',"ALTER EXTENSION lake_replication UPDATE TO '0.1.0-beta.5'",'custom dependencies')
         sql(f'SET ROLE {reader}; REVOKE SELECT(published_lsn) ON lake_replication.checkpoints FROM {editor}')
         rejected('upgrade refuses enabled configuration',f"BEGIN; INSERT INTO lake_replication.worker_launch_config(subscription_id,slot_name,publication_name,source_database,destination_database,source_address,destination_address,destination_schema) VALUES({sid},'x','x','application','{db}','source:5432','/var/run/postgresql:5432','public'); ALTER EXTENSION lake_replication UPDATE TO '0.1.0-beta.5'",'stop subscriptions')
+        rejected('upgrade refuses a table detached from extension membership', """
+          BEGIN;
+          ALTER EXTENSION lake_replication DROP TABLE lake_replication.initial_copy_rows;
+          ALTER EXTENSION lake_replication UPDATE TO '0.1.0-beta.5';
+        """, 'custom dependencies')
+        # Reproduce distinct extension and member owners in the development fixture.
+        split_owner_frontier = sql(f"""BEGIN;
+          CREATE ROLE beta5_provider SUPERUSER;
+          ALTER SCHEMA lake_replication OWNER TO beta5_provider;
+          ALTER TABLE lake_replication.checkpoints OWNER TO beta5_provider;
+          ALTER TABLE lake_replication.initial_copy_rows OWNER TO beta5_provider;
+          SET LOCAL ROLE beta5_provider;
+          ALTER EXTENSION lake_replication UPDATE TO '0.1.0-beta.5';
+          SET LOCAL ROLE {reader};
+          SELECT published_lsn FROM lake_replication.checkpoints ORDER BY published_lsn DESC LIMIT 1;
+          ROLLBACK;""")
+        q.check('member-owner upgrade preserves the operator column grant', split_owner_frontier.splitlines()[-1], '0/8')
+        q.check('rollback from a member-owner upgrade preserves the initial state', digest(), before)
         sql("BEGIN; ALTER EXTENSION lake_replication UPDATE TO '0.1.0-beta.5'; ROLLBACK")
         q.check('beta5 rollback preserves beta4 version and checkpoint table',sql("SELECT extversion||':'||(SELECT relkind::text FROM pg_class WHERE oid='lake_replication.checkpoints'::regclass) FROM pg_extension WHERE extname='lake_replication'"),'0.1.0-beta.4:r')
         q.check('beta5 rollback preserves all old frontiers and staged rows',digest(),before)

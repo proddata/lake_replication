@@ -32,7 +32,8 @@ BEGIN
     WHERE g.pid=p_guard AND e.pid=p_exporter AND g.datname=current_database() AND e.backend_type='walsender'
       AND g.usesysid=session_user::regrole::oid AND e.usesysid=g.usesysid
       AND l.locktype='relation' AND l.relation=p_source AND l.granted AND l.mode='AccessShareLock'
-      AND t.temporary AND t.plugin='pgoutput' AND t.confirmed_flush_lsn=p_lsn AND t.invalidation_reason IS NULL
+      AND t.active_pid=e.pid AND t.temporary AND t.plugin='pgoutput'
+      AND t.confirmed_flush_lsn=p_lsn AND t.restart_lsn<=p_lsn AND t.invalidation_reason IS NULL
       AND NOT r.temporary AND NOT r.active AND r.plugin='pgoutput' AND r.invalidation_reason IS NULL
       AND r.restart_lsn<=p_lsn AND r.confirmed_flush_lsn<=p_lsn;
     IF NOT FOUND THEN RAISE EXCEPTION 'snapshot keeper identity does not match live state'; END IF;
@@ -61,8 +62,9 @@ BEGIN
         failure := 'guard';
     ELSIF NOT EXISTS (SELECT FROM pg_stat_activity e JOIN pg_replication_slots t ON t.datoid=e.datid
         WHERE e.pid=k.exporter_pid AND e.backend_start=k.exporter_started AND e.datname=current_database()
-          AND e.backend_type='walsender' AND t.slot_name=k.temporary_slot AND t.temporary
-          AND t.confirmed_flush_lsn=k.consistent_lsn AND t.invalidation_reason IS NULL) THEN
+          AND e.backend_type='walsender' AND t.slot_name=k.temporary_slot AND t.active_pid=e.pid
+          AND t.temporary AND t.plugin='pgoutput' AND t.confirmed_flush_lsn=k.consistent_lsn
+          AND t.restart_lsn<=k.consistent_lsn AND t.invalidation_reason IS NULL) THEN
         failure := 'exporter';
     ELSIF NOT EXISTS (SELECT FROM pg_replication_slots r
         WHERE r.slot_name=k.retained_slot AND r.database=current_database() AND r.plugin='pgoutput'

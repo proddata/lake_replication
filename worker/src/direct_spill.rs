@@ -1,4 +1,5 @@
 //! Disposable, quota-controlled files. Retained WAL, never these files, owns replay.
+use crate::direct_spill_reservation::{SpillGeneration, SpillReservation};
 use sha2::{Digest, Sha256};
 use std::{
     collections::HashMap,
@@ -18,19 +19,36 @@ struct Mark {
     rows: u64,
     records: u64,
 }
-pub struct Transaction {
+pub struct Transaction<'coordinator> {
     pub xid: u32,
-    file: File,
-    path: PathBuf,
+    storage: TransactionStorage<'coordinator>,
     pub rows: u64,
     pub records: u64,
     pub bytes: u64,
     sub: HashMap<u32, Mark>,
 }
-pub struct Spill {
-    directory: PathBuf,
-    _lock: File,
-    pub transactions: HashMap<u32, Transaction>,
+enum TransactionStorage<'coordinator> {
+    Disposable { file: File, path: PathBuf },
+    // pgoutput can stream an empty segment to a filtered publication.
+    // Track its XID and subtransaction marks without claiming an extent.
+    Reserved(Option<SpillReservation<'coordinator>>),
+}
+
+enum Storage<'coordinator> {
+    Disposable {
+        directory: PathBuf,
+        _lock: File,
+    },
+    Reserved {
+        generation: SpillGeneration<'coordinator>,
+        transaction_limit: u64,
+        step_bytes: u64,
+    },
+}
+
+pub struct Spill<'coordinator> {
+    storage: Storage<'coordinator>,
+    pub transactions: HashMap<u32, Transaction<'coordinator>>,
     pub used: u64,
     pub limit: u64,
     pub peak: u64,
@@ -51,7 +69,7 @@ fn private_dir(path: &Path) -> Result<()> {
     }
     Ok(())
 }
-impl Spill {
+impl<'coordinator> Spill<'coordinator> {
     pub fn open(
         base: &Path,
         identity: &str,
@@ -106,16 +124,79 @@ impl Spill {
             "direct_spill_open directory={} stale_files_removed={removed}",
             directory.display()
         );
-        Ok(Self {
-            directory,
-            _lock: lock,
+        Ok(Self::new(
+            Storage::Disposable {
+                directory,
+                _lock: lock,
+            },
+            limit,
+            max_active,
+            record_limit,
+        ))
+    }
+
+    /// Use fixed transaction extents with exclusive generation ownership.
+    pub fn with_reservations(
+        generation: SpillGeneration<'coordinator>,
+        capacity: u64,
+        limit: u64,
+        max_active: usize,
+        record_limit: usize,
+    ) -> Result<Self> {
+        Self::with_incremental_reservations(
+            generation,
+            capacity,
+            capacity,
+            limit,
+            max_active,
+            record_limit,
+        )
+    }
+
+    /// Reserve a first step on demand and admit growth before appending records.
+    pub fn with_incremental_reservations(
+        generation: SpillGeneration<'coordinator>,
+        transaction_limit: u64,
+        step_bytes: u64,
+        limit: u64,
+        max_active: usize,
+        record_limit: usize,
+    ) -> Result<Self> {
+        if step_bytes == 0
+            || step_bytes > transaction_limit
+            || transaction_limit > limit
+            || max_active == 0
+            || record_limit == 0
+        {
+            return Err("invalid reserved transaction storage limits".into());
+        }
+        Ok(Self::new(
+            Storage::Reserved {
+                generation,
+                transaction_limit,
+                step_bytes,
+            },
+            limit,
+            max_active,
+            record_limit,
+        ))
+    }
+
+    fn new(
+        storage: Storage<'coordinator>,
+        limit: u64,
+        max_active: usize,
+        record_limit: usize,
+    ) -> Self {
+        Self {
+            storage,
             transactions: HashMap::new(),
             used: 0,
             limit,
             peak: 0,
             max_active,
             record_limit,
-        })
+        }
     }
     pub fn start(&mut self, xid: u32) -> Result<()> {
         if xid == 0
@@ -124,20 +205,25 @@ impl Spill {
         {
             return Err("invalid or excessive active transaction count".into());
         }
-        let path = self.directory.join(format!("tx-{xid:010}.bin"));
-        let file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .custom_flags(libc::O_NOFOLLOW)
-            .open(&path)?;
+        let storage = match &self.storage {
+            Storage::Disposable { directory, .. } => {
+                let path = directory.join(format!("tx-{xid:010}.bin"));
+                let file = OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .create_new(true)
+                    .mode(0o600)
+                    .custom_flags(libc::O_NOFOLLOW)
+                    .open(&path)?;
+                TransactionStorage::Disposable { file, path }
+            }
+            Storage::Reserved { .. } => TransactionStorage::Reserved(None),
+        };
         self.transactions.insert(
             xid,
             Transaction {
                 xid,
-                file,
-                path,
+                storage,
                 rows: 0,
                 records: 0,
                 bytes: 0,
@@ -187,8 +273,29 @@ impl Spill {
         hash.update(&header);
         hash.update(payload.as_bytes());
         header.extend(hash.finalize());
-        tx.file.write_all(&header)?;
-        tx.file.write_all(payload.as_bytes())?;
+        match &mut tx.storage {
+            TransactionStorage::Disposable { file, .. } => {
+                file.write_all(&header)?;
+                file.write_all(payload.as_bytes())?;
+            }
+            TransactionStorage::Reserved(slot) => {
+                let Storage::Reserved {
+                    generation,
+                    transaction_limit,
+                    step_bytes,
+                } = &self.storage
+                else {
+                    return Err("inconsistent spill transaction backend".into());
+                };
+                let reservation = match slot {
+                    Some(reservation) => reservation,
+                    None => slot.insert(generation.reserve(top, *step_bytes)?),
+                };
+                // Admit and synchronize a complete record in a single append.
+                header.extend(payload.as_bytes());
+                reservation.append_incremental(&header, *step_bytes, *transaction_limit)?;
+            }
+        }
         tx.bytes += extra;
         tx.rows += u64::from(rows);
         tx.records += 1;
@@ -202,8 +309,16 @@ impl Spill {
             .get_mut(&top)
             .ok_or("unknown abort transaction")?;
         if let Some(mark) = tx.sub.get(&sub).copied() {
-            tx.file.set_len(mark.offset)?;
-            tx.file.seek(SeekFrom::Start(mark.offset))?;
+            match &mut tx.storage {
+                TransactionStorage::Disposable { file, .. } => {
+                    file.set_len(mark.offset)?;
+                    file.seek(SeekFrom::Start(mark.offset))?;
+                }
+                TransactionStorage::Reserved(Some(reservation)) => {
+                    reservation.truncate(mark.offset)?
+                }
+                TransactionStorage::Reserved(None) => debug_assert_eq!(mark.offset, 0),
+            }
             self.used -= tx.bytes - mark.offset;
             tx.bytes = mark.offset;
             tx.rows = mark.rows;
@@ -218,7 +333,11 @@ impl Spill {
             .remove(&xid)
             .ok_or("unknown spill transaction")?;
         self.used -= tx.bytes;
-        fs::remove_file(&tx.path)?;
+        match tx.storage {
+            TransactionStorage::Disposable { path, .. } => fs::remove_file(path)?,
+            TransactionStorage::Reserved(Some(reservation)) => reservation.discard()?,
+            TransactionStorage::Reserved(None) => debug_assert_eq!(tx.bytes, 0),
+        }
         Ok(())
     }
     pub fn replay(&mut self, xid: u32) -> Result<Replay<'_>> {
@@ -226,51 +345,72 @@ impl Spill {
             .transactions
             .get_mut(&xid)
             .ok_or("unknown commit transaction")?;
-        if tx.file.metadata()?.len() != tx.bytes {
-            return Err("spill file length changed".into());
-        }
-        tx.file.seek(SeekFrom::Start(0))?;
+        let file: Box<dyn Read + '_> = match &mut tx.storage {
+            TransactionStorage::Disposable { file, .. } => {
+                if file.metadata()?.len() != tx.bytes {
+                    return Err("spill file length changed".into());
+                }
+                file.seek(SeekFrom::Start(0))?;
+                Box::new(file)
+            }
+            TransactionStorage::Reserved(Some(reservation)) => {
+                Box::new(reservation.reader(tx.bytes)?)
+            }
+            TransactionStorage::Reserved(None) => Box::new(std::io::empty()),
+        };
         Ok(Replay {
-            tx,
+            file,
+            xid: tx.xid,
+            expected_records: tx.records,
+            expected_rows: tx.rows,
+            expected_bytes: tx.bytes,
             index: 0,
             rows: 0,
+            bytes: 0,
             limit: self.record_limit,
         })
     }
 }
-impl Drop for Spill {
+impl Drop for Spill<'_> {
     fn drop(&mut self) {
         for tx in self.transactions.values() {
-            let _ = fs::remove_file(&tx.path);
+            if let TransactionStorage::Disposable { path, .. } = &tx.storage {
+                let _ = fs::remove_file(path);
+            }
         }
     }
 }
 pub struct Replay<'a> {
-    tx: &'a mut Transaction,
+    file: Box<dyn Read + 'a>,
+    xid: u32,
+    expected_records: u64,
+    expected_rows: u64,
+    expected_bytes: u64,
     index: u64,
     rows: u64,
+    bytes: u64,
     limit: usize,
 }
 impl Replay<'_> {
     pub fn next(&mut self) -> Result<Option<(String, u32)>> {
-        if self.index == self.tx.records {
-            if self.rows != self.tx.rows || self.tx.file.stream_position()? != self.tx.bytes {
+        if self.index == self.expected_records {
+            if self.rows != self.expected_rows || self.bytes != self.expected_bytes {
                 return Err("spill record totals changed".into());
             }
             return Ok(None);
         }
         let mut h = [0u8; HEADER];
-        self.tx.file.read_exact(&mut h)?;
+        self.file.read_exact(&mut h)?;
         let length = u32::from_be_bytes(h[0..4].try_into()?) as usize;
         let rows = u32::from_be_bytes(h[4..8].try_into()?);
         if length > self.limit
             || u64::from_be_bytes(h[8..16].try_into()?) != self.index
-            || u32::from_be_bytes(h[16..20].try_into()?) != self.tx.xid
+            || u32::from_be_bytes(h[16..20].try_into()?) != self.xid
         {
             return Err("invalid spill record header".into());
         }
         let mut body = vec![0; length];
-        self.tx.file.read_exact(&mut body)?;
+        self.file.read_exact(&mut body)?;
         let mut digest = Sha256::new();
         digest.update(&h[..20]);
         digest.update(&body);
@@ -279,6 +419,7 @@ impl Replay<'_> {
         }
         self.index += 1;
         self.rows += u64::from(rows);
+        self.bytes += (HEADER + length) as u64;
         Ok(Some((String::from_utf8(body)?, rows)))
     }
 }
@@ -286,6 +427,9 @@ impl Replay<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::direct_spill_reservation::{
+        SpillClaimState, SpillCoordinator, SpillFilesystem, SpillLimits, SpillOwner,
+    };
     use std::sync::atomic::{AtomicU64, Ordering};
     static SERIAL: AtomicU64 = AtomicU64::new(0);
     fn base() -> PathBuf {
@@ -316,6 +460,7 @@ mod tests {
             assert_eq!(replay.next().unwrap(), Some(("[1]".into(), 1)));
             assert_eq!(replay.next().unwrap(), Some(("[5]".into(), 1)));
             assert_eq!(replay.next().unwrap(), None);
+            drop(replay);
             s.remove(10).unwrap();
             assert_eq!(s.used, 0);
         }
@@ -328,9 +473,13 @@ mod tests {
             let mut s = Spill::open(&base, "test", 1000, 2, 100).unwrap();
             s.start(10).unwrap();
             s.append(10, "[1]", 1).unwrap();
-            let tx = s.transactions.get_mut(&10).unwrap();
-            tx.file.seek(SeekFrom::Start(53)).unwrap();
-            tx.file.write_all(b"2").unwrap();
+            let TransactionStorage::Disposable { file, .. } =
+                &mut s.transactions.get_mut(&10).unwrap().storage
+            else {
+                panic!("expected disposable storage");
+            };
+            file.seek(SeekFrom::Start(53)).unwrap();
+            file.write_all(b"2").unwrap();
             assert!(s.replay(10).unwrap().next().is_err());
         }
         fs::remove_dir_all(base).unwrap();
@@ -343,7 +492,10 @@ mod tests {
             assert!(Spill::open(&base, "test", 1000, 1, 100).is_err());
             s.start(10).unwrap();
             assert!(s.start(11).is_err());
-            let directory = s.directory.clone();
+            let Storage::Disposable { directory, .. } = &s.storage else {
+                panic!("expected disposable storage");
+            };
+            let directory = directory.clone();
             drop(s);
             fs::write(directory.join("tx-0000000011.bin"), b"stale").unwrap();
             use std::os::unix::fs::PermissionsExt;
@@ -358,6 +510,145 @@ mod tests {
             std::os::unix::fs::symlink("/tmp", directory.join("tx-0000000012.bin")).unwrap();
             assert!(Spill::open(&base, "test", 1000, 1, 100).is_err());
         }
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    const OWNER: SpillOwner = SpillOwner {
+        system: 1,
+        database: 2,
+        subscription: 3,
+        stream: 4,
+        generation: 5,
+    };
+
+    fn coordinator(path: &Path) -> SpillCoordinator {
+        SpillCoordinator::open(
+            path,
+            SpillFilesystem::inspect(path).unwrap(),
+            SpillLimits {
+                subscription_bytes: 8 * 1024 * 1024,
+                filesystem_bytes: 16 * 1024 * 1024,
+                min_free_bytes: 0,
+                min_free_inodes: 0,
+                max_reservations: 2,
+            },
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn reserved_transactions_replay_the_retained_prefix_and_release_after_removal() {
+        let base = base();
+        let coordinator = coordinator(&base);
+        let step = 64 * 1024;
+        let mut store = Spill::with_incremental_reservations(
+            coordinator.enroll(OWNER, |_| Ok(())).unwrap(),
+            3 * step,
+            step,
+            4 * step,
+            2,
+            2 * step as usize,
+        )
+        .unwrap();
+        store.start(10).unwrap();
+        store.start(20).unwrap();
+        assert!(store.start(30).is_err());
+        store.observe_sub(20, 21).unwrap();
+        store.abort_sub(20, 21).unwrap();
+        assert_eq!(store.replay(20).unwrap().next().unwrap(), None);
+        assert!(coordinator.observe().unwrap().claims.is_empty());
+        store.append(10, "[1]", 1).unwrap();
+        let first = coordinator.observe().unwrap();
+        assert_eq!(
+            first.live.charged_bytes,
+            coordinator.extent_charge(step).unwrap()
+        );
+        store.observe_sub(10, 11).unwrap();
+        let rolled_back = " ".repeat(step as usize) + "[2]";
+        store.append(10, &rolled_back, 3).unwrap();
+        let grown = coordinator.observe().unwrap();
+        assert_eq!(grown.live.reservations, 1);
+        assert_eq!(
+            grown.live.charged_bytes,
+            coordinator.extent_charge(2 * step).unwrap()
+        );
+        let charged = grown.live.charged_bytes;
+        store.abort_sub(10, 11).unwrap();
+        assert_eq!(coordinator.observe().unwrap().live.charged_bytes, charged);
+        store.append(20, "[3]", 1).unwrap();
+        store.append(10, "[4]", 2).unwrap();
+        {
+            let mut replay = store.replay(10).unwrap();
+            assert_eq!(replay.next().unwrap(), Some(("[1]".into(), 1)));
+            assert_eq!(replay.next().unwrap(), Some(("[4]".into(), 2)));
+            assert_eq!(replay.next().unwrap(), None);
+        }
+        store.remove(10).unwrap();
+        assert_eq!(coordinator.observe().unwrap().live.reservations, 1);
+        assert_eq!(store.used, 55);
+        store.remove(20).unwrap();
+        assert_eq!(store.used, 0);
+        assert_eq!(coordinator.observe().unwrap().total.reservations, 0);
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn failed_reserved_append_parks_the_claim_until_obsolete_reclamation() {
+        let base = base();
+        let coordinator = coordinator(&base);
+        let mut store = Spill::with_reservations(
+            coordinator.enroll(OWNER, |_| Ok(())).unwrap(),
+            100,
+            400,
+            2,
+            100,
+        )
+        .unwrap();
+        store.start(10).unwrap();
+        store.append(10, "[1]", 1).unwrap();
+        assert!(store.append(10, "[2]", 1).is_err());
+        assert_eq!(store.used, 55);
+        assert!(store.replay(10).is_err());
+        assert!(coordinator.reconcile(OWNER, |_| Ok(())).is_err());
+        let charged = coordinator.observe().unwrap().live.charged_bytes;
+        drop(store);
+        let observation = coordinator.observe().unwrap();
+        assert_eq!(observation.claims[0].state, SpillClaimState::Abandoned);
+        assert_eq!(observation.abandoned.charged_bytes, charged);
+        coordinator.reconcile(OWNER, |_| Ok(())).unwrap();
+        assert_eq!(coordinator.observe().unwrap().total.reservations, 0);
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn reserved_replay_checks_corruption_and_changed_length() {
+        let base = base();
+        let coordinator = coordinator(&base);
+        let mut store = Spill::with_reservations(
+            coordinator.enroll(OWNER, |_| Ok(())).unwrap(),
+            100,
+            400,
+            2,
+            100,
+        )
+        .unwrap();
+        store.start(10).unwrap();
+        store.append(10, "[1]", 1).unwrap();
+        let claim = fs::read_dir(&base)
+            .unwrap()
+            .map(|entry| entry.unwrap())
+            .find(|entry| entry.file_name().to_string_lossy().starts_with("spill-"))
+            .unwrap();
+        let data = fs::read_dir(claim.path()).unwrap().next().unwrap().unwrap();
+        let mut file = OpenOptions::new().write(true).open(data.path()).unwrap();
+        file.seek(SeekFrom::Start(53)).unwrap();
+        file.write_all(b"2").unwrap();
+        assert!(store.replay(10).unwrap().next().is_err());
+        file.set_len(54).unwrap();
+        drop(file);
+        assert!(store.replay(10).is_err());
+        drop(store);
+        coordinator.reconcile(OWNER, |_| Ok(())).unwrap();
         fs::remove_dir_all(base).unwrap();
     }
 }

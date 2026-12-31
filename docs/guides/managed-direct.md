@@ -4,7 +4,7 @@ Use this guide for a fresh installation on one PostgreSQL 18 primary and one dat
 
 ## Install
 
-Build the bundle with `make install-bundle` or unpack the signed candidate archive. Verify its checksum and recorded source revision. Install PostgreSQL 18, the pinned pg_lake runtime with pgduck and the local catalog prerequisite, and configure object storage. The bundle includes the prerequisite instructions and source under `PG_LAKE_PREREQUISITE/`. Check the installed marker's revision, patch identity, and both library hashes before using mirror readers. Install the extension and worker files together with `./install.sh`. [Local catalog prerequisite](../../deploy/pg_lake/README.md)
+Build the bundle with `make install-bundle` or unpack the signed candidate archive. Verify its checksum and recorded source revision. Install PostgreSQL 18, the pinned pg_lake runtime with pgduck and the local catalog prerequisite, and configure object storage. The bundle includes the prerequisite instructions and source under `PG_LAKE_PREREQUISITE/`. Check the installed marker's revision, patch identity, and both library hashes before using mirror readers. Install the extension and worker files together with `./install.sh --verify-profile default` for v2 or `./install.sh --verify-profile ordered-projection` for the ordered pilot. These checks require Python 3. [Local catalog prerequisite](../../deploy/pg_lake/README.md)
 
 Configure `wal_level=logical`, include `pg_extension_base` in `shared_preload_libraries`, and allow enough sender, slot and background worker capacity for the configured subscriptions. Restart PostgreSQL before running the database commands. Earlier development installations require a fresh database and fresh mirrors. The pilot archive contains one extension installation SQL file.
 
@@ -23,6 +23,227 @@ GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system(),
 CREATE PUBLICATION orders_pub FOR TABLE public.orders;
 CREATE SCHEMA orders_mirror;
 ~~~
+
+Before registering the subscription, inspect the source schema as a
+replication administrator.
+
+~~~sql
+SELECT source_schema, source_table, table_issues, column_issues
+FROM lake_replication.inspect_native_snapshot_schema('orders_pub');
+~~~
+
+The query reads the current catalogs and returns one row per publication
+table. `table_issues` lists conditions such as row security, inheritance,
+unsupported replica identity settings, or source names that would map to the
+same mirror name. `column_issues` lists issues by column name, including
+identity or generated columns, nondefault collation, unsupported types, and
+numeric precision or scale outside the bootstrap limits. An empty array and
+object mean the catalog checks found no issues for that table. The worker still
+validates the bootstrap under its own fences and checks the target schema,
+credentials, and available resources.
+
+Fresh development installs default to `lake_snapshot_mode = 'bounded'`.
+For a new native subscription, a provider-authorized administrator can include
+`lake_snapshot_mode = 'resumable'` in the CREATE SUBSCRIPTION options.
+Create the target schema first. This experimental selection is recorded
+before launcher dispatch and cannot be toggled with ALTER. Journaled
+subscriptions do not accept this option. Inspect `snapshot_mode` in
+`lake_replication.native_subscription_status` to confirm selection.
+
+Use this mode only with a dedicated, trusted worker login. It supplies
+both the staged values and verification input. Separate connections check
+copy errors but a compromised worker could supply matching incorrect data.
+The installer binds controller calls to the subscription, registered login
+and generation. Limit access to the worker credentials accordingly.
+
+Resumable copy requires 1 to 32 permanent heaps with distinct names, default
+replica identity, one smallint, integer or bigint primary key and ordinary
+boolean, smallint, integer, bigint or text columns. Pages contain up to
+1,024 rows. A replacement copier resumes from committed pages while the
+original keeper holds the export. Loss of the initializer or exporter
+requires a fresh snapshot. Budget space for staging, activation and retained
+WAL. This mode has development coverage only.
+
+### Delegated administration on managed PostgreSQL
+
+The provider must first install and preload the extension, supply launcher
+and worker binaries, configure pg_lake and storage, and allow a local
+replication login and password authentication for the service. A SQL administrator
+cannot install those components using role membership alone. Availability
+on an Aiven service requires provider confirmation and runtime testing.
+
+#### Database administrator workflow
+
+For a fresh development install, the provider can grant
+`lake_replication_admin` once to a trusted database administrator such as
+`avnadmin`. The extension checks privileges and does not depend on that
+login name. Connect directly as that administrator. This workflow needs
+CREATE on the database and CREATEROLE to create the dedicated worker, or
+direct ADMIN OPTION on an existing dedicated worker. Use a non-superuser
+worker login without role memberships, replication, database creation,
+role creation or RLS bypass privileges.
+
+The following assumes the administrator owns the publication, source
+tables and existing target schema. The source login is a separate
+non-superuser replication login with the source grants shown above.
+For a new worker, create the login and use the psql password prompt.
+
+~~~sql
+CREATE ROLE orders_worker LOGIN;
+\password orders_worker
+GRANT USAGE ON SCHEMA public TO orders_worker;
+GRANT SELECT ON public.orders TO orders_worker;
+~~~
+
+From the unpacked archive, run this read-only check as the administrator
+before registering credentials. Supply names only.
+
+~~~sh
+psql -X -v worker_login=orders_worker -v source_login=orders_source \
+  -v publication=orders_pub -v destination_schema=orders_mirror \
+  -f MANAGED_ADMIN_CHECK.sql
+~~~
+
+Resolve failed checks and review unverified items with the provider.
+A `slot_wal_retention` warning allows setup to proceed. Review the
+[slot retention policy](native-pressure.md#slot-retention-and-provider-responsibilities)
+and verify disk alerts and outage response before production use.
+The script cannot confirm SCRAM connectivity, worker execution or storage
+access. Verify these with a disposable subscription before using live data.
+
+Use the same worker password in a parameterized client call to
+`SELECT lake_replication.set_native_worker_credentials($1::name,$2::text)`.
+Then call
+`SELECT lake_replication.set_native_source_credentials($1::name,$2::name,$3::text)`
+with the worker name, source login and source password as bound parameters.
+Use a provider-provisioned replication login with SCRAM on IPv4 loopback.
+The `lake_local` connection uses this database and the local port.
+Omit `lake_credential_file` when creating the subscription.
+
+~~~sql
+CREATE SUBSCRIPTION orders_to_iceberg
+  CONNECTION 'lake_local'
+  PUBLICATION orders_pub
+  WITH (lake_target='iceberg', lake_target_schema='orders_mirror',
+        lake_native_worker='orders_worker', lake_snapshot_mode='resumable');
+~~~
+
+The launcher reads the worker password from a private RLS-protected table
+and passes it over a pipe. The supervisor uses separate pipes for native
+child credentials. Passwords remain recoverable in PostgreSQL storage and
+physical backups. Protect database access, bind parameters, statement logs
+and SQL history. Both stored passwords are excluded from extension data
+dumps. Inline connection strings still expose source secrets in DDL and
+can carry them into logical backups.
+Do not use live credentials until provider logging is reviewed.
+
+Disable and wait for the worker to stop before rotating both the login
+password and its stored copy. Coordinate the replication login change
+with the provider and repeat the parameterized call for the same source
+identity. Enable to start a new generation. After DROP,
+call `SELECT lake_replication.clear_native_worker_credentials('orders_worker')`
+to remove both passwords before retiring the role. Reprovision credentials after a logical restore.
+This path is for one trusted administrative domain. It does not grant
+permission to install server components, upgrade the extension or manage
+provider resources.
+
+#### Revoke and restore SQL-managed worker access
+
+The SQL-managed worker depends on the original administrator retaining
+effective `lake_replication_admin` membership, direct ADMIN OPTION on the
+dedicated worker and a valid login. The worker must keep the restricted
+login attributes listed above. The launcher checks these conditions on
+each poll. Publication and control operations also check authorization
+at admission. An already admitted transaction can finish.
+
+After revocation, keep the grant withdrawn until the provider confirms
+that the subscription is stopped, its supervisor has exited and the slot
+is inactive. Busy rows are retried on subsequent polls. A revoke and
+re-grant between polls can escape detection. For planned maintenance,
+disable and drain the subscription first. Monitor retained WAL while
+the subscription is stopped.
+
+After the launcher records a stop, restoring the grants alone leaves it
+stopped. Verify the original login identities and slot health, then run
+`ALTER SUBSCRIPTION orders_to_iceberg ENABLE`. Check that the new generation
+publishes pending changes. Rebuild separately if slot history was lost.
+
+#### Restricted operator workflow
+
+The provider can authorize a dedicated non-superuser operator on a fresh
+development install. The following example assumes that the roles, target
+schema, publication and credential file already exist. Run these provisioning
+statements as the extension owner.
+
+~~~sql
+GRANT lake_replication_native_operator TO orders_operator;
+INSERT INTO lake_replication.native_delegations
+    (operator_oid, worker_oid, source_login, publication_oid, target_namespace, credential_file)
+VALUES ('orders_operator'::regrole, 'orders_worker'::regrole, 'orders_source'::regrole,
+        (SELECT oid FROM pg_publication WHERE pubname='orders_pub'),
+        'orders_mirror'::regnamespace, '/etc/lake_replication/orders.env');
+~~~
+
+Connect directly as `orders_operator`. Use the native CREATE below with
+the matching roles, publication, schema and credential path. Source discovery
+runs as the caller and requires actual password authentication on loopback.
+The operator can disable, enable and drop its native subscription. The
+provider manages credential changes and can revoke the binding by deleting
+its row. Removal prevents further delegated actions and leaves running
+replication in place. Recreate grants after restore or object replacement.
+
+The operator needs no direct privileges on credential, registration, launch
+or delegation tables. Keep the broader `lake_replication_admin` role separate.
+It includes access to source credentials across the database. Use a separate
+trusted administrator for measurements and monitoring. This example
+assumes a single trusted deployment per database.
+
+### Snapshot measurements
+
+For development testing of resumable copy, administrators
+with SELECT on the sources can also run
+`SELECT * FROM lake_replication.measure_native_keeper_input('orders_pub');`.
+This advisory scan does not enable resumable copy. It checks the whole
+publication for incompatible schemas before reading rows, counts JSONB text
+bytes including array framing and charges two bytes per empty heap. The
+defaults are 250,000 rows and 128 MiB across the publication. Optional
+second and third arguments lower those limits in rows and bytes. A single
+row including framing must fit 1 MiB. On `unsupported_schema`, `page_limit`,
+`row_limit` or `byte_limit`, `blocking_source` identifies the first failing
+table and the totals cover only the work measured so far. `within_limits`
+applies to this statement snapshot. It makes no reservation and cannot
+predict subsequent writes, resource pressure or activation success. Use
+a statement timeout and the bounded measurement below for ordinary installs.
+
+Measure the publication as a replication administrator with SELECT on its
+source tables. This query holds ordinary read locks and converts rows to
+JSONB. Run it with an appropriate statement timeout on a busy primary.
+
+~~~sql
+SELECT * FROM lake_replication.measure_native_snapshot('orders_pub');
+~~~
+
+`within_limits` means the measured input fits 100,000 rows and 64 MiB across
+the publication. With `row_limit` or `byte_limit` the reported counts stop
+at the first excess row. Do not start bounded bootstrap on that input.
+Pass smaller row and byte limits as the second and third arguments when
+testing a lower budget. The separate `estimated_copy_bytes` measures table
+storage for admission. Both preflight queries are advisory and leave slot
+creation and capacity reservation to the managed path. The worker measures
+the actual exported snapshot.
+
+For the ordered pilot, first install the ordered projection prerequisite as
+described in `PG_LAKE_PREREQUISITE/README.md`. In the application database,
+run the following as a superuser before starting the dedicated publisher.
+Substitute the actual database name for `application`.
+
+~~~sql
+ALTER ROLE orders_worker IN DATABASE application SET lake_direct.selective_stats = on;
+~~~
+
+The pilot setting applies on the next login. Keep it off for readers,
+grouped publishers and journaled workers. Check reader settings separately.
+The original v2 profile missed the ordered one-hour drain target.
 
 Create `/etc/lake_replication/orders.env` with mode `0600`, owned by the PostgreSQL operating-system account. Set `LAKE_DESTINATION_USER=orders_worker`, `LAKE_DESTINATION_PASSWORD` to the worker's password, and `LAKE_DESTINATION_TLS_MODE=disable` for localhost. Keep source and worker credentials separate. Supply the source password through the trusted subscription DDL session and protect SQL history, logs and backups that can contain it.
 
@@ -59,7 +280,7 @@ Keep this setting scoped to that reader login and database. The qualification ch
 
 ## Switch application readers and roll back
 
-This example switches read traffic from the direct subscription `orders_to_iceberg` to the explicit journaled subscription `orders_journal`. Application write connections continue to use the source heaps. Give the journaled subscription its own worker, credentials, slot and target schema `orders_journal_mirror`. Apply the bundled `WORKER_GRANTS.sql` with the journal worker and target schema parameters described in `WORKER_GRANTS.md`. Register the same source publication with `lake_publication_mode='journaled'` and the journal worker's credential file. Wait for both initial copies to finish. [Journaled setup](local-iceberg.md#setup)
+This example switches read traffic from the direct subscription `orders_to_iceberg` to the explicit journaled subscription `orders_journal`. Application write connections continue to use the source heaps. Give the journaled subscription its own worker, credentials, slot and target schema `orders_journal_mirror`. Apply the bundled `WORKER_GRANTS.sql` with the journal worker and target schema parameters described in `WORKER_GRANTS.md`. Register the same source publication with `lake_publication_mode='journaled'`, `lake_journal_worker='orders_journal_worker'` and the journal worker's credential file. Replace the login with the assigned `LAKE_DESTINATION_USER`. Wait for both initial copies to finish. [Journaled setup](local-iceberg.md#setup)
 
 Record the current application and pool routing configuration. Keep the original subscription, slot and mirror available through the rollback window. Give the dedicated reader the required schema usage and table reads on both routes. Replace the example names with your own.
 
@@ -166,4 +387,66 @@ The [installed rehearsal](../qualification/native-direct-default-53a21f7.md#read
 - After a transient storage outage, restore the dependency and watch durable progress resume. Once retries are exhausted, confirm the slot still retains the required history before disabling and enabling the subscription to start a fresh worker generation.
 - If history is missing or invalidated, record the diagnosis and use [explicit rebuild](native-pressure.md#rebuild-after-history-loss). Verify the replacement in a fresh schema before moving readers. Keep the old mirror until the cutover succeeds.
 
-Managed streaming, general schema evolution, distributed failover, and resuming a partially copied large snapshot are outside this standalone pilot. A local merge and passing pilot fixtures do not establish production readiness.
+### Inspect frozen schema drift
+
+Use the following query as a replication administrator with the subscription ID
+from `lake_replication.native_subscription_status`. It reads the stored mappings
+and the current local catalogs. It can run in a read-only transaction.
+
+~~~sql
+SELECT source_oid::regclass AS source_table, target_oid::regclass AS mirror_table,
+       status, issues, nullable_append_columns
+FROM lake_replication.native_schema_status(42);
+~~~
+
+Each mapped table reports `unchanged`, `drift`, or `nullable_append_candidate`.
+The candidate status identifies live columns appended after the frozen source
+columns with a supported built-in type and ordinary type collation, and no
+default, identity, generated expression, or `NOT NULL` constraint.
+The existing source columns and replica identity, publication, and mirror must
+still match the frozen contract. `issues` gives the catalog differences the
+function observed. A dropped relation can appear as a numeric OID in the output.
+`unregistered`, `not_activated`, and `invalid_control` report that a frozen
+mapping comparison is unavailable for the subscription.
+
+A candidate describes the catalog shape at the time of the query. For a
+development rehearsal, `lake_replication.check_native_nullable_append(subscription_id, verified_boundary)`
+rechecks the shape after the worker has drained and stopped. This check requires
+a READ COMMITTED transaction on the original primary. It locks the lifecycle and
+publication control rows and takes a `SHARE` lock on each registered source
+table without waiting. The inactive slot's confirmed flush, the publication
+receipt and its replay floor must exactly match the verified end LSN.
+
+Acquire and retain the cooperative writer fence in the same controller session
+before [establishing the quiet boundary](#establish-a-quiet-boundary). For each
+registered source in OID order, take
+`pg_advisory_lock(0x4C534243, (source_oid::bigint - 2147483648)::integer)`.
+Cooperating writers take the corresponding `pg_advisory_xact_lock_shared`
+before touching a source table in their transaction. Pause any other writers
+and source DDL through the check. The check confirms that the session holds the
+fences when it runs. Establishing the boundary and keeping the fences held
+through drain and stop are part of the rehearsal. Release the session locks
+explicitly when the rehearsal ends.
+
+The check returns candidate table OIDs and appended column names. It observes
+the mirror catalog at the time of revalidation and takes no mirror lock.
+
+The extension owner has a private development helper for proving the stopped
+boundary before either schema changes. Under source write locks it flushes a
+WAL marker and peeks at the publication's slot through that point. Any decoded
+transaction after the supplied receipt blocks the rehearsal. The helper
+refuses a WAL span above 64 MiB from the slot restart position and requests
+at most 1,024 output messages. PostgreSQL checks the message limit between
+WAL records. A missing endpoint always blocks the change. The helper then
+rechecks and locks the stopped lifecycle state. Peeking preserves confirmed
+flush and the helper leaves the publication receipt unchanged. The PostgreSQL
+heap fixture exercises the proof. A separate installed rehearsal uses the
+private owner function `append_native_nullable_text` to pin a local Iceberg
+target, append one nullable text column to both relations and refresh the
+frozen mapping in one transaction. This requires exclusive operational control
+over writers, DDL and slot consumers throughout the rehearsal.
+
+Use a fresh subscription and mirror for schema changes in this pilot. The
+worker continues to enforce the frozen schema.
+
+The development bundle provides [opt-in managed streaming](native-pressure.md#configure-managed-streaming) after bootstrap. Streaming, general schema evolution, distributed failover and resuming a partially copied large snapshot remain outside the qualified standalone pilot. A local merge and passing pilot fixtures do not establish production readiness.

@@ -1,86 +1,149 @@
-//! Private phase selection for a future managed native supervisor.
+//! Decode the controller's admission result before launching a native worker.
 
-#[path = "native_activation.rs"]
-mod native_activation;
-
-use native_activation::classify;
-pub(crate) use native_activation::{Phase, Receipt, Slot};
-
-/// The caller reads these states under the subscription ownership lock.
-pub(crate) enum Activation {
-    Empty,
-    Incomplete,
-    Committed(Receipt),
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Phase {
+    Bootstrap,
+    Capture,
 }
 
-/// Call after checking primary admission, the authenticated generation, and
-/// the binding of the slot to the subscription and source. A missing slot
-/// requires controller action even before bootstrap.
-pub(crate) fn select_native_phase(
-    activation: Activation,
-    timeline: u32,
-    slot: Option<Slot>,
-) -> Result<Phase, &'static str> {
-    let receipt = match activation {
-        Activation::Empty => None,
-        Activation::Incomplete => return Err("incomplete native activation state"),
-        Activation::Committed(receipt) => Some(receipt),
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Admission<'a> {
+    Parked,
+    WaitingForKeeper,
+    Ready(PreparedWorker<'a>),
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct PreparedWorker<'a> {
+    pub phase: Phase,
+    pub control_schema: &'a str,
+    pub cdc_buffer_bytes: usize,
+}
+
+pub(crate) fn parse_prepared_worker(
+    rows: &[Vec<Option<String>>],
+    subscription: i64,
+) -> Result<Admission<'_>, &'static str> {
+    let row = match rows {
+        // The controller commits a terminal admission failure and launch fence
+        // before returning zero rows.
+        [] => return Ok(Admission::Parked),
+        [row] => row,
+        _ => return Err("multiple native worker preparation rows"),
     };
-    let slot = slot.ok_or("native controller slot history is unavailable")?;
-    if slot.restart_lsn > slot.confirmed_flush_lsn {
-        return Err("invalid native controller slot history");
+    if let [Some(schema), None, None] = row.as_slice() {
+        if *schema == format!("lake_direct_{subscription}") {
+            return Ok(Admission::WaitingForKeeper);
+        }
     }
-    classify(receipt, timeline, Some(slot))
+    let [
+        Some(control_schema),
+        Some(activated),
+        Some(cdc_buffer_bytes),
+    ] = row.as_slice()
+    else {
+        return Err("invalid native worker preparation row");
+    };
+    if *control_schema != format!("lake_direct_{subscription}") {
+        return Err("invalid native control schema");
+    }
+    let phase = match activated.as_str() {
+        "false" => Phase::Bootstrap,
+        "true" => Phase::Capture,
+        _ => return Err("invalid native activation status"),
+    };
+    let bytes = cdc_buffer_bytes
+        .parse::<usize>()
+        .map_err(|_| "invalid native CDC buffer bytes")?;
+    if !(1..=8_388_608).contains(&bytes) || *cdc_buffer_bytes != bytes.to_string() {
+        return Err("invalid native CDC buffer bytes");
+    }
+    Ok(Admission::Ready(PreparedWorker {
+        phase,
+        control_schema,
+        cdc_buffer_bytes: bytes,
+    }))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn slot() -> Slot {
-        Slot {
-            restart_lsn: 8,
-            confirmed_flush_lsn: 12,
+    fn row(schema: &str, activated: &str, buffer: &str) -> Vec<Option<String>> {
+        [schema, activated, buffer]
+            .into_iter()
+            .map(|value| Some(value.to_owned()))
+            .collect()
+    }
+
+    #[test]
+    fn dispatches_bootstrap_and_capture_from_the_controller() {
+        for (activated, phase, buffer) in [
+            ("false", Phase::Bootstrap, 1),
+            ("true", Phase::Capture, 8_388_608),
+        ] {
+            let rows = [row("lake_direct_42", activated, &buffer.to_string())];
+            assert_eq!(
+                parse_prepared_worker(&rows, 42),
+                Ok(Admission::Ready(PreparedWorker {
+                    phase,
+                    control_schema: "lake_direct_42",
+                    cdc_buffer_bytes: buffer,
+                }))
+            );
         }
     }
 
-    fn activation() -> Activation {
-        Activation::Committed(Receipt {
-            timeline: 2,
-            snapshot_lsn: 10,
-            replay_floor: 15,
-            published_lsn: 20,
-        })
+    #[test]
+    fn only_a_scoped_pending_row_waits_for_the_keeper() {
+        let pending = [vec![Some("lake_direct_42".to_owned()), None, None]];
+        assert_eq!(
+            parse_prepared_worker(&pending, 42),
+            Ok(Admission::WaitingForKeeper)
+        );
+        assert!(parse_prepared_worker(&pending, 41).is_err());
     }
 
     #[test]
-    fn only_empty_state_with_provisioned_history_can_bootstrap() {
-        assert_eq!(
-            select_native_phase(Activation::Empty, 2, Some(slot())),
-            Ok(Phase::Bootstrap)
-        );
-        assert!(select_native_phase(Activation::Empty, 2, None).is_err());
-        assert!(select_native_phase(Activation::Incomplete, 2, Some(slot())).is_err());
+    fn no_rows_are_a_terminal_fence() {
+        assert_eq!(parse_prepared_worker(&[], 42), Ok(Admission::Parked));
     }
 
     #[test]
-    fn capture_uses_the_floor_and_refuses_discontinuous_history() {
-        assert_eq!(
-            select_native_phase(activation(), 2, Some(slot())),
-            Ok(Phase::Capture { replay_floor: 15 })
-        );
-        assert!(select_native_phase(activation(), 3, Some(slot())).is_err());
-        assert!(select_native_phase(activation(), 2, None).is_err());
-        assert!(
-            select_native_phase(
-                activation(),
-                2,
-                Some(Slot {
-                    confirmed_flush_lsn: 16,
-                    ..slot()
-                })
-            )
-            .is_err()
-        );
+    fn rejects_wrong_cardinality_and_null_fields() {
+        let valid = row("lake_direct_42", "false", "1");
+        assert!(parse_prepared_worker(&[valid.clone(), valid.clone()], 42).is_err());
+        assert!(parse_prepared_worker(&[valid[..2].to_vec()], 42).is_err());
+        let mut extra_column = valid.clone();
+        extra_column.push(Some("unexpected".to_owned()));
+        assert!(parse_prepared_worker(&[extra_column], 42).is_err());
+        for field in 0..valid.len() {
+            let mut missing = valid.clone();
+            missing[field] = None;
+            assert!(parse_prepared_worker(&[missing], 42).is_err());
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_controller_values() {
+        for schema in ["", "lake_direct", "lake_direct_41", "lake_direct_042"] {
+            assert!(parse_prepared_worker(&[row(schema, "false", "1")], 42).is_err());
+        }
+        for activated in ["", "t", "f", "TRUE", "false "] {
+            assert!(parse_prepared_worker(&[row("lake_direct_42", activated, "1")], 42).is_err());
+        }
+        for buffer in [
+            "",
+            "0",
+            "-1",
+            "+1",
+            "01",
+            "1 ",
+            "8.0",
+            "8388609",
+            "4294967296",
+        ] {
+            assert!(parse_prepared_worker(&[row("lake_direct_42", "false", buffer)], 42).is_err());
+        }
     }
 }

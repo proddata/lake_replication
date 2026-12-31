@@ -9,6 +9,11 @@ ALTER TABLE lake_replication.worker_launch_config ADD COLUMN native_failure text
     CHECK (native_failure IS NULL OR (publication_mode='native' AND
         native_failure IN ('resync_required','invalid_control','incomplete_activation','buffer_limit','retry_exhausted','startup_failed')));
 
+ALTER TABLE lake_replication.worker_launch_config
+    ADD COLUMN native_sql_login boolean NOT NULL DEFAULT false,
+    ADD CONSTRAINT native_sql_login_local CHECK (
+        NOT native_sql_login OR (publication_mode='native' AND credential_file IS NULL));
+
 CREATE TABLE lake_replication.native_registration (
     subscription_id bigint PRIMARY KEY REFERENCES lake_replication.subscriptions ON DELETE CASCADE,
     target_schema name NOT NULL UNIQUE,
@@ -18,6 +23,7 @@ CREATE TABLE lake_replication.native_registration (
     source_tables oid[] NOT NULL CHECK (cardinality(source_tables) BETWEEN 1 AND 32),
     generation bigint NOT NULL CHECK (generation > 0),
     worker_oid oid NOT NULL UNIQUE,
+    operator_oid oid,
     running boolean NOT NULL DEFAULT false,
     slot_state text NOT NULL DEFAULT 'pending' CHECK (slot_state IN ('pending','provisioning','ready')),
     system_identifier numeric(20,0) NOT NULL,
@@ -26,6 +32,23 @@ CREATE TABLE lake_replication.native_registration (
     CHECK (target_schema::text <> '' AND slot_name::text <> '' AND publication::text <> '')
 );
 REVOKE ALL ON lake_replication.native_registration FROM PUBLIC;
+
+-- Recheck the original SQL administrator and dedicated worker at each
+-- admission. A grant to a different administrator cannot adopt a subscription.
+CREATE FUNCTION lake_replication.native_login_authorized(p_admin oid,p_worker oid)
+RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,pg_temp AS $$
+    SELECT EXISTS (
+        SELECT FROM pg_roles w
+        JOIN pg_auth_members m ON m.roleid=w.oid AND m.member=p_admin AND m.admin_option
+        JOIN pg_roles a ON a.oid=m.member AND a.rolcanlogin
+        JOIN pg_roles g ON g.rolname='lake_replication_admin'
+        WHERE w.oid=p_worker AND w.rolcanlogin AND NOT w.rolsuper AND NOT w.rolreplication
+          AND NOT w.rolcreaterole AND NOT w.rolcreatedb AND NOT w.rolbypassrls
+          AND pg_has_role(a.oid,g.oid,'USAGE')
+          AND NOT EXISTS (SELECT FROM pg_auth_members WHERE member=w.oid)
+    );
+$$;
+REVOKE ALL ON FUNCTION lake_replication.native_login_authorized(oid,oid) FROM PUBLIC;
 
 -- Serialize publication DDL with registration. Updating the singleton also
 -- forces an older repeatable-read snapshot to abort after a concurrent change.
@@ -91,6 +114,7 @@ BEGIN
         JOIN lake_replication.sources src USING(source_id)
         JOIN lake_replication.worker_launch_config launch USING(subscription_id)
         WHERE n.subscription_id=p_subscription_id AND n.generation=p_generation AND n.running
+          AND (NOT launch.native_sql_login OR lake_replication.native_login_authorized(n.operator_oid,n.worker_oid))
           AND launch.publication_mode='native'
           AND n.worker_oid=session_user::regrole::oid
           AND s.slot_name=n.slot_name AND s.publication_names=ARRAY[n.publication::text]
@@ -399,6 +423,7 @@ BEGIN
         JOIN lake_replication.subscriptions s USING(subscription_id)
         JOIN lake_replication.sources src USING(source_id)
         WHERE n.subscription_id=p_subscription_id AND n.worker_oid=session_user::regrole::oid
+          AND (NOT launch.native_sql_login OR lake_replication.native_login_authorized(n.operator_oid,n.worker_oid))
           AND launch.publication_mode='native' AND launch.config_generation=p_generation
           AND n.generation=p_generation AND launch.desired_state='running' AND n.running
           AND n.slot_state='ready' AND launch.native_failure IS NULL
@@ -618,6 +643,10 @@ BEGIN
         'lake_replication.report_native_service_cycle(bigint,bigint), '
         'lake_replication.report_native_service_failure(bigint,bigint,text,bigint), '
         'lake_replication.report_native_service_stopped(bigint,bigint) TO %I',p_worker);
+    -- The packaged controller installs this entry point after the migrations.
+    IF to_regprocedure('lake_replication.prepare_native_worker(bigint,bigint)') IS NOT NULL THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION lake_replication.prepare_native_worker(bigint,bigint) TO %I',p_worker);
+    END IF;
 
 END $$;
 REVOKE ALL ON FUNCTION lake_replication.reserve_native_subscription(bigint,name) FROM PUBLIC;
@@ -662,5 +691,55 @@ CREATE TRIGGER sync_native_launch_generation
 AFTER UPDATE OF publication_mode,config_generation,desired_state
 ON lake_replication.worker_launch_config
 FOR EACH ROW EXECUTE FUNCTION lake_replication.sync_native_launch_generation();
+
+-- pg_restore --disable-triggers bypasses claim_journal_target. Rebuild only
+-- from restored regclass mappings in a stopped journal database. OIDs from
+-- the source database must never be copied into this local registry.
+CREATE FUNCTION lake_replication.rebuild_restored_journal_claims()
+RETURNS bigint LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE
+    added bigint;
+BEGIN
+    IF current_setting('transaction_isolation') <> 'read committed'
+       OR current_setting('session_replication_role') <> 'origin' THEN
+        RAISE EXCEPTION 'journal claim restore requires READ COMMITTED and normal triggers' USING ERRCODE='55000';
+    END IF;
+    LOCK TABLE lake_replication.worker_launch_config, lake_replication.native_registration,
+        lake_replication.subscriptions, lake_replication.relations,
+        lake_replication.journal_target_ownership IN SHARE ROW EXCLUSIVE MODE NOWAIT;
+    IF EXISTS (SELECT FROM lake_replication.worker_launch_config
+               WHERE desired_state <> 'stopped' OR publication_mode <> 'journaled')
+       OR EXISTS (SELECT FROM lake_replication.native_registration)
+       OR EXISTS (SELECT FROM pg_stat_activity WHERE datname=current_database()
+                  AND backend_type='lake_replication supervisor') THEN
+        RAISE EXCEPTION 'journal claim restore requires stopped journal subscriptions only' USING ERRCODE='55000';
+    END IF;
+    IF EXISTS (
+        SELECT FROM lake_replication.relations m
+        LEFT JOIN lake_replication.subscriptions s USING (subscription_id)
+        LEFT JOIN pg_class t ON t.oid=m.destination_relation
+        WHERE m.destination_relation IS NOT NULL AND
+              (s.subscription_id IS NULL OR t.oid IS NULL OR t.relkind NOT IN ('r','f')
+               OR t.relpersistence <> 'p')
+    ) OR EXISTS (
+        SELECT FROM lake_replication.relations WHERE destination_relation IS NOT NULL
+        GROUP BY destination_relation HAVING count(DISTINCT (subscription_id,remote_relation_id)) > 1
+    ) OR EXISTS (
+        SELECT FROM lake_replication.journal_target_ownership c
+        WHERE NOT EXISTS (SELECT FROM lake_replication.relations m
+            WHERE m.destination_relation=c.target_oid AND m.subscription_id=c.subscription_id
+              AND m.remote_relation_id=c.remote_relation_id)
+    ) THEN
+        RAISE EXCEPTION 'invalid or conflicting restored journal target ownership' USING ERRCODE='55000';
+    END IF;
+    INSERT INTO lake_replication.journal_target_ownership(target_oid,subscription_id,remote_relation_id)
+    SELECT DISTINCT destination_relation::oid, subscription_id, remote_relation_id
+    FROM lake_replication.relations WHERE destination_relation IS NOT NULL
+    ORDER BY 1,2,3 ON CONFLICT (target_oid) DO NOTHING;
+    GET DIAGNOSTICS added = ROW_COUNT;
+    PERFORM lake_replication.validate_runtime_state();
+    RETURN added;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.rebuild_restored_journal_claims() FROM PUBLIC;
 
 COMMIT;

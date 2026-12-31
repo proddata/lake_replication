@@ -4,11 +4,16 @@ use crate::wire::{Client, TlsConfig};
 use std::collections::HashMap;
 use std::env;
 use std::fs::OpenOptions;
-use std::io::Read;
+use std::io::{self, Read, Write};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::Path;
 
 const MAX_CREDENTIAL_FILE_BYTES: u64 = 64 * 1024;
+const MAX_NATIVE_LOGIN_BYTES: u64 = 4096;
+// The wire client uses the same bound for the complete source credential row.
+const MAX_DIRECT_PASSWORD_BYTES: u32 = 64 * 1024 * 1024;
+pub const NATIVE_LOGIN_STDIN: &str = "LAKE_NATIVE_LOGIN_STDIN";
+pub const DIRECT_PASSWORDS_STDIN: &str = "LAKE_DIRECT_PASSWORDS_STDIN";
 const ALLOWED_KEYS: &[&str] = &[
     "LAKE_SOURCE_USER",
     "LAKE_SOURCE_PASSWORD",
@@ -25,15 +30,60 @@ const ALLOWED_KEYS: &[&str] = &[
 #[derive(Default)]
 pub struct Settings {
     file_values: HashMap<String, String>,
-    managed_values: HashMap<String, String>,
+    managed_values: HashMap<String, Option<String>>,
 }
 
 impl Settings {
     pub fn from_env() -> Result<Self, Box<dyn std::error::Error>> {
-        let Some(path) = env::var_os("LAKE_CREDENTIAL_FILE") else {
-            return Ok(Self::default());
+        let path = env::var_os("LAKE_CREDENTIAL_FILE");
+        match env::var(NATIVE_LOGIN_STDIN).as_deref() {
+            Ok("1") => {
+                if env::var("LAKE_PUBLICATION_MODE").as_deref() != Ok("native")
+                    || env::var("LAKE_LOAD_SOURCE_CREDENTIALS").as_deref() != Ok("1")
+                    || path.is_some()
+                {
+                    return Err("native login pipe requires a managed native worker without a credential file".into());
+                }
+                Self::from_native_login(io::stdin().lock())
+            }
+            Err(env::VarError::NotPresent) => match path {
+                Some(path) => Self::from_file(Path::new(&path)),
+                None => Ok(Self::default()),
+            },
+            _ => Err("invalid native login pipe setting".into()),
+        }
+    }
+
+    fn from_native_login(input: impl Read) -> Result<Self, Box<dyn std::error::Error>> {
+        let mut bytes = Vec::new();
+        input
+            .take(MAX_NATIVE_LOGIN_BYTES + 1)
+            .read_to_end(&mut bytes)?;
+        if bytes.len() as u64 > MAX_NATIVE_LOGIN_BYTES {
+            return Err("native login exceeds the credential pipe limit".into());
+        }
+        let mut fields = bytes.split(|&byte| byte == 0);
+        let (Some(user), Some(password), Some([]), None) =
+            (fields.next(), fields.next(), fields.next(), fields.next())
+        else {
+            return Err("invalid native login credential frame".into());
         };
-        Self::from_file(Path::new(&path))
+        let user = std::str::from_utf8(user)?;
+        let password = std::str::from_utf8(password)?;
+        if user.trim().is_empty() {
+            return Err("native login requires a non-empty destination user".into());
+        }
+        let mut settings = Self::default();
+        for (key, value) in [
+            ("LAKE_DESTINATION_USER", user),
+            ("LAKE_DESTINATION_PASSWORD", password),
+            ("LAKE_DESTINATION_TLS_MODE", "disable"),
+        ] {
+            settings
+                .managed_values
+                .insert(key.into(), Some(value.into()));
+        }
+        Ok(settings)
     }
 
     pub fn load_subscription_source_credentials(
@@ -59,9 +109,12 @@ impl Settings {
         let native = env::var("LAKE_PUBLICATION_MODE").as_deref() == Ok("native");
         let rows = if native {
             let generation: i64 = env::var("LAKE_CONFIG_GENERATION")?.parse()?;
-            destination.simple_query(&format!(
-                "SELECT * FROM lake_replication.native_source_credentials({subscription_id},{generation})"
-            ))?
+            crate::managed::native_control_query(
+                &mut destination,
+                &format!(
+                    "SELECT * FROM lake_replication.native_source_credentials({subscription_id},{generation})"
+                ),
+            )?
         } else {
             destination.simple_query(&format!(
                 "SELECT source_user, source_password, tls[1], tls[2], tls[3] \
@@ -82,11 +135,9 @@ impl Settings {
                 .filter(|value| !value.is_empty())
                 .ok_or("native source credentials require a source login")?;
             self.managed_values
-                .insert("LAKE_SOURCE_USER".into(), user.into());
-            self.managed_values.insert(
-                "LAKE_SOURCE_PASSWORD".into(),
-                row[1].clone().unwrap_or_default(),
-            );
+                .insert("LAKE_SOURCE_USER".into(), Some(user.into()));
+            self.managed_values
+                .insert("LAKE_SOURCE_PASSWORD".into(), row[1].clone());
             return Ok(());
         }
         // Rows created before migration 0019 have no parsed source auth yet.
@@ -121,7 +172,8 @@ impl Settings {
             ("LAKE_SOURCE_TLS_ROOT_CERT", root),
             ("LAKE_SOURCE_TLS_SERVER_NAME", host),
         ] {
-            self.managed_values.insert(key.to_owned(), value.clone());
+            self.managed_values
+                .insert(key.to_owned(), Some(value.clone()));
         }
         Ok(())
     }
@@ -215,11 +267,12 @@ impl Settings {
     }
 
     pub fn optional(&self, name: &str) -> Option<String> {
-        self.managed_values.get(name).cloned().or_else(|| {
-            env::var(name)
+        match self.managed_values.get(name) {
+            Some(value) => value.clone(),
+            None => env::var(name)
                 .ok()
-                .or_else(|| self.file_values.get(name).cloned())
-        })
+                .or_else(|| self.file_values.get(name).cloned()),
+        }
     }
 
     pub fn value(&self, name: &str, default: &str) -> String {
@@ -227,7 +280,7 @@ impl Settings {
     }
 
     /// Managed workers must never inherit the standalone CLI's legacy login.
-    /// The launcher supplies a credential-file path, not credential values.
+    /// The launcher supplies a native pipe login or a journal credential-file path.
     pub fn destination_user(&self) -> Result<String, Box<dyn std::error::Error>> {
         if env::var("LAKE_LOAD_SOURCE_CREDENTIALS").as_deref() == Ok("1") {
             return self
@@ -250,6 +303,82 @@ impl Settings {
     }
 }
 
+pub struct DirectPasswords {
+    pub destination: Option<String>,
+    pub source: Option<String>,
+}
+
+impl DirectPasswords {
+    pub fn from_env() -> Result<Self, Box<dyn std::error::Error>> {
+        let native = env::var("LAKE_PUBLICATION_MODE").as_deref() == Ok("native");
+        let managed = native && env::var("LAKE_LOAD_SOURCE_CREDENTIALS").as_deref() == Ok("1");
+        match env::var(DIRECT_PASSWORDS_STDIN).as_deref() {
+            Ok("1") if native => Self::read(io::stdin().lock()),
+            Err(env::VarError::NotPresent) if !managed => Ok(Self {
+                destination: env::var("LAKE_DIRECT_PASSWORD").ok(),
+                source: env::var("LAKE_DIRECT_SOURCE_PASSWORD").ok(),
+            }),
+            _ => Err("managed native worker requires a valid password pipe setting".into()),
+        }
+    }
+
+    // Two big-endian lengths and their UTF-8 contents. A reserved length
+    // distinguishes an absent password from a present empty password.
+    pub fn write(
+        mut output: impl Write,
+        destination: Option<&str>,
+        source: Option<&str>,
+    ) -> io::Result<()> {
+        for password in [destination, source] {
+            if let Some(password) = password {
+                let length = u32::try_from(password.len())
+                    .ok()
+                    .filter(|length| *length <= MAX_DIRECT_PASSWORD_BYTES)
+                    .ok_or_else(|| {
+                        io::Error::other("direct password exceeds the credential pipe limit")
+                    })?;
+                output.write_all(&length.to_be_bytes())?;
+                output.write_all(password.as_bytes())?;
+            } else {
+                output.write_all(&u32::MAX.to_be_bytes())?;
+            }
+        }
+        Ok(())
+    }
+
+    fn read(mut input: impl Read) -> Result<Self, Box<dyn std::error::Error>> {
+        fn read_password(input: &mut impl Read) -> io::Result<Option<String>> {
+            let mut header = [0; 4];
+            input.read_exact(&mut header)?;
+            let length = u32::from_be_bytes(header);
+            if length == u32::MAX {
+                return Ok(None);
+            }
+            if length > MAX_DIRECT_PASSWORD_BYTES {
+                return Err(io::Error::other(
+                    "direct password exceeds the credential pipe limit",
+                ));
+            }
+            let mut bytes = vec![0; length as usize];
+            input.read_exact(&mut bytes)?;
+            let password = String::from_utf8(bytes)
+                .map_err(|_| io::Error::other("direct password pipe contains invalid UTF-8"))?;
+            Ok(Some(password))
+        }
+
+        let destination = read_password(&mut input)?;
+        let source = read_password(&mut input)?;
+        match input.read_exact(&mut [0]) {
+            Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => Ok(Self {
+                destination,
+                source,
+            }),
+            Ok(()) => Err("direct password pipe contains trailing bytes".into()),
+            Err(error) => Err(error.into()),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -260,6 +389,94 @@ mod tests {
     use std::time::{SystemTime, UNIX_EPOCH};
 
     static NEXT_FILE_ID: AtomicU64 = AtomicU64::new(0);
+
+    #[test]
+    fn reads_native_login_and_disables_destination_tls() {
+        let credentials =
+            Settings::from_native_login("local worker\0páss\nword\0".as_bytes()).unwrap();
+        assert_eq!(
+            credentials.optional("LAKE_DESTINATION_USER").as_deref(),
+            Some("local worker")
+        );
+        assert_eq!(
+            credentials.optional("LAKE_DESTINATION_PASSWORD").as_deref(),
+            Some("páss\nword")
+        );
+        assert_eq!(
+            credentials.optional("LAKE_DESTINATION_TLS_MODE").as_deref(),
+            Some("disable")
+        );
+
+        let credentials = Settings::from_native_login(&b"worker\0\0"[..]).unwrap();
+        assert_eq!(
+            credentials.optional("LAKE_DESTINATION_PASSWORD").as_deref(),
+            Some("")
+        );
+    }
+
+    #[test]
+    fn rejects_malformed_native_login_frames() {
+        for bytes in [
+            &b""[..],
+            b"worker\0",
+            b"worker\0password",
+            b"worker\0password\0trailing",
+            b"worker\0password\0\0",
+            b"\0password\0",
+            b" \t\0password\0",
+            b"worker\0\xff\0",
+            b"\xff\0password\0",
+        ] {
+            assert!(Settings::from_native_login(bytes).is_err());
+        }
+        let mut bytes = b"worker\0".to_vec();
+        bytes.resize(MAX_NATIVE_LOGIN_BYTES as usize - 1, b'p');
+        bytes.push(0);
+        assert!(Settings::from_native_login(&bytes[..]).is_ok());
+        bytes.insert(bytes.len() - 1, b'p');
+        assert!(Settings::from_native_login(&bytes[..]).is_err());
+    }
+
+    #[test]
+    fn direct_password_pipe_preserves_empty_and_absent_credentials() {
+        for (destination, source) in [
+            (None, Some("")),
+            (Some(""), None),
+            (Some("páss\nword"), Some("source=password")),
+        ] {
+            let mut frame = Vec::new();
+            DirectPasswords::write(&mut frame, destination, source).unwrap();
+            let passwords = DirectPasswords::read(&frame[..]).unwrap();
+            assert_eq!(passwords.destination.as_deref(), destination);
+            assert_eq!(passwords.source.as_deref(), source);
+        }
+    }
+
+    #[test]
+    fn rejects_malformed_direct_password_frames() {
+        let mut frame = Vec::new();
+        DirectPasswords::write(&mut frame, Some("destination"), Some("source")).unwrap();
+        for length in 0..frame.len() {
+            assert!(DirectPasswords::read(&frame[..length]).is_err());
+        }
+        frame.push(0);
+        assert!(DirectPasswords::read(&frame[..]).is_err());
+        let too_large = (MAX_DIRECT_PASSWORD_BYTES + 1).to_be_bytes();
+        assert!(DirectPasswords::read(&too_large[..]).is_err());
+        assert!(DirectPasswords::read(&b"\0\0\0\x01\xff\xff\xff\xff\xff"[..]).is_err());
+    }
+
+    #[test]
+    fn absent_native_source_password_overrides_file_value() {
+        let mut settings = Settings::default();
+        settings
+            .file_values
+            .insert("LAKE_SOURCE_PASSWORD".into(), "fallback".into());
+        settings
+            .managed_values
+            .insert("LAKE_SOURCE_PASSWORD".into(), None);
+        assert!(settings.optional("LAKE_SOURCE_PASSWORD").is_none());
+    }
 
     #[test]
     fn managed_tls_policy_overrides_conflicting_file_settings() {

@@ -83,7 +83,8 @@
  *
  * Authorization: every statement this hook claims (CREATE/ALTER/DROP
  * SUBSCRIPTION ... WITH (lake_target = 'iceberg')) requires the calling
- * role to be superuser or a member of the lake_replication_admin role this
+ * role to be superuser, a delegated native operator for its binding, or
+ * a member of the lake_replication_admin role this
  * extension's install script creates -- see RequireAuthorized. Without
  * this, any role that could load the extension and issue the statement
  * would get dblink-based access to whatever source the CONNECTION string
@@ -111,7 +112,8 @@
  * check no matter what the string contains. In practice this means a
  * non-superuser can only use this hook against a source that requires
  * real password authentication (e.g. SCRAM, see Milestone 22), and the
- * password for it necessarily ends up stored in source_connections.
+ * ordinary connection is stored in source_connections. CONNECTION 'lake_local'
+ * instead keeps the source secret in private, worker-bound runtime state.
  *
  * Worker stdout/stderr go to lake_replication.log_directory
  * (default a private directory under DataDir), one file per subscription; SUSET so an
@@ -124,8 +126,12 @@
  * through execve(); no password is placed in the worker environment.
  */
 #include "postgres.h"
+#include "access/table.h"
+#include "access/tableam.h"
 #include "access/xact.h"
+#include "access/xlog.h"
 #include "fmgr.h"
+#include "funcapi.h"
 #include "tcop/utility.h"
 #include "utils/snapmgr.h"
 #include "nodes/parsenodes.h"
@@ -135,17 +141,28 @@
 #include "commands/extension.h"
 #include "parser/parser.h"
 #include "executor/spi.h"
+#include "catalog/dependency.h"
+#include "catalog/namespace.h"
+#include "catalog/objectaccess.h"
+#include "catalog/pg_class.h"
+#include "catalog/pg_extension.h"
 #include "catalog/pg_type_d.h"
 #include "utils/builtins.h"
 #include "utils/array.h"
 #include "utils/acl.h"
 #include "utils/guc.h"
 #include "utils/hsearch.h"
+#include "utils/json.h"
+#include "utils/lsyscache.h"
+#include "utils/fmgrprotos.h"
 #include "utils/memutils.h"
+#include "utils/timestamp.h"
 #include "miscadmin.h"
 #include "lib/stringinfo.h"
 #include "postmaster/bgworker.h"
+#include "storage/fd.h"
 #include "storage/latch.h"
+#include "storage/lmgr.h"
 #include "storage/lock.h"
 #include "storage/ipc.h"
 #include <libpq-fe.h>
@@ -153,6 +170,9 @@
 #include <fcntl.h>
 #include <sys/prctl.h>
 #include <signal.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <sys/syscall.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -165,6 +185,7 @@ PG_MODULE_MAGIC;
 #define ADMIN_ROLE_NAME "lake_replication_admin"
 
 static ProcessUtility_hook_type prev_ProcessUtility = NULL;
+static object_access_hook_type prev_object_access = NULL;
 static char *LogDirectory = "";
 static char *LauncherDatabaseName = NULL;
 static char *LegacyDatabaseName = NULL;
@@ -237,7 +258,7 @@ LauncherWorkerSigchld(SIGNAL_ARGS)
 }
 
 static pid_t
-LauncherWaitSupervisor(pid_t child, int *status)
+LauncherWaitSupervisor(pid_t child, int *status, TimestampTz deadline)
 {
     for (;;)
     {
@@ -252,7 +273,19 @@ LauncherWaitSupervisor(pid_t child, int *status)
         if (waited > 0 || (waited < 0 && errno != EINTR))
             return waited;
         if (waited == 0)
-            (void) WaitLatch(MyLatch, WL_LATCH_SET | WL_EXIT_ON_PM_DEATH, 0, 0);
+        {
+            long timeoutMs = 0;
+            int events = WL_LATCH_SET | WL_EXIT_ON_PM_DEATH;
+
+            if (deadline != 0)
+            {
+                timeoutMs = TimestampDifferenceMilliseconds(GetCurrentTimestamp(), deadline);
+                if (timeoutMs == 0)
+                    return 0;
+                events |= WL_TIMEOUT;
+            }
+            (void) WaitLatch(MyLatch, events, timeoutMs, 0);
+        }
     }
 }
 
@@ -364,13 +397,14 @@ LauncherSigtermHandler(SIGNAL_ARGS)
 
 /*
  * bgw_function_name entry points, looked up by dlsym() in a freshly forked
- * postmaster child that has not run this file's other code at all -- both
+ * postmaster child that has not run this file's other code at all -- they
  * need external linkage and PGDLLEXPORT despite this translation unit
  * otherwise building with -fvisibility=hidden, and a declaration here keeps
- * -Wmissing-prototypes happy since neither is declared in any header.
+ * -Wmissing-prototypes happy since they are declared only here.
  */
 extern PGDLLEXPORT void lake_replication_launcher_main(Datum main_arg);
 extern PGDLLEXPORT void lake_replication_worker_main(Datum main_arg);
+extern PGDLLEXPORT void lake_replication_spill_cleanup_main(Datum main_arg);
 
 PG_FUNCTION_INFO_V1(lake_replication_base_launcher);
 
@@ -387,11 +421,19 @@ lake_replication_base_launcher(PG_FUNCTION_ARGS)
 }
 
 /*
- * RequireAuthorized raises an error unless the current role is superuser
- * or a member of ADMIN_ROLE_NAME. Called at the top of every CREATE/ALTER/
+ * Require effective administrator privileges, matching pg_has_role(...,
+ * 'USAGE') in the SQL helpers. Called at the top of every CREATE/ALTER/
  * DROP SUBSCRIPTION handler this hook claims, before anything else (dblink
  * connection, SPI writes, or spawning a process) happens.
  */
+static bool
+native_operator(void)
+{
+    Oid role = get_role_oid("lake_replication_native_operator", true);
+
+    return !superuser() && OidIsValid(role) && has_privs_of_role(GetUserId(), role);
+}
+
 static void
 RequireAuthorized(const char *action)
 {
@@ -401,12 +443,12 @@ RequireAuthorized(const char *action)
 		return;
 
 	adminRoleOid = get_role_oid(ADMIN_ROLE_NAME, true);
-	if (OidIsValid(adminRoleOid) && is_member_of_role(GetUserId(), adminRoleOid))
+	if (OidIsValid(adminRoleOid) && has_privs_of_role(GetUserId(), adminRoleOid))
 		return;
 
 	ereport(ERROR,
 			(errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
-			 errmsg("must be superuser or a member of \"%s\" to %s",
+			 errmsg("must be superuser or have privileges of role \"%s\" to %s",
 					ADMIN_ROLE_NAME, action)));
 }
 
@@ -440,6 +482,56 @@ get_bool_option(List *options, const char *name, bool defaultValue)
 	return defaultValue;
 }
 
+/* A single use, backend-local authorization for one fixed SPI call. Source
+ * discovery always runs as the invoker. No user SQL runs inside this gate. */
+static const char *NativeAdminAction = NULL;
+
+PG_FUNCTION_INFO_V1(lake_replication_native_admin_action);
+Datum
+lake_replication_native_admin_action(PG_FUNCTION_ARGS)
+{
+    const char *action = NativeAdminAction;
+
+    NativeAdminAction = NULL;
+    if (!action)
+        PG_RETURN_NULL();
+    PG_RETURN_TEXT_P(cstring_to_text(action));
+}
+
+static void
+run_native_admin_action(const char *action, const char *query)
+{
+    if (NativeAdminAction || GetUserId() != GetSessionUserId())
+        ereport(ERROR, (errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
+                        errmsg("native delegation requires a direct operator login")));
+    PG_TRY();
+    {
+        NativeAdminAction = action;
+        if (SPI_execute(query, false, 1) != SPI_OK_SELECT || SPI_processed != 1 || NativeAdminAction)
+            elog(ERROR, "lake_replication: delegated native operation failed");
+    }
+    PG_FINALLY();
+    {
+        NativeAdminAction = NULL;
+    }
+    PG_END_TRY();
+}
+
+static bool
+delegated_native(int64 id)
+{
+    if (superuser())
+        return false;
+    if (native_operator() && !has_privs_of_role(GetUserId(), get_role_oid(ADMIN_ROLE_NAME, false)))
+        return true;
+    if (SPI_execute("SELECT 1 WHERE pg_catalog.to_regprocedure('lake_replication.admin_subscription_id(name)') IS NOT NULL",
+                    true, 1) != SPI_OK_SELECT || SPI_processed != 1)
+        return false;
+    return SPI_execute(psprintf(
+        "SELECT 1 FROM lake_replication.native_subscription_status WHERE subscription_id=%lld",
+        (long long) id), true, 1) == SPI_OK_SELECT && SPI_processed == 1;
+}
+
 /*
  * lake_subscription_id looks up a subscription this hook previously
  * created, by name. Returns the id, or -1 if there is no such row (meaning
@@ -453,9 +545,19 @@ lake_subscription_id(const char *subname)
 	int64		result = -1;
 
 	initStringInfo(&buf);
-	appendStringInfo(&buf,
+	if (!superuser() && (native_operator() || has_privs_of_role(GetUserId(), get_role_oid(ADMIN_ROLE_NAME, false))) &&
+        SPI_execute("SELECT 1 WHERE pg_catalog.to_regprocedure('lake_replication.admin_subscription_id(name)') IS NOT NULL",
+                    true, 1) == SPI_OK_SELECT && SPI_processed == 1)
+    {
+        appendStringInfo(&buf, "SELECT lake_replication.admin_subscription_id(%s::name)",
+                         quote_literal_cstr(subname));
+    }
+    else
+    {
+        appendStringInfo(&buf,
 					 "SELECT subscription_id FROM lake_replication.subscriptions "
 					 "WHERE subscription_name = %s", quote_literal_cstr(subname));
+    }
 	if (SPI_execute(buf.data, true, 0) == SPI_OK_SELECT && SPI_processed == 1)
 	{
 		bool		isnull;
@@ -558,6 +660,46 @@ lake_replication_source_tls_settings(PG_FUNCTION_ARGS)
 	PG_RETURN_ARRAYTYPE_P(construct_array(values, 3, TEXTOID, -1, false, 'i'));
 }
 
+/* Keep local source discovery under invoker rights. Build the entire
+ * connection here so a stored password can only go to this primary. */
+static void
+append_local_option(StringInfo out, const char *key, const char *value)
+{
+	appendStringInfo(out, " %s='", key);
+	for (; *value; value++)
+	{
+		if (*value == '\'' || *value == '\\')
+			appendStringInfoChar(out, '\\');
+		appendStringInfoChar(out, *value);
+	}
+	appendStringInfoChar(out, '\'');
+}
+
+static char *
+native_local_connection(const char *worker)
+{
+	StringInfoData conn;
+	char *login;
+	char *password;
+
+	run_native_admin_action("discover", psprintf(
+		"SELECT login,secret FROM lake_replication.local_source_login(%s::pg_catalog.name)",
+		quote_literal_cstr(worker)));
+	login = SPI_getvalue(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1);
+	password = SPI_getvalue(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 2);
+	if (!login || !password || !password[0])
+		elog(ERROR, "lake_replication: local login unavailable");
+	initStringInfo(&conn);
+	appendStringInfo(&conn, "host=127.0.0.1 hostaddr=127.0.0.1 port=%s "
+					 "sslmode=disable gssencmode=disable require_auth=scram-sha-256",
+					 GetConfigOption("port", false, false));
+	append_local_option(&conn, "dbname", get_database_name(MyDatabaseId));
+	append_local_option(&conn, "user", login);
+	append_local_option(&conn, "password", password);
+	explicit_bzero(password, strlen(password));
+	return conn.data;
+}
+
 static void
 discover_source_identity(const char *conninfo, char **outSystemIdentifier,
 						 char **outDatabaseOid, char **outTimeline,
@@ -570,20 +712,35 @@ discover_source_identity(const char *conninfo, char **outSystemIdentifier,
 	char	   *host;
 	char	   *port;
 
-	/* dblink is guaranteed installed: declared in the control file's `requires`. */
+	char *schema;
+
+	/* Never send credentials to an unqualified function on the caller's path. */
+	if (SPI_execute(
+			"SELECT n.nspname FROM pg_catalog.pg_extension e "
+			"JOIN pg_catalog.pg_namespace n ON n.oid=e.extnamespace "
+			"JOIN pg_catalog.pg_depend d ON d.refclassid='pg_catalog.pg_extension'::pg_catalog.regclass "
+			"AND d.refobjid=e.oid AND d.deptype='e' AND d.classid='pg_catalog.pg_proc'::pg_catalog.regclass "
+			"JOIN pg_catalog.pg_proc p ON p.oid=d.objid AND p.pronamespace=n.oid "
+			"WHERE e.extname='dblink' AND p.proname='dblink' AND p.pronargs=2 "
+			"AND p.proargtypes[0]='pg_catalog.text'::pg_catalog.regtype "
+			"AND p.proargtypes[1]='pg_catalog.text'::pg_catalog.regtype",
+			true, 1) != SPI_OK_SELECT || SPI_processed != 1)
+		elog(ERROR, "lake_replication: installed dblink(text,text) unavailable");
+	schema = SPI_getvalue(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1);
 	initStringInfo(&buf);
 	appendStringInfo(&buf,
 					 "SELECT identity.system_identifier, identity.database_oid, "
 					 "identity.timeline, identity.database_name, "
-					 "identity.host, identity.port, identity.source_user FROM dblink($1, "
+					 "identity.host, identity.port, identity.source_user FROM %s.dblink($1, "
 					 "'SELECT system_identifier, "
 					 "(SELECT oid FROM pg_database WHERE datname = current_database()), "
 					 "(SELECT timeline_id FROM pg_control_checkpoint()), "
 					 "current_database(), "
 					 "host(inet_server_addr()), inet_server_port(), current_user "
-					 "FROM pg_control_system()') "
+					 "FROM pg_control_system()'::pg_catalog.text) "
 					 "AS identity(system_identifier numeric, database_oid oid, "
-					 "timeline bigint, database_name text, host text, port int, source_user text)");
+					 "timeline bigint, database_name text, host text, port int, source_user text)",
+					 quote_identifier(schema));
 
 	if (SPI_execute_with_args(buf.data, 1, argtypes, values, NULL, true, 1) != SPI_OK_SELECT ||
 		SPI_processed != 1)
@@ -620,7 +777,7 @@ build_worker_env(int64 subscriptionId, const char *slotName,
 				 const char *destinationDatabase, const char *sourceAddress,
 				 const char *destinationAddress, const char *destinationSchema,
 				 const char *credentialFile, int64 configGeneration,
-				 bool createSlot, const char *publicationMode)
+				 bool createSlot, const char *publicationMode, bool sqlLogin)
 {
 	char	  **envp = palloc(19 * sizeof(char *));
 	int			i = 0;
@@ -648,7 +805,9 @@ build_worker_env(int64 subscriptionId, const char *slotName,
 	 */
 	envp[i++] = pstrdup("LAKE_RECEIVER_IDLE_TIMEOUT_MS=200");
 	envp[i++] = pstrdup("LAKE_SUPERVISOR_POLL_MS=100");
-	if (credentialFile != NULL && credentialFile[0] != '\0')
+	if (sqlLogin)
+        envp[i++] = pstrdup("LAKE_NATIVE_LOGIN_STDIN=1");
+    else if (credentialFile != NULL && credentialFile[0] != '\0')
 		envp[i++] = psprintf("LAKE_CREDENTIAL_FILE=%s", credentialFile);
 	envp[i++] = NULL;
 	Assert(i <= 19);
@@ -689,6 +848,51 @@ park_native_startup_failure(int64 subscriptionId, int64 generation)
 	CommitTransactionCommand();
 }
 
+/* Give only this supervisor a bounded record on stdin. Write before fork
+ * so no backend blocks if exec fails. Linux pipes hold at least PIPE_BUF. */
+static int
+native_login_pipe(int64 subscription, int64 generation)
+{
+    int ends[2];
+    char record[4096];
+    char *user;
+    char *password;
+    size_t length;
+    ssize_t written;
+
+    if (SPI_execute(psprintf(
+            "SELECT w.rolname,c.login_password FROM lake_replication.native_registration r "
+            "JOIN lake_replication.native_worker_credentials c USING (worker_oid) "
+            "JOIN pg_catalog.pg_roles w ON w.oid=r.worker_oid AND w.rolname=c.worker_name "
+            "WHERE r.subscription_id=%lld AND r.generation=%lld AND r.running "
+            "AND c.administrator=r.operator_oid "
+            "AND lake_replication.native_login_authorized(r.operator_oid,r.worker_oid)",
+            (long long) subscription, (long long) generation), true, 1) != SPI_OK_SELECT ||
+        SPI_processed != 1)
+        elog(ERROR, "lake_replication: SQL-managed worker login unavailable");
+    user = SPI_getvalue(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1);
+    password = SPI_getvalue(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 2);
+    if (user == NULL || password == NULL || !*user || !*password ||
+        (length = strlen(user) + strlen(password) + 2) > sizeof(record))
+        elog(ERROR, "lake_replication: invalid worker login record");
+    if (pipe(ends) != 0)
+        elog(ERROR, "lake_replication: cannot create worker login pipe: %m");
+    memcpy(record, user, strlen(user) + 1);
+    memcpy(record + strlen(user) + 1, password, strlen(password) + 1);
+    explicit_bzero(password, strlen(password));
+    do {
+        written = write(ends[1], record, length);
+    } while (written < 0 && errno == EINTR);
+    explicit_bzero(record, sizeof(record));
+    close(ends[1]);
+    if (written != (ssize_t) length)
+    {
+        close(ends[0]);
+        elog(ERROR, "lake_replication: could not deliver SQL-managed worker login");
+    }
+    return ends[0];
+}
+
 void
 lake_replication_worker_main(Datum main_arg)
 {
@@ -712,6 +916,8 @@ lake_replication_worker_main(Datum main_arg)
 	char	   *logDirectory;
 	int			logFd;
 	int			fd;
+    bool sqlLogin = false;
+    int loginFd = -1;
 
     pqsignal(SIGTERM, LauncherWorkerSigterm);
     pqsignal(SIGCHLD, LauncherWorkerSigchld);
@@ -730,7 +936,8 @@ lake_replication_worker_main(Datum main_arg)
 			"SELECT slot_name, publication_name, source_database, "
 			"destination_database, source_address, destination_address, "
 			"destination_schema, credential_file, config_generation, create_slot, "
-			"coalesce(to_jsonb(config)->>'publication_mode', 'journaled') "
+			"coalesce(to_jsonb(config)->>'publication_mode', 'journaled'), "
+            "coalesce((to_jsonb(config)->>'native_sql_login')::boolean,false) "
 			"FROM lake_replication.worker_launch_config config "
 			"WHERE subscription_id = %lld AND desired_state='running' "
             "AND to_jsonb(config)->>'native_failure' IS NULL "
@@ -777,6 +984,9 @@ lake_replication_worker_main(Datum main_arg)
 				SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 10, &isnull));
 			if (isnull)
 				createSlot = true;
+            sqlLogin = DatumGetBool(SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 12, &isnull));
+            if (sqlLogin && (credentialFile != NULL || strcmp(publicationMode, "native") != 0))
+                elog(ERROR, "lake_replication: invalid SQL-managed login configuration");
 		}
 	}
 
@@ -804,6 +1014,8 @@ lake_replication_worker_main(Datum main_arg)
 			StartTransactionCommand();
 			SPI_connect();
 			PushActiveSnapshot(GetTransactionSnapshot());
+            if (sqlLogin)
+                loginFd = native_login_pipe(subscriptionId, configGeneration);
 			if (SPI_execute(psprintf(
 					"UPDATE lake_replication.native_registration SET slot_state='provisioning' "
 					"WHERE subscription_id=%lld AND generation=%lld AND running AND slot_state='pending' "
@@ -858,13 +1070,13 @@ lake_replication_worker_main(Datum main_arg)
 		}
 		PG_END_TRY();
 	}
-	if (credentialFile == NULL && CredentialFile != NULL && CredentialFile[0] != '\0')
+	if (!sqlLogin && credentialFile == NULL && CredentialFile != NULL && CredentialFile[0] != '\0')
 		credentialFile = CredentialFile;
 
 	envp = build_worker_env(subscriptionId, slotName, publicationName,
 							sourceDatabase, destinationDatabase, sourceAddress,
 							destinationAddress, destinationSchema, credentialFile,
-							configGeneration, createSlot, publicationMode);
+							configGeneration, createSlot, publicationMode, sqlLogin);
 	supervisorPath = pstrdup(WORKER_BIN_DIR "/lake-replication-supervisor");
 	supervisorArgv[0] = supervisorPath;
 	supervisorArgv[1] = NULL;
@@ -925,6 +1137,8 @@ lake_replication_worker_main(Datum main_arg)
         if (LauncherWorkerTerminated)
             proc_exit(0);
         child = fork();
+        if (child != 0 && loginFd >= 0)
+            close(loginFd);
 		if (child != 0)
 			close(logFd);
 
@@ -941,6 +1155,8 @@ lake_replication_worker_main(Datum main_arg)
 			 * Between fork() and execve() only async-signal-safe calls are
 			 * allowed -- no more SPI, no more elog.
 			 */
+            if (loginFd >= 0 && dup2(loginFd, STDIN_FILENO) < 0)
+                _exit(127);
 			if (dup2(logFd, STDOUT_FILENO) < 0 || dup2(logFd, STDERR_FILENO) < 0)
 				_exit(127);
 			if (logFd > STDERR_FILENO)
@@ -958,7 +1174,7 @@ lake_replication_worker_main(Datum main_arg)
             setpgid(child, child);
             LauncherSupervisorPid = child;
             before_shmem_exit(LauncherStopSupervisor, (Datum) 0);
-            if (LauncherWaitSupervisor(child, &status) < 0)
+            if (LauncherWaitSupervisor(child, &status, 0) < 0)
 				elog(WARNING, "lake_replication worker: waitpid failed: %m");
 			else if (WIFSIGNALED(status))
 				elog(WARNING, "lake_replication worker: supervisor for "
@@ -976,6 +1192,257 @@ lake_replication_worker_main(Datum main_arg)
 	}
 
 	proc_exit(0);
+}
+
+#define SPILL_CLEANUP_ARG_COUNT 16
+#define SPILL_CLEANUP_POLL_MS 1000
+#define SPILL_CLEANUP_TIMEOUT_MS 30000
+
+enum
+{
+	SPILL_CLEANUP_SUBSCRIPTION_ARG = 4,
+	SPILL_CLEANUP_STREAM_ARG,
+	SPILL_CLEANUP_GENERATION_ARG
+};
+
+typedef struct SpillCleanupWorker
+{
+	BackgroundWorkerHandle *handle;
+	TimestampTz nextPoll;
+} SpillCleanupWorker;
+
+/* The launcher also runs during upgrades. Require provider-controlled
+ * helpers even when a different role owns the extension. Keep DROP EXTENSION
+ * from replacing the validated names before the caller dispatches them. */
+static bool
+spill_cleanup_installed(void)
+{
+	Oid			extensionOid = get_extension_oid("lake_replication", true);
+	Oid			argTypes[1] = {OIDOID};
+	Datum		args[1] = {ObjectIdGetDatum(extensionOid)};
+	bool		isnull;
+
+	if (!OidIsValid(extensionOid) ||
+		!ConditionalLockDatabaseObject(ExtensionRelationId, extensionOid, 0, AccessShareLock) ||
+		get_extension_oid("lake_replication", true) != extensionOid)
+		return false;
+
+	if (SPI_execute_with_args(
+			"SELECT count(DISTINCT p.oid)=3 FROM pg_catalog.pg_depend d "
+			"JOIN pg_catalog.pg_proc p ON p.oid=d.objid "
+			"JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace "
+			"JOIN pg_catalog.pg_roles schema_owner ON schema_owner.oid=n.nspowner AND schema_owner.rolsuper "
+			"JOIN pg_catalog.pg_roles helper_owner ON helper_owner.oid=p.proowner AND helper_owner.rolsuper "
+			"WHERE d.refclassid='pg_catalog.pg_extension'::pg_catalog.regclass "
+			"AND d.refobjid=$1 AND d.refobjsubid=0 AND d.deptype='e' "
+			"AND d.classid='pg_catalog.pg_proc'::pg_catalog.regclass AND d.objsubid=0 "
+			"AND n.nspname='lake_replication' AND p.prokind='f' AND p.oid IN ("
+			"pg_catalog.to_regprocedure('lake_replication.native_spill_cleanup_pending()'),"
+			"pg_catalog.to_regprocedure('lake_replication.next_native_spill_cleanup()'),"
+			"pg_catalog.to_regprocedure('lake_replication.finish_native_spill_cleanup(pg_catalog.int8,pg_catalog.int8,pg_catalog.uuid)'))",
+			1, argTypes, args, NULL, true, 1) != SPI_OK_SELECT || SPI_processed != 1)
+		return false;
+	return DatumGetBool(SPI_getbinval(SPI_tuptable->vals[0], SPI_tuptable->tupdesc, 1, &isnull)) && !isnull;
+}
+
+void
+lake_replication_spill_cleanup_main(Datum main_arg)
+{
+	LOCKTAG		tag;
+	char	   *argv[SPILL_CLEANUP_ARG_COUNT + 3] = {
+		WORKER_BIN_DIR "/lake-replication-supervisor", "--reclaim-dropped-spill"
+	};
+	char	   *envp[] = {NULL};
+
+	pqsignal(SIGTERM, LauncherWorkerSigterm);
+	pqsignal(SIGCHLD, LauncherWorkerSigchld);
+	BackgroundWorkerUnblockSignals();
+	BackgroundWorkerInitializeConnectionByOid(DatumGetObjectId(main_arg), InvalidOid, 0);
+
+	if (RecoveryInProgress() || LauncherWorkerTerminated)
+		proc_exit(0);
+
+	StartTransactionCommand();
+
+	/* A replacement launcher may have lost the handle to an earlier worker.
+	 * The fourth key distinguishes this lock from the SQL advisory locks. */
+	SET_LOCKTAG_ADVISORY(tag, MyDatabaseId, 0x4c524550U, 85, 3);
+	if (LockAcquire(&tag, ExclusiveLock, false, true) == LOCKACQUIRE_NOT_AVAIL)
+		proc_exit(0);
+
+	SPI_connect();
+	PushActiveSnapshot(GetTransactionSnapshot());
+	SPI_execute("SET LOCAL lock_timeout = '1s'", false, 0);
+
+	if (!spill_cleanup_installed())
+		proc_exit(0);
+
+	/* Hold the authorization and the selected row lock through physical
+	 * reclamation. A failed command still commits the retry timestamp. */
+	if (SPI_execute("SELECT * FROM lake_replication.next_native_spill_cleanup()",
+					false, 0) != SPI_OK_SELECT || SPI_processed > 1 ||
+		SPI_tuptable == NULL ||
+		SPI_tuptable->tupdesc->natts != SPILL_CLEANUP_ARG_COUNT)
+		elog(ERROR, "lake_replication: invalid dropped spill cleanup result");
+	if (SPI_processed == 1)
+	{
+		TupleDesc	desc = SPI_tuptable->tupdesc;
+		HeapTuple	tuple = SPI_tuptable->vals[0];
+		pid_t		parent = getpid();
+		pid_t		child;
+		long		maxFd = sysconf(_SC_OPEN_MAX);
+		int			i;
+
+		for (i = 0; i < SPILL_CLEANUP_ARG_COUNT; i++)
+		{
+			if (TupleDescAttr(desc, i)->atttypid != TEXTOID)
+				elog(ERROR, "lake_replication: invalid dropped spill cleanup column type");
+			argv[i + 2] = SPI_getvalue(tuple, desc, i + 1);
+			if (argv[i + 2] == NULL)
+			{
+				if (i != SPILL_CLEANUP_ARG_COUNT - 1)
+					elog(ERROR, "lake_replication: missing dropped spill cleanup argument");
+				argv[i + 2] = "";
+			}
+		}
+
+		if (LauncherWorkerTerminated)
+			proc_exit(0);
+		child = fork();
+		if (child == 0)
+		{
+			/* An abrupt wrapper exit must not leave filesystem writes
+			 * running after PostgreSQL releases the authorization lock. */
+			if (setpgid(0, 0) < 0 ||
+				prctl(PR_SET_PDEATHSIG, SIGKILL) < 0 || getppid() != parent)
+				_exit(127);
+#ifdef SYS_close_range
+			if (syscall(SYS_close_range, 3, ~0U, 0) != 0)
+#endif
+			{
+				int fd;
+
+				for (fd = 3; fd < (maxFd > 0 ? maxFd : 65536); fd++)
+					close(fd);
+			}
+			execve(argv[0], argv, envp);
+			_exit(127);
+		}
+		if (child < 0)
+			elog(WARNING, "lake_replication: could not fork dropped spill cleanup command: %m");
+		else
+		{
+			int		status;
+			pid_t	waited;
+
+			setpgid(child, child);
+			LauncherSupervisorPid = child;
+			before_shmem_exit(LauncherStopSupervisor, (Datum) 0);
+			waited = LauncherWaitSupervisor(child, &status,
+					TimestampTzPlusMilliseconds(GetCurrentTimestamp(), SPILL_CLEANUP_TIMEOUT_MS));
+			if (waited == 0)
+			{
+				LauncherStopSupervisor(0, (Datum) 0);
+				elog(WARNING, "lake_replication: dropped spill cleanup command timed out for subscription_id=%s",
+					 argv[SPILL_CLEANUP_SUBSCRIPTION_ARG]);
+			}
+			else if (waited < 0)
+				elog(WARNING, "lake_replication: dropped spill cleanup waitpid failed: %m");
+			else
+			{
+				LauncherSupervisorPid = 0;
+				if (WIFEXITED(status) && WEXITSTATUS(status) == 0 &&
+					!LauncherWorkerTerminated)
+				{
+					Oid		argTypes[3] = {TEXTOID, TEXTOID, TEXTOID};
+					Datum	args[3] = {
+						CStringGetTextDatum(argv[SPILL_CLEANUP_SUBSCRIPTION_ARG]),
+						CStringGetTextDatum(argv[SPILL_CLEANUP_GENERATION_ARG]),
+						CStringGetTextDatum(argv[SPILL_CLEANUP_STREAM_ARG])
+					};
+					bool	isnull;
+
+					if (SPI_execute_with_args(
+							"SELECT lake_replication.finish_native_spill_cleanup("
+							"$1::pg_catalog.int8, $2::pg_catalog.int8, $3::pg_catalog.uuid)",
+							3, argTypes, args, NULL, false, 0) != SPI_OK_SELECT ||
+						SPI_processed != 1)
+						elog(ERROR, "lake_replication: could not finish dropped spill cleanup");
+					if (!DatumGetBool(SPI_getbinval(SPI_tuptable->vals[0],
+													SPI_tuptable->tupdesc, 1, &isnull)) || isnull)
+						elog(WARNING, "lake_replication: dropped spill cleanup could not finalize subscription_id=%s",
+							 argv[SPILL_CLEANUP_SUBSCRIPTION_ARG]);
+				}
+				else if (WIFSIGNALED(status) || (WIFEXITED(status) && WEXITSTATUS(status) == 127))
+					elog(WARNING, "lake_replication: dropped spill cleanup command failed for subscription_id=%s",
+						 argv[SPILL_CLEANUP_SUBSCRIPTION_ARG]);
+			}
+		}
+	}
+
+	SPI_finish();
+	PopActiveSnapshot();
+	CommitTransactionCommand();
+	proc_exit(0);
+}
+
+static void
+poll_spill_cleanup(SpillCleanupWorker *cleanup)
+{
+	TimestampTz now = GetCurrentTimestamp();
+	bool		pending = false;
+	bool		isnull;
+	BackgroundWorker worker = {0};
+	BackgroundWorkerHandle *handle;
+	MemoryContext oldContext;
+	bool		registered;
+
+	if (cleanup->handle != NULL)
+	{
+		pid_t pid;
+
+		if (GetBackgroundWorkerPid(cleanup->handle, &pid) != BGWH_STOPPED)
+			return;
+		pfree(cleanup->handle);
+		cleanup->handle = NULL;
+	}
+	if (now < cleanup->nextPoll || RecoveryInProgress() || LauncherGotSigterm)
+		return;
+	cleanup->nextPoll = TimestampTzPlusMilliseconds(now, SPILL_CLEANUP_POLL_MS);
+
+	StartTransactionCommand();
+	SPI_connect();
+	PushActiveSnapshot(GetTransactionSnapshot());
+	/* Keep a concurrent cleanup-schema change from holding up launch scans. */
+	SPI_execute("SET LOCAL lock_timeout = '50ms'", false, 0);
+	if (spill_cleanup_installed())
+	{
+		if (SPI_execute("SELECT lake_replication.native_spill_cleanup_pending()",
+						true, 1) == SPI_OK_SELECT && SPI_processed == 1)
+			pending = DatumGetBool(SPI_getbinval(SPI_tuptable->vals[0],
+											   SPI_tuptable->tupdesc, 1, &isnull)) && !isnull;
+	}
+	SPI_finish();
+	PopActiveSnapshot();
+	CommitTransactionCommand();
+
+	if (!pending)
+		return;
+
+	strlcpy(worker.bgw_name, "lake_replication dropped spill cleanup", BGW_MAXLEN);
+	strlcpy(worker.bgw_type, "lake_replication dropped spill cleanup", BGW_MAXLEN);
+	worker.bgw_flags = BGWORKER_SHMEM_ACCESS | BGWORKER_BACKEND_DATABASE_CONNECTION;
+	worker.bgw_start_time = BgWorkerStart_RecoveryFinished;
+	worker.bgw_restart_time = BGW_NEVER_RESTART;
+	strlcpy(worker.bgw_library_name, "lake_replication", BGW_MAXLEN);
+	strlcpy(worker.bgw_function_name, "lake_replication_spill_cleanup_main", BGW_MAXLEN);
+	worker.bgw_main_arg = ObjectIdGetDatum(MyDatabaseId);
+
+	oldContext = MemoryContextSwitchTo(LauncherHandleContext);
+	registered = RegisterDynamicBackgroundWorker(&worker, &handle);
+	MemoryContextSwitchTo(oldContext);
+	if (registered)
+		cleanup->handle = handle;
 }
 
 /*
@@ -1001,6 +1468,7 @@ lake_replication_launcher_main(Datum main_arg)
 {
 	HASHCTL		hashCtl;
 	HTAB	   *tracked;
+	SpillCleanupWorker *spillCleanup;
     HASH_SEQ_STATUS cleanupScan;
     TrackedWorker *cleanupEntry;
 
@@ -1025,6 +1493,7 @@ lake_replication_launcher_main(Datum main_arg)
 						  &hashCtl, HASH_ELEM | HASH_BLOBS);
     LauncherHandleContext = AllocSetContextCreate(TopMemoryContext,
         "lake_replication worker handles", ALLOCSET_DEFAULT_SIZES);
+	spillCleanup = MemoryContextAllocZero(LauncherHandleContext, sizeof(*spillCleanup));
 
 
 	ereport(LOG,
@@ -1049,6 +1518,43 @@ lake_replication_launcher_main(Datum main_arg)
 			StartTransactionCommand();
 			SPI_connect();
 			PushActiveSnapshot(GetTransactionSnapshot());
+
+            /*
+             * Admission also checks grants on the worker path. Persist a
+             * stop when this launcher observes revocation. Skip busy rows
+             * until the next poll and commit before waiting for child exit.
+             * Journal-only development schemas lack native_sql_login.
+             */
+            if (get_attnum(get_relname_relid("worker_launch_config",
+                                             get_namespace_oid("lake_replication", false)),
+                           "native_sql_login") != InvalidAttrNumber)
+            {
+                ret = SPI_execute(
+                    "WITH revoked AS MATERIALIZED ("
+                    " SELECT l.subscription_id FROM lake_replication.service_status ss "
+                    " JOIN lake_replication.worker_launch_config l USING (subscription_id) "
+                    " JOIN lake_replication.native_registration n USING (subscription_id) "
+                    " WHERE l.native_sql_login AND l.desired_state='running' "
+                    " AND NOT lake_replication.native_login_authorized(n.operator_oid,n.worker_oid) "
+                    " FOR UPDATE OF ss,l,n SKIP LOCKED) "
+                    "UPDATE lake_replication.worker_launch_config l SET desired_state='stopped' "
+                    "FROM revoked WHERE l.subscription_id=revoked.subscription_id "
+                    "RETURNING l.subscription_id", false, 0);
+                if (ret != SPI_OK_UPDATE_RETURNING)
+                    elog(ERROR, "lake_replication: could not check native worker authorization");
+                if (SPI_processed > 0)
+                {
+                    for (row = 0; row < SPI_processed; row++)
+                        ereport(LOG, (errmsg("lake_replication launcher: stopping subscription_id=%s after administrator or worker authorization changed",
+                                             SPI_getvalue(SPI_tuptable->vals[row], SPI_tuptable->tupdesc, 1))));
+                    SPI_finish();
+                    PopActiveSnapshot();
+                    CommitTransactionCommand();
+                    StartTransactionCommand();
+                    SPI_connect();
+                    PushActiveSnapshot(GetTransactionSnapshot());
+                }
+            }
 
             /* Fence copied bindings; unchanged errors do not produce tuple churn. */
             SPI_execute(
@@ -1231,6 +1737,7 @@ lake_replication_launcher_main(Datum main_arg)
 									(long long) subscriptionId)));
 				}
 			}
+			poll_spill_cleanup(spillCleanup);
 		}
 		PG_CATCH();
 		{
@@ -1262,12 +1769,16 @@ lake_replication_launcher_main(Datum main_arg)
 		ResetLatch(MyLatch);
 	}
 
-    hash_seq_init(&cleanupScan, tracked);
-    while ((cleanupEntry = (TrackedWorker *) hash_seq_search(&cleanupScan)) != NULL)
-        TerminateBackgroundWorker(cleanupEntry->handle);
-    hash_seq_init(&cleanupScan, tracked);
-    while ((cleanupEntry = (TrackedWorker *) hash_seq_search(&cleanupScan)) != NULL)
-        WaitForBackgroundWorkerShutdown(cleanupEntry->handle);
+	if (spillCleanup->handle != NULL)
+		TerminateBackgroundWorker(spillCleanup->handle);
+	hash_seq_init(&cleanupScan, tracked);
+	while ((cleanupEntry = (TrackedWorker *) hash_seq_search(&cleanupScan)) != NULL)
+		TerminateBackgroundWorker(cleanupEntry->handle);
+	hash_seq_init(&cleanupScan, tracked);
+	while ((cleanupEntry = (TrackedWorker *) hash_seq_search(&cleanupScan)) != NULL)
+		WaitForBackgroundWorkerShutdown(cleanupEntry->handle);
+	if (spillCleanup->handle != NULL)
+		WaitForBackgroundWorkerShutdown(spillCleanup->handle);
     MemoryContextDelete(LauncherHandleContext);
     hash_destroy(tracked);
 	return; /* return restart policy to pg_extension_base */
@@ -1285,7 +1796,7 @@ lake_replication_launcher_main(Datum main_arg)
  */
 static void
 record_source_connection(int64 subscriptionId, const char *conninfo,
-					 const char *sourceUser, bool replace)
+					 const char *sourceUser, bool replace, bool delegated)
 {
 	PQconninfoOption *options;
 	PQconninfoOption *option;
@@ -1318,7 +1829,24 @@ record_source_connection(int64 subscriptionId, const char *conninfo,
 	values[3] = password == NULL ? (Datum) 0 : CStringGetTextDatum(password);
 	if (password == NULL)
 		nulls[3] = 'n';
-	if (replace)
+    if (delegated)
+    {
+        PG_TRY();
+        {
+            NativeAdminAction = "store";
+            result = SPI_execute_with_args(
+                "SELECT lake_replication.store_delegated_native_source($1,$2,$3,$4)",
+                4, argtypes, values, nulls, false, 1);
+            if (result != SPI_OK_SELECT || SPI_processed != 1 || NativeAdminAction)
+                elog(ERROR, "lake_replication: delegated source storage failed");
+        }
+        PG_FINALLY();
+        {
+            NativeAdminAction = NULL;
+        }
+        PG_END_TRY();
+    }
+    else if (replace)
 	{
 		result = SPI_execute_with_args(
 			"UPDATE lake_replication.source_connections SET conninfo = $2, "
@@ -1562,20 +2090,39 @@ handle_create_subscription(CreateSubscriptionStmt *stmt)
 	char	   *credentialFile;
 	char	   *slotName;
 	char	   *publicationMode;
+	char	   *snapshotMode = NULL;
 	char	   *nativeWorker;
+	char	   *journalWorker;
+	bool		resumableSnapshot = false;
+	bool		localSource = strcmp(stmt->conninfo, "lake_local") == 0;
+	char	   *discovery;
+	Oid			targetNamespace = InvalidOid;
 	bool		createSlot;
 	int64		subscriptionId;
 
-	RequireAuthorized("CREATE SUBSCRIPTION ... WITH (lake_target = 'iceberg')");
+    if (!native_operator())
+    {
+        RequireAuthorized("CREATE SUBSCRIPTION ... WITH (lake_target = 'iceberg')");
+    }
 
 	/* Do not silently accept core options that this worker path cannot honor. */
 	foreach(lc, stmt->options)
 	{
 		DefElem *def = (DefElem *) lfirst(lc);
 
+		if (strcmp(def->defname, "lake_snapshot_mode") == 0)
+		{
+			if (snapshotMode != NULL)
+				ereport(ERROR,
+						(errcode(ERRCODE_SYNTAX_ERROR),
+						 errmsg("lake_replication: lake_snapshot_mode may be specified only once")));
+			snapshotMode = defGetString(def);
+			continue;
+		}
 		if (strcmp(def->defname, "lake_target") != 0 &&
 			strcmp(def->defname, "lake_publication_mode") != 0 &&
 			strcmp(def->defname, "lake_native_worker") != 0 &&
+			strcmp(def->defname, "lake_journal_worker") != 0 &&
 			strcmp(def->defname, "lake_target_schema") != 0 &&
 			strcmp(def->defname, "lake_credential_file") != 0 &&
 			strcmp(def->defname, "create_slot") != 0 &&
@@ -1599,19 +2146,46 @@ handle_create_subscription(CreateSubscriptionStmt *stmt)
 	if (publicationMode == NULL)
 		publicationMode = "native";
 	nativeWorker = get_string_option(stmt->options, "lake_native_worker");
+	journalWorker = get_string_option(stmt->options, "lake_journal_worker");
 	if (strcmp(publicationMode, "journaled") != 0 && strcmp(publicationMode, "native") != 0)
 		elog(ERROR, "lake_replication: invalid publication mode");
+    if (native_operator() && strcmp(publicationMode, "native") != 0)
+    {
+        RequireAuthorized("journaled subscription creation");
+    }
+	if (snapshotMode != NULL)
+	{
+		resumableSnapshot = strcmp(snapshotMode, "resumable") == 0;
+		if (!resumableSnapshot && strcmp(snapshotMode, "bounded") != 0)
+			ereport(ERROR,
+					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+					 errmsg("lake_replication: lake_snapshot_mode must be 'bounded' or 'resumable'")));
+		if (strcmp(publicationMode, "native") != 0)
+			ereport(ERROR,
+					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+					 errmsg("lake_replication: lake_snapshot_mode requires native publication mode")));
+
+	}
 	if (strcmp(publicationMode, "native") == 0)
 	{
+		if (journalWorker != NULL)
+			ereport(ERROR,
+					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+					 errmsg("lake_replication: lake_journal_worker requires journaled publication mode")));
 		if (nativeWorker == NULL || nativeWorker[0] == '\0' || strlen(nativeWorker) >= NAMEDATALEN)
 			ereport(ERROR,
 					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 					 errmsg("lake_replication: native mode requires a valid lake_native_worker login"),
 					 errhint("Set lake_publication_mode = 'journaled' to use journaled publication.")));
-		require_native_source_policy(stmt->conninfo);
+		if (!localSource)
+			require_native_source_policy(stmt->conninfo);
 	}
 	else if (nativeWorker != NULL)
 		elog(ERROR, "lake_replication: lake_native_worker requires native publication mode");
+	if (journalWorker != NULL && journalWorker[0] == '\0')
+		ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+				 errmsg("lake_replication: lake_journal_worker must name a login")));
 	createSlot = get_bool_option(stmt->options, "create_slot", true);
 	if (!createSlot && strcmp(publicationMode, "native") == 0)
 		elog(ERROR, "lake_replication: native mode requires controller-owned slot creation");
@@ -1630,16 +2204,24 @@ handle_create_subscription(CreateSubscriptionStmt *stmt)
 				 errmsg("lake_replication: native mode requires an explicit lake_target_schema")));
 	if (destinationSchema == NULL)
 		destinationSchema = "public";
+	if (resumableSnapshot)
+		targetNamespace = get_namespace_oid(destinationSchema, false);
 	credentialFile = get_string_option(stmt->options, "lake_credential_file");
-	if (credentialFile == NULL)
+	if (credentialFile == NULL && (superuser() || strcmp(publicationMode, "native") != 0 || native_operator()))
 		credentialFile = CredentialFile;
 	require_absolute_credential_file(credentialFile);
 
-	SPI_connect();
+	if (localSource && (superuser() || credentialFile || strcmp(publicationMode, "native") != 0))
+		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+						errmsg("lake_local requires a SQL-managed native subscription")));
 
-	discover_source_identity(stmt->conninfo, &systemIdentifier, &databaseOid,
+	SPI_connect();
+	discovery = localSource ? native_local_connection(nativeWorker) : stmt->conninfo;
+	discover_source_identity(discovery, &systemIdentifier, &databaseOid,
 							 &timeline, &sourceDatabase, &sourceAddress,
 							 &sourceUser);
+	if (localSource)
+		explicit_bzero(discovery, strlen(discovery));
 	discover_destination(&destinationDatabase, &destinationAddress);
 
 	ereport(NOTICE,
@@ -1649,6 +2231,39 @@ handle_create_subscription(CreateSubscriptionStmt *stmt)
 					"lake_replication.create_subscription instead of native apply",
 					stmt->subname, pubname,
 					systemIdentifier, databaseOid, timeline)));
+
+    if (!superuser() && strcmp(publicationMode, "native") == 0)
+    {
+        bool isnull;
+
+        if ((credentialFile && !credentialFile[0]) || strlen(destinationSchema) >= NAMEDATALEN ||
+            strcmp(sourceDatabase, destinationDatabase) != 0 ||
+            strcmp(sourceAddress, destinationAddress) != 0)
+            ereport(ERROR, (errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
+                            errmsg("native delegation requires a local source and provisioned credentials")));
+        run_native_admin_action("create", psprintf(
+            "SELECT lake_replication.register_delegated_native("
+            "%s::name,%s::name,%s::name,%s::name,%s::name,%s::name,%s::text,%s::text,"
+            "%s::numeric,%s::oid,%s::bigint,%s::text)",
+            quote_literal_cstr(stmt->subname), quote_literal_cstr(slotName),
+            quote_literal_cstr(pubname), quote_literal_cstr(nativeWorker),
+            quote_literal_cstr(sourceUser), quote_literal_cstr(destinationSchema),
+            credentialFile ? quote_literal_cstr(credentialFile) : "NULL", resumableSnapshot ? "'resumable'" : "'bounded'",
+            quote_literal_cstr(systemIdentifier), quote_literal_cstr(databaseOid),
+            quote_literal_cstr(timeline), quote_literal_cstr(sourceAddress)));
+        subscriptionId = DatumGetInt64(SPI_getbinval(SPI_tuptable->vals[0],
+                                                      SPI_tuptable->tupdesc, 1, &isnull));
+        if (isnull)
+            elog(ERROR, "lake_replication: missing delegated native registration");
+        if (localSource)
+            run_native_admin_action("store", psprintf(
+                "SELECT lake_replication.store_delegated_native_source(%lld::bigint,NULL,%s::text,NULL)",
+                (long long) subscriptionId, quote_literal_cstr(sourceUser)));
+        else
+            record_source_connection(subscriptionId, stmt->conninfo, sourceUser, false, true);
+        SPI_finish();
+        return;
+    }
 
 	initStringInfo(&buf);
 	appendStringInfo(&buf,
@@ -1670,7 +2285,7 @@ handle_create_subscription(CreateSubscriptionStmt *stmt)
 	}
 
 	record_pending_cleanup(subscriptionId, slotName);
-	record_source_connection(subscriptionId, stmt->conninfo, sourceUser, false);
+	record_source_connection(subscriptionId, stmt->conninfo, sourceUser, false, false);
 	record_worker_launch_config(subscriptionId, slotName, pubname, sourceDatabase,
 								destinationDatabase, sourceAddress, destinationAddress,
 								destinationSchema, credentialFile, createSlot);
@@ -1681,6 +2296,23 @@ handle_create_subscription(CreateSubscriptionStmt *stmt)
 			(long long) subscriptionId, quote_literal_cstr(nativeWorker)), false, 0);
 		if (result != SPI_OK_SELECT || SPI_processed != 1)
 			elog(ERROR, "lake_replication: could not reserve native subscription");
+		if (resumableSnapshot &&
+			(SPI_execute(psprintf(
+				"UPDATE lake_replication.native_registration SET snapshot_mode = 'resumable' "
+				"WHERE subscription_id = %lld AND target_namespace = %u",
+				(long long) subscriptionId, targetNamespace), false, 0) != SPI_OK_UPDATE ||
+			 SPI_processed != 1))
+			elog(ERROR, "lake_replication: could not register resumable snapshot with the selected target schema");
+	}
+	else if (journalWorker != NULL)
+	{
+		if (SPI_execute(psprintf(
+				"UPDATE lake_replication.worker_launch_config "
+				"SET journal_worker_oid = lake_replication.journal_worker_login_oid(%s) "
+				"WHERE subscription_id = %lld",
+				quote_literal_cstr(journalWorker), (long long) subscriptionId),
+				false, 0) != SPI_OK_UPDATE || SPI_processed != 1)
+			elog(ERROR, "lake_replication: could not bind journaled worker login");
 	}
 
 	ereport(NOTICE,
@@ -1692,6 +2324,43 @@ handle_create_subscription(CreateSubscriptionStmt *stmt)
 	SPI_finish();
 }
 
+/*
+ * Scoped credential getters retain a SHARE lock until their transaction ends.
+ * Publish the admin change only after securing the launch row, without waiting
+ * for an idle credential reader. Call after the service fence whenever the
+ * operation needs both rows. The JSON key check supports older SQL layouts.
+ */
+static void
+lock_journal_launch_nowait(const char *subname, int64 subscriptionId)
+{
+	MemoryContext callerContext = CurrentMemoryContext;
+
+	PG_TRY();
+	{
+		if (SPI_execute(psprintf(
+				"SELECT 1 FROM lake_replication.worker_launch_config AS config "
+				"WHERE subscription_id = %lld "
+				"AND to_jsonb(config)->>'publication_mode' = 'journaled' "
+				"AND to_jsonb(config) ? 'journal_worker_oid' "
+				"FOR NO KEY UPDATE NOWAIT", (long long) subscriptionId),
+				false, 1) != SPI_OK_SELECT)
+			elog(ERROR, "lake_replication: could not lock journaled launch configuration");
+	}
+	PG_CATCH();
+	{
+		if (geterrcode() != ERRCODE_LOCK_NOT_AVAILABLE)
+			PG_RE_THROW();
+
+		MemoryContextSwitchTo(callerContext);
+		FlushErrorState();
+		ereport(ERROR,
+				(errcode(ERRCODE_LOCK_NOT_AVAILABLE),
+				 errmsg("lake_replication: launch configuration for journaled subscription \"%s\" is busy", subname),
+				 errhint("End any open credential-read transaction or let the concurrent subscription operation finish, then retry.")));
+	}
+	PG_END_TRY();
+}
+
 static void
 handle_drop_subscription(DropSubscriptionStmt *stmt, int64 subscriptionId,
 						 ProcessUtilityContext context)
@@ -1699,7 +2368,10 @@ handle_drop_subscription(DropSubscriptionStmt *stmt, int64 subscriptionId,
 	StringInfoData buf;
 	bool native = false;
 
-	RequireAuthorized("DROP SUBSCRIPTION");
+    if (!native_operator())
+    {
+        RequireAuthorized("DROP SUBSCRIPTION");
+    }
 
 	ereport(NOTICE,
 			(errmsg("lake_replication: intercepted DROP SUBSCRIPTION \"%s\"; "
@@ -1711,12 +2383,24 @@ handle_drop_subscription(DropSubscriptionStmt *stmt, int64 subscriptionId,
 
 	SPI_connect();
 
+    if (delegated_native(subscriptionId))
+    {
+        PreventInTransactionBlock(context == PROCESS_UTILITY_TOPLEVEL, "DROP native lake subscription");
+        run_native_admin_action("drop", psprintf(
+            "SELECT lake_replication.manage_delegated_native(%lld::bigint)", (long long) subscriptionId));
+        SPI_finish();
+        PopActiveSnapshot();
+        return;
+    }
+
     /* An inherited copy cannot authorize deletion of the original source slot. */
     if (SPI_execute(psprintf(
             "SELECT 1 WHERE lake_replication.worker_binding_matches(%lld)",
             (long long) subscriptionId), true, 1) != SPI_OK_SELECT || SPI_processed != 1)
+    {
         ereport(ERROR,
                 (errmsg("lake_replication: inherited destination binding cannot authorize source slot cleanup")));
+    }
 	if (SPI_execute(psprintf(
 			"SELECT coalesce(to_jsonb(config)->>'publication_mode', 'journaled') = 'native' "
 			"FROM lake_replication.worker_launch_config config WHERE subscription_id=%lld",
@@ -1750,6 +2434,7 @@ handle_drop_subscription(DropSubscriptionStmt *stmt, int64 subscriptionId,
 	 */
 	SPI_execute(psprintf("SELECT lake_replication.request_service_stop(%lld)",
 						  (long long) subscriptionId), false, 0);
+	lock_journal_launch_nowait(stmt->subname, subscriptionId);
 	SPI_execute(psprintf(
 		"DELETE FROM lake_replication.worker_launch_config "
 		"WHERE subscription_id = %lld", (long long) subscriptionId), false, 0);
@@ -1807,6 +2492,7 @@ handle_drop_subscription(DropSubscriptionStmt *stmt, int64 subscriptionId,
 static void
 handle_enable_subscription(const char *subname, int64 subscriptionId)
 {
+	lock_journal_launch_nowait(subname, subscriptionId);
 	if (SPI_execute(psprintf(
 			"UPDATE lake_replication.worker_launch_config "
 			"SET config_generation = config_generation + CASE WHEN desired_state = 'stopped' THEN 1 ELSE 0 END, "
@@ -1821,14 +2507,26 @@ handle_enable_subscription(const char *subname, int64 subscriptionId)
 }
 
 static void
-handle_credential_file_update(const char *subname, int64 subscriptionId,
-							  const char *credentialFile)
+handle_credential_update(const char *subname, int64 subscriptionId,
+						 const char *credentialFile, const char *journalWorker)
 {
-	char	   *credentialSql;
+	StringInfoData query;
 
-	require_absolute_credential_file(credentialFile);
-	credentialSql = credentialFile[0] == '\0'
-		? pstrdup("NULL") : quote_literal_cstr(credentialFile);
+	initStringInfo(&query);
+	appendStringInfoString(&query,
+		"UPDATE lake_replication.worker_launch_config SET config_generation = config_generation + 1");
+	if (credentialFile != NULL)
+	{
+		require_absolute_credential_file(credentialFile);
+		appendStringInfo(&query, ", credential_file = %s", credentialFile[0] == '\0'
+						 ? "NULL" : quote_literal_cstr(credentialFile));
+	}
+	if (journalWorker != NULL)
+		appendStringInfo(&query, ", journal_worker_oid = lake_replication.journal_worker_login_oid(%s)",
+						 quote_literal_cstr(journalWorker));
+	appendStringInfo(&query, " WHERE subscription_id = %lld", (long long) subscriptionId);
+	if (journalWorker != NULL)
+		appendStringInfoString(&query, " AND publication_mode = 'journaled' AND desired_state = 'stopped'");
 
 	/*
 	 * A cooperative stop lets the current supervisor release its advisory
@@ -1838,16 +2536,18 @@ handle_credential_file_update(const char *subname, int64 subscriptionId,
 	 */
 	SPI_execute(psprintf("SELECT lake_replication.request_service_stop(%lld)",
 						  (long long) subscriptionId), false, 0);
-	if (SPI_execute(psprintf(
-			"UPDATE lake_replication.worker_launch_config "
-			"SET credential_file = %s, config_generation = config_generation + 1 "
-			"WHERE subscription_id = %lld",
-			credentialSql, (long long) subscriptionId), false, 0) != SPI_OK_UPDATE ||
-		SPI_processed != 1)
+	lock_journal_launch_nowait(subname, subscriptionId);
+	if (SPI_execute(query.data, false, 0) != SPI_OK_UPDATE || SPI_processed != 1)
+	{
+		if (journalWorker != NULL)
+			ereport(ERROR,
+					(errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
+					 errmsg("lake_replication: lake_journal_worker can only be changed on a stopped journaled subscription")));
 		ereport(ERROR,
 				(errmsg("lake_replication: cannot reload credentials for \"%s\": "
 						"no recorded launch configuration for subscription_id=%lld",
 						subname, (long long) subscriptionId)));
+	}
 
 	ereport(NOTICE,
 			(errmsg("lake_replication: credential configuration for \"%s\" "
@@ -1904,7 +2604,8 @@ handle_connection_update(const char *subname, int64 subscriptionId,
 
 	SPI_execute(psprintf("SELECT lake_replication.request_service_stop(%lld)",
 							  (long long) subscriptionId), false, 0);
-	record_source_connection(subscriptionId, conninfo, sourceUser, true);
+	lock_journal_launch_nowait(subname, subscriptionId);
+	record_source_connection(subscriptionId, conninfo, sourceUser, true, false);
 	if (SPI_execute(psprintf(
 		"UPDATE lake_replication.worker_launch_config "
 		"SET source_database = %s, source_address = %s, "
@@ -1925,25 +2626,37 @@ handle_connection_update(const char *subname, int64 subscriptionId,
 static void
 handle_alter_subscription(AlterSubscriptionStmt *stmt, int64 subscriptionId)
 {
-	RequireAuthorized("ALTER SUBSCRIPTION");
+    if (!native_operator())
+    {
+        RequireAuthorized("ALTER SUBSCRIPTION");
+    }
 
 	SPI_connect();
 
+    if (delegated_native(subscriptionId))
+    {
+        if (stmt->kind != ALTER_SUBSCRIPTION_ENABLED)
+            ereport(ERROR, (errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
+                            errmsg("delegated native subscriptions allow only ENABLE and DISABLE")));
+        run_native_admin_action(get_bool_option(stmt->options, "enabled", true) ? "enable" : "disable",
+            psprintf("SELECT lake_replication.manage_delegated_native(%lld::bigint)", (long long) subscriptionId));
+        SPI_finish();
+        return;
+    }
 	if (stmt->kind == ALTER_SUBSCRIPTION_CONNECTION)
 		handle_connection_update(stmt->subname, subscriptionId, stmt->conninfo);
 	else if (stmt->kind == ALTER_SUBSCRIPTION_OPTIONS)
 	{
-		char	   *credentialFile;
+		char	   *credentialFile = get_string_option(stmt->options, "lake_credential_file");
+		char	   *journalWorker = get_string_option(stmt->options, "lake_journal_worker");
+		int			optionCount = (credentialFile != NULL) + (journalWorker != NULL);
 
-		if (list_length(stmt->options) != 1 ||
-			(credentialFile = get_string_option(stmt->options,
-											 "lake_credential_file")) == NULL)
+		if (optionCount == 0 || list_length(stmt->options) != optionCount)
 			ereport(ERROR,
 					(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
 					 errmsg("lake_replication: ALTER SUBSCRIPTION SET only "
-							"supports lake_credential_file for Iceberg subscriptions")));
-		handle_credential_file_update(stmt->subname, subscriptionId,
-								  credentialFile);
+							"supports lake_credential_file and lake_journal_worker for Iceberg subscriptions")));
+		handle_credential_update(stmt->subname, subscriptionId, credentialFile, journalWorker);
 	}
 	else if (stmt->kind == ALTER_SUBSCRIPTION_ENABLED)
 	{
@@ -1956,6 +2669,7 @@ handle_alter_subscription(AlterSubscriptionStmt *stmt, int64 subscriptionId)
 							"\"%s\" DISABLE; requesting a graceful stop", stmt->subname)));
 			SPI_execute(psprintf("SELECT lake_replication.request_service_stop(%lld)",
 								  (long long) subscriptionId), false, 0);
+			lock_journal_launch_nowait(stmt->subname, subscriptionId);
 			/*
 			 * Authoritative stop signal for the launcher (see
 			 * handle_drop_subscription for why this, not the cooperative
@@ -1987,6 +2701,84 @@ handle_alter_subscription(AlterSubscriptionStmt *stmt, int64 subscriptionId)
 	}
 
 	SPI_finish();
+}
+
+/* PostgreSQL removes extension members before the extension itself. Check the
+ * tables at their drop hooks so cascades and DROP OWNED follow the same rule.
+ * Core already holds the exclusive deletion lock. SnapshotSelf sees current
+ * committed data and this transaction's changes even under repeatable read.
+ */
+static void
+check_replication_state_drop(Oid relationId)
+{
+	char	   *name = get_rel_name(relationId);
+	const char *detail;
+	bool		spill;
+	Oid			extensionId;
+	Relation	relation;
+	TableScanDesc scan;
+	TupleTableSlot *slot;
+	AttrNumber	pendingAttr = InvalidAttrNumber;
+	bool		blocked = false;
+
+	if (name == NULL)
+		return;
+	spill = strcmp(name, "native_spill_generations") == 0;
+	if (spill)
+		detail = "Native spill cleanup is still pending.";
+	else if (strcmp(name, "pending_cleanup") == 0)
+		detail = "Source slot cleanup is still pending.";
+	else if (strcmp(name, "subscriptions") == 0 ||
+			 strcmp(name, "worker_launch_config") == 0 ||
+			 strcmp(name, "native_registration") == 0)
+		detail = "Lake subscriptions are still registered.";
+	else
+		return;
+
+	extensionId = get_extension_oid("lake_replication", true);
+	if (!OidIsValid(extensionId) ||
+		getExtensionOfObject(RelationRelationId, relationId) != extensionId)
+		return;
+
+	relation = table_open(relationId, NoLock);
+	if (spill)
+		pendingAttr = get_attnum(relationId, "cleanup_pending");
+	scan = table_beginscan(relation, SnapshotSelf, 0, NULL);
+	slot = table_slot_create(relation, NULL);
+	while (table_scan_getnextslot(scan, ForwardScanDirection, slot))
+	{
+		if (AttrNumberIsForUserDefinedAttr(pendingAttr) &&
+			TupleDescAttr(RelationGetDescr(relation), pendingAttr - 1)->atttypid == BOOLOID)
+		{
+			bool		isnull;
+			Datum		pending = slot_getattr(slot, pendingAttr, &isnull);
+
+			if (!isnull && !DatumGetBool(pending))
+				continue;
+		}
+		blocked = true;
+		break;
+	}
+	ExecDropSingleTupleTableSlot(slot);
+	table_endscan(scan);
+	table_close(relation, NoLock);
+
+	if (blocked)
+		ereport(ERROR,
+				(errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
+				 errmsg("cannot drop extension lake_replication while replication state remains"),
+				 errdetail_internal("%s", detail),
+				 errhint("Drop lake subscriptions and let source slot and spill cleanup finish before removing the extension.")));
+}
+
+static void
+lake_object_access(ObjectAccessType access, Oid classId, Oid objectId, int subId,
+				   void *arg)
+{
+	if (access == OAT_DROP && classId == RelationRelationId && subId == 0)
+		check_replication_state_drop(objectId);
+	if (prev_object_access)
+		prev_object_access(access, classId, objectId, subId, arg);
 }
 
 static void
@@ -2122,6 +2914,8 @@ _PG_init(void)
 
 	prev_ProcessUtility = ProcessUtility_hook;
 	ProcessUtility_hook = lake_ProcessUtility;
+	prev_object_access = object_access_hook;
+	object_access_hook = lake_object_access;
 }
 
 /* One instance-wide bulk transaction, including engine commit. PostgreSQL owns
@@ -2239,4 +3033,352 @@ lake_replication_assert_initial_copy_lease(PG_FUNCTION_ARGS)
     ereport(ERROR, (errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
                     errmsg("managed initial copy requires a live initial-copy lease")));
     PG_RETURN_VOID();
+}
+
+/* Use the PostgreSQL OS user's unprivileged availability. Opening the
+ * directory once keeps the capacity and device readings on the same mount,
+ * including when the administrator has symlinked pg_wal to a separate mount.
+ */
+static bool
+native_filesystem_sample(const char *path, dev_t *device, int64 *available)
+{
+    int fd = OpenTransientFile(path, O_RDONLY | O_DIRECTORY);
+    struct stat identity;
+    struct statvfs space;
+    bool valid;
+
+    if (fd < 0)
+        return false;
+    valid = fstat(fd, &identity) == 0 && fstatvfs(fd, &space) == 0;
+    CloseTransientFile(fd);
+    if (!valid || space.f_frsize == 0 ||
+        space.f_bavail > PG_INT64_MAX / space.f_frsize)
+        return false;
+    *device = identity.st_dev;
+    *available = (int64) (space.f_bavail * (uint64) space.f_frsize);
+    return true;
+}
+
+PG_FUNCTION_INFO_V1(lake_replication_sample_native_filesystems);
+
+Datum
+lake_replication_sample_native_filesystems(PG_FUNCTION_ARGS)
+{
+    TupleDesc description;
+    Datum values[3] = {0};
+    bool nulls[3] = {true, true, true};
+    dev_t data_device = 0;
+    dev_t wal_device = 0;
+    int64 data_bytes, wal_bytes;
+    char *wal_path = psprintf("%s/pg_wal", DataDir);
+
+    if (get_call_result_type(fcinfo, NULL, &description) != TYPEFUNC_COMPOSITE)
+        elog(ERROR, "native filesystem sample requires a composite result");
+    description = BlessTupleDesc(description);
+    if (native_filesystem_sample(DataDir, &data_device, &data_bytes))
+    {
+        values[0] = Int64GetDatum(data_bytes);
+        nulls[0] = false;
+    }
+    if (native_filesystem_sample(wal_path, &wal_device, &wal_bytes))
+    {
+        values[1] = Int64GetDatum(wal_bytes);
+        nulls[1] = false;
+    }
+    if (!nulls[0] && !nulls[1])
+    {
+        values[2] = BoolGetDatum(data_device == wal_device);
+        nulls[2] = false;
+    }
+    PG_RETURN_DATUM(HeapTupleGetDatum(heap_form_tuple(description, values, nulls)));
+}
+
+#define NATIVE_SPILL_DIRECTORY "lake_replication_spill"
+#define NATIVE_SPILL_IDENTITY "lake_replication_spill.identity"
+#define SPILL_DIRECTORY_FLAGS (O_RDONLY | O_NOFOLLOW | O_DIRECTORY | O_CLOEXEC)
+
+static bool
+same_spill_identity(const struct stat *a, const struct stat *b)
+{
+    return a->st_dev == b->st_dev && a->st_ino == b->st_ino;
+}
+
+/* Walk the configured absolute path without following directory symlinks.
+ * On Linux, O_PATH lets us traverse an execute-only ancestor. The caller
+ * separately anchors the resulting directory to the backend's cwd.
+ */
+static int
+open_spill_pgdata(void)
+{
+    char *path = pstrdup(DataDir);
+    char *saveptr;
+    char *component = strtok_r(path, "/", &saveptr);
+    int ancestor_flags = SPILL_DIRECTORY_FLAGS;
+    int fd;
+
+#ifdef O_PATH
+    ancestor_flags = O_PATH | O_NOFOLLOW | O_DIRECTORY | O_CLOEXEC;
+#endif
+    fd = open("/", ancestor_flags);
+    while (fd >= 0 && component != NULL)
+    {
+        char *next = strtok_r(NULL, "/", &saveptr);
+        int child = openat(fd, component, next == NULL ? SPILL_DIRECTORY_FLAGS : ancestor_flags);
+        int saved_errno = errno;
+
+        close(fd);
+        fd = child;
+        component = next;
+        errno = saved_errno;
+    }
+    pfree(path);
+    return fd;
+}
+
+static bool
+stat_spill_path(int parent, const char *name, struct stat *identity)
+{
+    if (fstatat(parent, name, identity, AT_SYMLINK_NOFOLLOW) == 0)
+        return true;
+    if (errno != ENOENT)
+        ereport(ERROR, (errcode_for_file_access(),
+                        errmsg("could not inspect managed spill path \"%s\": %m", name)));
+    return false;
+}
+
+static void
+assert_spill_path(int parent, const char *name, const struct stat *expected)
+{
+    struct stat identity;
+
+    if (!stat_spill_path(parent, name, &identity) ||
+        !same_spill_identity(&identity, expected) ||
+        identity.st_mode != expected->st_mode || identity.st_uid != expected->st_uid)
+        ereport(ERROR, (errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
+                        errmsg("managed spill path \"%s\" changed identity or permissions", name)));
+}
+
+static int
+open_spill_directory(int parent, const char *name, bool create, struct stat *identity)
+{
+    int fd;
+
+    if (create && mkdirat(parent, name, 0700) < 0)
+        ereport(ERROR, (errcode_for_file_access(),
+                        errmsg("could not create managed spill directory \"%s\": %m", name)));
+    fd = openat(parent, name, SPILL_DIRECTORY_FLAGS);
+    if (fd < 0)
+        ereport(ERROR, (errcode_for_file_access(),
+                        errmsg("could not open managed spill directory \"%s\": %m", name)));
+    if (fstat(fd, identity) < 0)
+    {
+        int saved_errno = errno;
+
+        close(fd);
+        errno = saved_errno;
+        ereport(ERROR, (errcode_for_file_access(),
+                        errmsg("could not inspect managed spill directory \"%s\": %m", name)));
+    }
+    if (identity->st_uid != geteuid() || (identity->st_mode & 07777) != 0700)
+    {
+        close(fd);
+        ereport(ERROR, (errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
+                        errmsg("managed spill directory \"%s\" must be PostgreSQL-owned with mode 0700", name)));
+    }
+    return fd;
+}
+
+static void
+assert_spill_step_fits(int fd, uint64 step, uint64 budget)
+{
+    struct statvfs space;
+    uint64 unit;
+    uint64 budget_units;
+    uint64 step_units;
+
+    if (fstatvfs(fd, &space) < 0)
+        ereport(ERROR, (errcode_for_file_access(),
+                        errmsg("could not sample managed spill filesystem: %m")));
+    unit = space.f_frsize;
+    if (unit == 0 || space.f_favail > space.f_files || space.f_bavail > PG_UINT64_MAX / unit)
+        ereport(ERROR, (errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
+                        errmsg("managed spill filesystem accounting is unavailable")));
+
+    /* Match the worker's rounded extent plus one unit each for the claim
+     * directory and file metadata. Compare units to avoid overflow.
+     */
+    budget_units = budget / unit;
+    step_units = step / unit + (step % unit != 0);
+    if (budget_units < 2 || step_units > budget_units - 2)
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+                        errmsg("managed spill byte limits cannot fit one allocation-rounded reservation step")));
+}
+
+static void
+sync_spill_path(int fd, const char *name)
+{
+    if (fsync(fd) < 0)
+        ereport(ERROR, (errcode_for_file_access(),
+                        errmsg("could not sync managed spill path \"%s\": %m", name)));
+}
+
+PG_FUNCTION_INFO_V1(lake_replication_provision_native_spill);
+
+Datum
+lake_replication_provision_native_spill(PG_FUNCTION_ARGS)
+{
+    int64 step_bytes = PG_GETARG_INT64(0);
+    int64 budget = Min(PG_GETARG_INT64(1), PG_GETARG_INT64(2));
+    LOCKTAG lock;
+    volatile int pgdata_fd = -1, parent_fd = -1, data_fd = -1, registry_fd = -1, identity_fd = -1;
+    struct stat pgdata, cwd, parent, data, registry, marker;
+    StringInfoData result;
+
+    if (step_bytes <= 0 || budget < step_bytes)
+        ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+                        errmsg("managed spill byte limits must fit a positive reservation step")));
+    if (!is_absolute_path(DataDir))
+        elog(ERROR, "managed spill requires an absolute PostgreSQL data directory");
+
+    /* The directories and marker are shared by all databases in the primary.
+     * Use a cluster-wide lock even if callers configure unrelated streams.
+     */
+    SET_LOCKTAG_ADVISORY(lock, InvalidOid, 0x4c524550U, 86, 3);
+    (void) LockAcquire(&lock, ExclusiveLock, false, false);
+    PG_TRY();
+    {
+        struct stat marker_path;
+        bool has_tree, has_marker;
+        char *binding;
+        size_t binding_length;
+
+        pgdata_fd = open_spill_pgdata();
+        if (pgdata_fd < 0 || fstat(pgdata_fd, &pgdata) < 0 || stat(".", &cwd) < 0)
+            ereport(ERROR, (errcode_for_file_access(),
+                            errmsg("could not safely open the PostgreSQL data directory for managed spill: %m")));
+        if (!same_spill_identity(&pgdata, &cwd) || pgdata.st_uid != geteuid() ||
+            ((pgdata.st_mode & 07777) != 0700 && (pgdata.st_mode & 07777) != 0750))
+            ereport(ERROR, (errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
+                            errmsg("managed spill requires the PostgreSQL working directory with mode 0700 or 0750")));
+
+        has_tree = stat_spill_path(pgdata_fd, NATIVE_SPILL_DIRECTORY, &parent);
+        has_marker = stat_spill_path(pgdata_fd, NATIVE_SPILL_IDENTITY, &marker_path);
+        if (has_tree != has_marker)
+            ereport(ERROR, (errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
+                            errmsg("managed spill tree and identity marker must both exist or both be absent")));
+        if (has_marker && (!S_ISREG(marker_path.st_mode) || marker_path.st_uid != geteuid() ||
+                           (marker_path.st_mode & 07777) != 0600 || marker_path.st_nlink != 1 ||
+                           marker_path.st_dev != pgdata.st_dev))
+            ereport(ERROR, (errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
+                            errmsg("managed spill identity marker must be a private PostgreSQL-owned file with mode 0600")));
+
+        if (!has_tree)
+            assert_spill_step_fits(pgdata_fd, step_bytes, budget);
+        parent_fd = open_spill_directory(pgdata_fd, NATIVE_SPILL_DIRECTORY, !has_tree, &parent);
+        data_fd = open_spill_directory(parent_fd, "data", !has_tree, &data);
+        registry_fd = open_spill_directory(parent_fd, "registry", !has_tree, &registry);
+        if (same_spill_identity(&pgdata, &parent) || same_spill_identity(&pgdata, &data) ||
+            same_spill_identity(&pgdata, &registry) || same_spill_identity(&parent, &data) ||
+            same_spill_identity(&parent, &registry) || same_spill_identity(&data, &registry))
+            ereport(ERROR, (errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
+                            errmsg("managed spill requires distinct data and registry directories")));
+
+        /* The marker is outside the pinned tree so losing the whole tree is
+         * distinguishable from first use. Only an entirely absent tree may
+         * be created. Keep interrupted/partial provisioning fail-closed.
+         */
+        binding = psprintf("1 " UINT64_FORMAT " " UINT64_FORMAT " " UINT64_FORMAT " "
+                           UINT64_FORMAT " " UINT64_FORMAT " " UINT64_FORMAT "\n",
+                           (uint64) parent.st_dev, (uint64) parent.st_ino,
+                           (uint64) data.st_dev, (uint64) data.st_ino,
+                           (uint64) registry.st_dev, (uint64) registry.st_ino);
+        binding_length = strlen(binding);
+        if (!has_marker)
+        {
+            ssize_t written;
+
+            sync_spill_path(data_fd, "data");
+            sync_spill_path(registry_fd, "registry");
+            sync_spill_path(parent_fd, NATIVE_SPILL_DIRECTORY);
+            sync_spill_path(pgdata_fd, "data_directory");
+
+            identity_fd = openat(pgdata_fd, NATIVE_SPILL_IDENTITY,
+                                 O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW | O_CLOEXEC, 0600);
+            if (identity_fd < 0)
+                ereport(ERROR, (errcode_for_file_access(),
+                                errmsg("could not create managed spill identity marker: %m")));
+            written = pg_pwrite(identity_fd, binding, binding_length, 0);
+            if (written != (ssize_t) binding_length)
+            {
+                if (written >= 0)
+                    errno = ENOSPC;
+                ereport(ERROR, (errcode_for_file_access(),
+                                errmsg("could not write managed spill identity marker: %m")));
+            }
+        }
+        else
+        {
+            identity_fd = openat(pgdata_fd, NATIVE_SPILL_IDENTITY,
+                                 O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
+            if (identity_fd < 0)
+                ereport(ERROR, (errcode_for_file_access(),
+                                errmsg("could not open managed spill identity marker: %m")));
+        }
+        if (fstat(identity_fd, &marker) < 0)
+            ereport(ERROR, (errcode_for_file_access(),
+                            errmsg("could not inspect managed spill identity marker: %m")));
+        if (!S_ISREG(marker.st_mode) || marker.st_uid != geteuid() ||
+            (marker.st_mode & 07777) != 0600 || marker.st_nlink != 1 ||
+            marker.st_dev != pgdata.st_dev || marker.st_size != (off_t) binding_length ||
+            (has_marker && !same_spill_identity(&marker_path, &marker)))
+            ereport(ERROR, (errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
+                            errmsg("managed spill identity marker changed or is invalid")));
+        if (has_marker)
+        {
+            char *stored = palloc(binding_length);
+
+            if (pg_pread(identity_fd, stored, binding_length, 0) != (ssize_t) binding_length ||
+                memcmp(stored, binding, binding_length) != 0)
+                ereport(ERROR, (errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
+                                errmsg("managed spill directory identity differs from its marker")));
+            pfree(stored);
+        }
+
+        assert_spill_path(AT_FDCWD, DataDir, &pgdata);
+        assert_spill_path(pgdata_fd, NATIVE_SPILL_DIRECTORY, &parent);
+        assert_spill_path(pgdata_fd, NATIVE_SPILL_IDENTITY, &marker);
+        assert_spill_path(parent_fd, "data", &data);
+        assert_spill_path(parent_fd, "registry", &registry);
+        assert_spill_step_fits(data_fd, step_bytes, budget);
+        /* Also finish a prior, interrupted fsync of an intact marker. */
+        sync_spill_path(identity_fd, NATIVE_SPILL_IDENTITY);
+        sync_spill_path(pgdata_fd, "data_directory");
+        pfree(binding);
+    }
+    PG_FINALLY();
+    {
+        if (identity_fd >= 0)
+            close(identity_fd);
+        if (registry_fd >= 0)
+            close(registry_fd);
+        if (data_fd >= 0)
+            close(data_fd);
+        if (parent_fd >= 0)
+            close(parent_fd);
+        if (pgdata_fd >= 0)
+            close(pgdata_fd);
+        (void) LockRelease(&lock, ExclusiveLock, false);
+    }
+    PG_END_TRY();
+
+    initStringInfo(&result);
+    appendStringInfoString(&result, "{\"root\":");
+    escape_json(&result, psprintf("%s/" NATIVE_SPILL_DIRECTORY "/data", DataDir));
+    appendStringInfoString(&result, ",\"registry\":");
+    escape_json(&result, psprintf("%s/" NATIVE_SPILL_DIRECTORY "/registry", DataDir));
+    appendStringInfo(&result, ",\"root_device\":" UINT64_FORMAT ",\"root_inode\":" UINT64_FORMAT
+                     ",\"registry_device\":" UINT64_FORMAT ",\"registry_inode\":" UINT64_FORMAT "}",
+                     (uint64) data.st_dev, (uint64) data.st_ino,
+                     (uint64) registry.st_dev, (uint64) registry.st_ino);
+    PG_RETURN_DATUM(DirectFunctionCall1(jsonb_in, CStringGetDatum(result.data)));
 }

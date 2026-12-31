@@ -4,6 +4,8 @@
 //! publication owns a separate final-table/checkpoint acknowledgement boundary.
 
 pub mod credentials;
+pub mod direct_spill;
+pub mod direct_spill_reservation;
 pub mod events;
 pub mod journal;
 pub mod logging;

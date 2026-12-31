@@ -8,6 +8,59 @@ production release each require their own evidence.
 
 This is the owning checklist for direct delivery in the [replication roadmap](replication.md). Read the [publication contracts](../design/direct-publication.md) and [prototype instructions](../../experiments/wal_direct/README.md) first. Work starts from the prototype at `2051e5d`. Existing bounded snapshot, spill, replay, retry and crash fixtures are regression baselines.
 
+## Current M4 integration
+
+The [installed development checks](../qualification/m4-development.md) cover
+N10 filesystem admission, N12 lifecycle and monitoring, and a private N13
+handoff. Fresh installations select bounded bootstrap. The managed keeper
+and attachment fences now cover per-table private stages, shared input
+limits, page receipts, replacement, independent verification and cleanup.
+The verifier can resume at a committed page. Private activation materializes
+all verified heaps into local Iceberg targets in one transaction, with
+250,000 rows and 128 MiB of encoded input across the attempt. Ordinary bootstrap retains its 100,000-row and 64 MiB limits. The installed worker replayed three retained commits
+and a new transaction from that activation. The private controller can verify the committed
+activation after losing its response. The installed fixture replaces a dead
+copier and resumes verification at the next receipt. The supervisor waits for a live keeper,
+reconciles cleanup and verifies an existing activation before dispatching CDC.
+When the export is lost before activation, the supervisor can discard
+the original private stages after both keeper backends exit and start a
+fresh bounded copy on the retained slot. A missing activation receipt for
+an activated keeper remains an error. With the fixture's private selector
+and scoped grants, the installed initializer created the keeper, replaced a
+terminated copier at the committed page boundary, verified the original
+rows and activated the mirror. The supervisor then dispatched CDC on the
+retained slot in the same generation. A separate process kill after page
+one forced a fresh export and full recopy without advancing feedback during
+restart. [Initializer recovery](../qualification/m4-development.md#initializer-and-verification-recovery)
+covers the observed boundaries. Public selection and broader recovery
+testing remain open. [Installed worker handoff probe](../../tests/local_iceberg/managed_snapshot_handoff.py)
+
+The [nullable append check](../guides/managed-direct.md)
+is read-only with respect to both schemas. A separate owner-only function
+checks for queued output before a transactional nullable text append.
+The transaction store supports reserved spill, exclusive ownership per
+generation, verified replay and reclamation. A scoped worker connection can
+authenticate the current generation. Administrators can resolve obsolete
+identities after subscription removal. The launcher reclaims bound obsolete
+generations after a committed drop. It preserves the latest identity and
+any generations without a trusted binding. A shared trusted registry binds one coordinator root per
+filesystem. Workers sharing that root enforce common spill limits while
+generations or claims remain. The [private installed streaming fixture](../../tests/local_iceberg/managed_native_streaming.py)
+exercised live pgoutput, scoped ordered publication and replay on Iceberg.
+A smaller commit published while an earlier transaction pinned feedback.
+After a handled exit between publication and feedback, a replacement
+reconstructed the open transaction and skipped the durable commit.
+An [administrator command](../guides/native-pressure.md#configure-managed-streaming) enables supervised streaming after bootstrap.
+The launcher replaces failed processes and a successor reclaims obsolete
+claims before replay. A [fixed-extent refusal](../../tests/local_iceberg/managed_stream_pressure.py)
+preserved the receipt and feedback. The [shared quota check](../../tests/local_iceberg/managed_stream_shared.py)
+verified that two supervised subscriptions see the same charge and recover
+automatically after contention. Filtered transactions claim space at their
+first relevant change. The [packaged monitor](../guides/native-pressure.md#development-spill-diagnostics)
+reports generation-bound samples and warns when another initial step cannot fit.
+Fresh installations use non-streamed capture. N10 tracks the four managed
+streaming priorities and the remaining sustained pressure qualification. [Spill design](../design/native-streaming-spill.md) · [Capture tests](../../worker/src/direct_stream.rs)
+
 ## Patroni deployment scope
 
 Use the [Patroni failover agent brief](patroni.md) for N5 recovery, N9 ownership and N10 retention work that affects multi-node deployment. Require its failover and shared-storage evidence before including Patroni in the N14 support decision. The standalone pilot can proceed independently. Patroni support remains unqualified.
@@ -142,11 +195,26 @@ The first increment targets fresh managed native subscriptions on one primary an
 
 - [ ] **N10 · Protect the application database** (C, N7 + N9). Own pressure and outage fixtures, direct admission and pressure telemetry. Budget memory, spill disk, retained WAL and copy work per subscription and in aggregate. Expose lag, replay floor, slot health, limits and recovery actions. Test overlapping large transactions, contention, storage outage, spill exhaustion and slot invalidation. Pausing a worker alone cannot bound WAL. Verify alerts, application headroom, safe stop, catch-up and explicit rebuild after history loss. Never skip unpublished changes to relieve pressure.
 
-  The [managed outage fixture](../../tests/local_iceberg/managed_native_outage.py) passed 18 checks using the b5da589 native archive and a325765 checkout with the fixture added. While object storage was offline, five commits inserted 320 source rows. WAL pressure became critical and feedback and receipts stayed fixed. The same generation caught up 1.73 seconds after restoration began. [Local evidence](../evidence/2026-12-19-managed-diagnostics.json) covers a short outage only. For aggregate retention, track the oldest pinned restart position including stopped slots. Avoid summing overlapping WAL distances. Budget snapshot concurrency and estimated bytes separately. Keep managed streaming disabled pending per-filesystem spill reservations and cleanup tests.
+  The [managed outage fixture](../../tests/local_iceberg/managed_native_outage.py) passed 18 checks using the b5da589 native archive and a325765 checkout with the fixture added. While object storage was offline, five commits inserted 320 source rows. WAL pressure became critical and feedback and receipts stayed fixed. The same generation caught up 1.73 seconds after restoration began. [Local evidence](../evidence/2026-12-19-managed-diagnostics.json) covers a short outage only. For aggregate retention, track the oldest pinned restart position including stopped slots. Avoid summing overlapping WAL distances. Budget snapshot concurrency and estimated bytes separately. Streaming dispatch requires a private selector and explicit grants. Default enablement remains open.
 
   The [ordinary and streamed outage regressions](../qualification/native-direct-followup.md#storage-outage-and-invalidated-wal-on-13d2c3a) passed with an explicit worker restart after storage recovery and a fresh snapshot after slot invalidation. The [first signed M3 increment on b5da589](../qualification/native-m3-b5da589.md) passed 82 assertions across nine installed fixtures, including concurrent admission, oversized transaction recovery and both slot-loss cases.
 
-  Signed 58523e2 passed [17 installed fixtures](../qualification/native-m3-58523e2.md) including cluster WAL observation, snapshot admission, overlapping transaction pressure, prolonged outage and explicit rebuild. The outage checks establish bounded write continuity. Sustained application latency under faults and admission based on physical filesystem headroom remain open. The [managed spill design](../design/native-streaming-spill.md) remains a prerequisite for enabling streaming.
+  Signed 58523e2 passed [17 installed fixtures](../qualification/native-m3-58523e2.md) including cluster WAL observation, snapshot admission, overlapping transaction pressure, prolonged outage and explicit rebuild. The outage checks establish bounded write continuity. Sustained application latency under faults and installed qualification of physical filesystem admission remain open. The [managed spill design](../design/native-streaming-spill.md) remains a prerequisite for enabling streaming.
+
+  The [filesystem controls](../guides/native-pressure.md) add optional data
+  and WAL headroom checks at snapshot reservation. The [bootstrap measurement](../guides/managed-direct.md#register-and-verify)
+  checks aggregate JSONB input and reports the separate table storage estimate.
+  The PostgreSQL 18.6 preflight fixture in `make test-postgres-fast` passed
+  exact bounds, oversized input, permission and publication checks. Installed
+  integration and sustained pressure remain open.
+
+  **N10 managed streaming P0 checklist** for the standalone development bundle.
+  The broader N10 qualification requirements still apply.
+
+  - [x] Provide production streaming configuration and trusted spill directory provisioning. The [installed administrator configuration](../qualification/m4-development.md#managed-streaming-configuration) uses fixed PostgreSQL-owned paths and scoped grants. Opt-in remains outside the qualified pilot envelope.
+  - [x] Grow one transaction reservation incrementally and verify contention, rollback and crash replay. The [installed growth and recovery checks](../qualification/m4-development.md#incremental-spill-and-filesystem-exhaustion) preserved one claim across growth and reconstructed it after either process died.
+  - [x] Reclaim abandoned reservations automatically after subscription removal with safe identity pruning. The [installed drop test](../qualification/m4-development.md#dropped-subscription-spill-cleanup) verified rollback, retry under a held lock and cleanup without a replacement supervisor. Only generations with verified bindings participate.
+  - [x] Test actual byte and inode exhaustion with a competing allocator during spill and verify recovery. The [private tmpfs tests](../qualification/m4-development.md#incremental-spill-and-filesystem-exhaustion) covered both installed recovery and a partial write after a successful free-space sample.
 
 ### Pilot capacity and operations
 
@@ -170,7 +238,10 @@ The first increment targets fresh managed native subscriptions on one primary an
   passed the unchanged ordered ARM64 hour with 28,800 exact source commits,
   713 consistent reader statements and a 3.88-second durable drain.
   Seventeen local and one remote installed fixtures passed 724 assertions.
-  Use this exact runtime for the standalone pilot rehearsal. Capacity for
+  Use this exact runtime for the standalone pilot rehearsal. The installer
+  now supports `--verify-profile ordered-projection` to check the prerequisite
+  before copying files. The local [installer tests](../../tests/qualification/test_installed_profile.py)
+  cover a wrong profile and changed libraries. Capacity for
   broader table shapes, workloads and architectures remains open.
 
 - [ ] **N12 · Prepare and run the standalone pilot.** Complete the default package and operator documentation before the pilot. Validate a fresh direct registration, explicit journaled coexistence and remote replication, publication immutability, bounded launch and retry failure, reader consistency, explicit rebuild, and reader cutover and rollback. Test the exact installed package and reader prerequisites. Retire unpublished upgrade paths from the package. Preserve pinned development evidence and validate fresh restore separately. Follow the [managed direct guide](../guides/managed-direct.md).
@@ -188,6 +259,8 @@ The first increment targets fresh managed native subscriptions on one primary an
   Private [PostgreSQL fixtures](../qualification/native-direct-default-53a21f7.md#follow-up-feature-validation) verified exporter lifetime, reservation fencing, resumable bigint keyset chunks and the decoded schema-marker boundary. The snapshot keeper retained the source snapshot and guard after killing the copier. The bounded heap activation verified exact coverage, atomic visibility and commit-outcome recovery.
 
   Managed bounded bootstrap binds its reservation to the authenticated generation, exact source guard transaction and live logical exporter at its assigned slot boundary. A [private Iceberg fixture](../qualification/native-direct-default-53a21f7.md#follow-up-feature-validation) moved a verified staged relation into the reserved namespace with ownership and a private receipt in one transaction. A [private PostgreSQL fixture](../../tests/direct_management/README.md#authenticated-copier-replacement) verified that an authenticated replacement copier resumes from the committed chunk boundary on the original snapshot. The [resumable copy design](../design/native-resumable-copy.md) specifies how to connect the keeper and authenticated handoff to managed admission, verify coverage in bounded pages, and bind activation to the production receipt and retained WAL handoff.
+
+  The installed `--worker` fixture exercised keeper creation, automatic copier backend replacement, verification and activation for one bounded bigint-keyed heap. The worker replayed a retained transaction and published a subsequent transaction on the same slot, target and generation. A disconnected verifier resumed at page two. Killing the initializer during page two caused a fresh copy under the same supervisor. The [private scale run](../qualification/m4-development.md#private-keeper-input-limits) replaced a copier after 128 pages and completed all 245 pages at both private limits. The [concurrent write check](../qualification/m4-development.md#keeper-pressure-and-concurrent-writes) repeated that recovery with a retained mixed transaction and checked filesystem and retained WAL refusals in a separate fixture. The [indexed readback run](../qualification/m4-development.md#indexed-readback-and-activation-recovery) measured temporary files, memory and retained WAL through activation. The installed worker recovered after initializer death at the pending receipt and after an invalid activation reply on the final retry. The [supervisor recovery and varied input checks](../qualification/m4-development.md#supervisor-recovery-and-varied-input) covered native startup lock contention, supervisor death at the pending receipt and 21 retained source commits with two text profiles. The [two-table test](../qualification/m4-development.md#two-table-snapshot-handoff) resumed the second heap after copier death and activated both mirrors together. The [typed and mixed snapshot checks](../qualification/m4-development.md#integer-keys-and-mixed-table-sizes) covered smallint, integer and bigint keys, nullable scalar columns, a retained key change and one export for three heaps including an empty heap. The [32-table run](../qualification/m4-development.md#keeper-input-measurement-and-32-heaps) verified atomic visibility and two cross-table publications. Administrator input measurement matched both installed snapshots. The PostgreSQL fixture rejected 33 heaps. The [managed opt-in run](../qualification/m4-development.md#delegated-native-creation-and-recovery) exercised CREATE, DISABLE, ENABLE and DROP using a delegated non-superuser login. The [administrator run](../qualification/m4-development.md#sql-managed-native-administration) also exercised worker creation and password rotation without a file or per-subscription provider binding. A provider still installs the extension and binaries, grants administration and supplies a replication identity. Aiven availability and qualification, combined table and input limits, sustained resource use, further crash boundaries and additional source shapes remain open. [Installed worker handoff probe](../../tests/local_iceberg/managed_snapshot_handoff.py)
 - [ ] **N14 · Decide native production promotion** (integrator, N13). Freeze the exact proposed distribution. Qualify contention, sustained maintenance, storage growth, outages, disk and power loss, failover and coordinated restore on the proposed deployment. Document recovery objectives, unsupported topologies and measured capacity. Require independent direct evidence for the proposed scope and route candidate packaging, both architectures, the 24-hour soak, security and signing through the [release gates](release.md). A passing journal suite cannot qualify direct publication. The production release still requires a separate decision.
 
 ### External writer decision after native delivery

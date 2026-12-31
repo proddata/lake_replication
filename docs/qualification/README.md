@@ -2,6 +2,10 @@
 
 These reports cover specific candidates and configurations. The [release gates](../roadmap/release.md) own the current release decision.
 
+- [Managed resource limits and hosted headroom](managed-resources.md).
+- [Standalone crash and recovery matrix](managed-recovery.md).
+- [Managed PostgreSQL ownership and grants](managed-ownership.md).
+- [M4 development integration and remaining boundaries](m4-development.md).
 - [Installable ordered projection and pilot qualification on 36a4e99](native-ordered-projection-36a4e99.md).
 - [Managed snapshot exporter binding and installed regressions on 829bffc](native-snapshot-exporter-829bffc.md).
 - [Fresh managed direct installed matrix and ordered one-hour gate on 53a21f7](native-direct-default-53a21f7.md).

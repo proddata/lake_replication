@@ -2,7 +2,7 @@
 
 | Plan | Purpose |
 | --- | --- |
-| [Replication roadmap](replication.md) | Product direction, next direct/journal work and implementation record |
+| [Replication roadmap](replication.md) | M4–M6 implementation milestones, fast checks and qualification levels |
 | [Native direct delivery](native-direct.md) | Assignable work, dependencies, acceptance tests and future writer boundary |
 | [Patroni failover](patroni.md) | Agent assignments and qualification criteria for leader-only publication, slot continuity and shared-storage fencing |
 | [Asynchronous Iceberg publication](async-publication.md) | Compare continuous CDC with delayed direct and journaled publication against a five-minute freshness target |

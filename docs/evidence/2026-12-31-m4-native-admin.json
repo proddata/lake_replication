@@ -1,0 +1,362 @@
+{
+  "_retention": "Local development runs only. Raw results, captured sources and logs in .qualification/<project>/. Transfer to durable artifact storage before promotion.",
+  "date": "2026-12-31",
+  "images": {
+    "PUSH_PG_LAKE_IMAGE": {
+      "reference": "lake-local-iceberg:pilot-fixture-36a4e99",
+      "id": "sha256:abc7eef7530112fb537c99e683a3e102e48c6ec4ac9f7dce49584c6e24f1549b",
+      "architecture": "arm64",
+      "digests": [
+        "lake-local-iceberg@sha256:abc7eef7530112fb537c99e683a3e102e48c6ec4ac9f7dce49584c6e24f1549b"
+      ]
+    },
+    "PUSH_STORAGE_IMAGE": {
+      "reference": "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+      "id": "sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e",
+      "architecture": "arm64",
+      "digests": [
+        "quay.io/minio/minio@sha256:a1ea29fa28355559ef137d71fc570e508a214ec84ff8083e39bc5428980b015e"
+      ]
+    },
+    "PUSH_STORAGE_INIT_IMAGE": {
+      "reference": "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+      "id": "sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3",
+      "architecture": "arm64",
+      "digests": [
+        "quay.io/minio/mc@sha256:aead63c77f9db9107f1696fb08ecb0faeda23729cde94b0f663edf4fe09728e3"
+      ]
+    }
+  },
+  "reader_snapshot_runtime": {
+    "patchset": "lake-replication-local-catalog-v2-ordered-projection",
+    "upstream_revision": "8180647d4535fdb1ed223f92f301ba6094a8ec3e",
+    "patch_sha256": "37fa589834abc82d10785b9c93f1f9f1ec8fde223b266a85e3d169f078a92170",
+    "state": "after",
+    "manifest_sha256": "051c37aa4564534f4eead9770d02e1ea8cb5d209e64d9823287a68f5cf86140d",
+    "postgres_version": "PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2)",
+    "libraries": {
+      "pg_lake_iceberg": "607b796f36401b8cc0140b43bd194d38b6e32de6f0002b44fb5675e7ea3e9b0c",
+      "pg_lake_table": "85cc1a40d6cdc1a92f356b1f04607ba283550254f39494df40d72af2df96767a"
+    }
+  },
+  "scope": "Fresh SQL-managed administrator, restricted operator, private recovery, default bounded bootstrap and journaled regression. Local provider simulation only.",
+  "archive_sha256": "9f418f3b17d76cc10b7f692393f3a3f05b2e47479418934180f82397d4d846a1",
+  "source_revision": "75ef217f6940b5dddb11861e41277855542b64a9-dirty",
+  "payload_sha256": {
+    "JOURNAL_RETENTION.sql": "536ea33d60dd674c1d1042401162fa1e293e98f2adb8a60f5b37a5975b188357",
+    "SHA256SUMS": "81ec05e4e5dbcb25f055cc5520fba78a6ed0e96ce4d3103dd0197464e0b0287e",
+    "WORKER_GRANTS.sql": "8df3ccaeca3efc72edc9261509c111a6fb1d416789fe16890f3ea050dcfc1f13",
+    "payload/bin/lake-replication-direct": "a6809822d6955dc8a70834593fa68e80ceefd58dcf2faea1bed07298ef221064",
+    "payload/bin/lake-replication-direct-init": "eac839a6938ef307763f84bfbc37fe192b3a82750b0cda365c2d03678b7ef55c",
+    "payload/bin/lake-replication-initial-sync": "533be45333fcb4135434ca94e0fb57ba2cf01cc1120617768d5806819b6f4e87",
+    "payload/bin/lake-replication-publisher": "4eebdd1bdef3b2b12cc0036c957d37275a0db776828242684ef082f3ef797370",
+    "payload/bin/lake-replication-receiver": "165eca6478a95e607abd0e63fa228ad5d842472a80dfa943f39b3a9dbf2f8130",
+    "payload/bin/lake-replication-supervisor": "c8df2992e61297cc678f20e2dc523f72af6e76959ba01552eb7450550bdcda65",
+    "payload/extension/lake_replication--0.1.0-beta.5.sql": "29511891b4c34f48c1550c272a17593a0e9101aea248b64ea917d16c3ca047d1",
+    "payload/lib/lake_replication.so": "85160317714ed1c1fffd944ee0a8069afff5a5170509596e24b899f31be563e4"
+  },
+  "sources_sha256": {
+    "worker/src/credentials.rs": "b9d3a61155a723424d4ac9248ebcb9bbf447cc226aed2aeb1f65ee121af7c05c",
+    "worker/src/direct.rs": "670b83d76154c6e3c9a4e714c42f2bf3f8699260d0063e65c7474f763e9be550",
+    "worker/src/supervisor.rs": "44451f85905ce27728b433e15c861489e2ba2f3a9add3bb3d640371999229bf2",
+    "worker/src/managed.rs": "fe99ac8f0e6b9ae3ceb307e6013ce2402b9ae1995b78c19d8c51b3401eb6f4d7",
+    "worker/src/direct_init.rs": "f5dc74d16e77c4f95a30d091dcd8ecd9942bf359125b7b47ac155c2f6bc7ced5",
+    "worker/src/native_keeper.rs": "0a125e083ae644e2af7c24a243c986d54946751bb94d1f1c2b883debce03eeb9",
+    "extensions/lake_replication/lake_replication.c": "64c15d7593d200ef5860820e6b5b47c7d91895363f525f8b3ccd48da0b707f7b",
+    "extensions/lake_replication/native-control.sql": "e609fb56e27f9df77cf72d49d6d0bf92677871e85ca1cfe731fe6610db0ba6c8",
+    "extensions/lake_replication/native-snapshot.sql": "be0c0db96e0e14cb7be16f4add97f7e11e267679131d7653574226f4954711d1",
+    "extensions/lake_replication/native-filesystem.sql": "13acc4f1e800d83079ebd7e9354f04d592c9c87399d8972578f4f635ef5b5dc8",
+    "extensions/lake_replication/native-preflight.sql": "cca179e237923dffac133882cd35f8faeef177136177aa71bd4486d6c5ff5cc2",
+    "extensions/lake_replication/native-status.sql": "95b70f5cb4078b555b829670352694e7fcee55b00f558772d8f9e5f1e82ce16e",
+    "extensions/lake_replication/build-native-control.py": "1e28bc00a78c4aefcddf7b2e8168366ad7bfd06b509d0f425fc94aabb38c7e19",
+    "tests/direct_management/native_snapshot_reservation.py": "a5947bc698245e2dd01dd822510bde821545d5bf6e4ff2ee56c5bbdaafed6ff2",
+    "tests/direct_management/native_snapshot_preflight.py": "e8496b97e9629e248219074d97e9910a53aee4d1455dbecfa79511e03528d42e"
+  },
+  "runs": {
+    "ops": {
+      "project": "lake-push-probe-20261231-092244-59dce478",
+      "scope": "Exercise packaged monitoring, schema drift and journal permissions alongside managed CDC.",
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "checks": 49,
+      "results_sha256": "9daf8174f6352eeb732d0c157a42e5ddcbacc9bd5409e1aa26f8720294b20af3",
+      "fixture_manifest_sha256": "8281ec4fb28b96e7541638d8951905a4d330f54d4ab3c7564e543babf8862fc3",
+      "tracked_worktree_diff_sha256": "ea66f57971f2cd33e711ff49c9fc2cf56225fcc4f20ab19074e5d9e4ad6e7e28",
+      "fixtures_sha256": {
+        "tests/local_iceberg/managed_stream_crash.py": "9962ef23f559b3b4887de201b8e261fa68d17a99a2265c4fe1e4fe77242c3308",
+        "tests/local_iceberg/managed_operations.py": "15d839e3d86ade0519ebcfb9777547df808f3df42db875063091063868a1c11d",
+        "tests/local_iceberg/managed_snapshot_handoff.py": "005a625d644a6ab19ecbf377113869c05614b9531cff464bca499875ad6cb6a4"
+      },
+      "highest_step": "journaled subscription continues publishing"
+    },
+    "handoff": {
+      "project": "lake-push-probe-20261231-092243-caaff4b8",
+      "scope": "Exercise private staged activation, keeper abandonment, worker replacement and retained-slot CDC.",
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "checks": 75,
+      "results_sha256": "8fc451a1721ccd07fecd341cf1a2710a60bd0792df2c52aa2acb794906f09963",
+      "fixture_manifest_sha256": "28230cdf80489a268fb83ea08fbaf68f8d36632e710d51f0f377168da31841a0",
+      "tracked_worktree_diff_sha256": "ea66f57971f2cd33e711ff49c9fc2cf56225fcc4f20ab19074e5d9e4ad6e7e28",
+      "fixtures_sha256": {
+        "tests/local_iceberg/managed_stream_crash.py": "9962ef23f559b3b4887de201b8e261fa68d17a99a2265c4fe1e4fe77242c3308",
+        "tests/local_iceberg/managed_operations.py": "15d839e3d86ade0519ebcfb9777547df808f3df42db875063091063868a1c11d",
+        "tests/local_iceberg/managed_snapshot_handoff.py": "005a625d644a6ab19ecbf377113869c05614b9531cff464bca499875ad6cb6a4",
+        "tests/direct_management/native_snapshot_admin.py": "9aa26e3c35cffafc59921e73a2eaf9f0130b61c9cd125c9417ecdefaecc2eba4",
+        "tests/direct_management/native_snapshot_mixed.py": "289c01fdd605aa979928e114607b7fcea0d72e760ac62ab5b023a8f3d0f4cb1a",
+        "tests/direct_management/native_snapshot_resources.py": "44c0cd3f193fb660717060be3b800e59a0c4c3569bfcd7fd3d585ac16c7ab104",
+        "tests/direct_management/native_snapshot_selfservice.py": "60639e1f5e3ccdff467e8372363483668157bd49a84d03171bf02762581132ed",
+        "tests/direct_management/native_snapshot_optin.py": "fba65873f4266678728f4ca8517b1b04b94a0340624608517aee27145805a42c",
+        "tests/direct_management/native_snapshot_installed_activation.py": "6d995824efbc24301c56a07c40febbe1ec8bef4b81523a7dc51e6f1d1b153b21"
+      }
+    },
+    "delegated": {
+      "project": "lake-push-probe-20261231-092245-06975b2c",
+      "scope": "Non-superuser operator with provider binding and SCRAM source, native lifecycle",
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "checks": 14,
+      "results_sha256": "72b0ebe65d59844857272c378a4f21797dcfde50995709d584bea902bda52cf7",
+      "fixture_manifest_sha256": "28230cdf80489a268fb83ea08fbaf68f8d36632e710d51f0f377168da31841a0",
+      "tracked_worktree_diff_sha256": "ea66f57971f2cd33e711ff49c9fc2cf56225fcc4f20ab19074e5d9e4ad6e7e28",
+      "fixtures_sha256": {
+        "tests/local_iceberg/managed_stream_crash.py": "9962ef23f559b3b4887de201b8e261fa68d17a99a2265c4fe1e4fe77242c3308",
+        "tests/local_iceberg/managed_operations.py": "15d839e3d86ade0519ebcfb9777547df808f3df42db875063091063868a1c11d",
+        "tests/local_iceberg/managed_snapshot_handoff.py": "005a625d644a6ab19ecbf377113869c05614b9531cff464bca499875ad6cb6a4",
+        "tests/direct_management/native_snapshot_admin.py": "9aa26e3c35cffafc59921e73a2eaf9f0130b61c9cd125c9417ecdefaecc2eba4",
+        "tests/direct_management/native_snapshot_mixed.py": "289c01fdd605aa979928e114607b7fcea0d72e760ac62ab5b023a8f3d0f4cb1a",
+        "tests/direct_management/native_snapshot_resources.py": "44c0cd3f193fb660717060be3b800e59a0c4c3569bfcd7fd3d585ac16c7ab104",
+        "tests/direct_management/native_snapshot_selfservice.py": "60639e1f5e3ccdff467e8372363483668157bd49a84d03171bf02762581132ed",
+        "tests/direct_management/native_snapshot_optin.py": "fba65873f4266678728f4ca8517b1b04b94a0340624608517aee27145805a42c",
+        "tests/direct_management/native_snapshot_installed_activation.py": "6d995824efbc24301c56a07c40febbe1ec8bef4b81523a7dc51e6f1d1b153b21"
+      },
+      "container_log_sha256": "4bb37b6c7b167ec071dc36e5647aaa236a9a2b3f6aa580de319f9f6dd40d862e",
+      "managed": {
+        "registration": {
+          "slot_name": "native_optin_46d619777bce_retained",
+          "generation": 1,
+          "snapshot_mode": "resumable",
+          "subscription_id": 3,
+          "slot_state": "ready",
+          "control_schema": "lake_direct_3",
+          "target_schema": "native_optin_46d619777bce_mirror"
+        },
+        "keeper": {
+          "activated": true,
+          "slot_name": "native_optin_46d619777bce_retained",
+          "attempt_id": 1,
+          "generation": 1,
+          "released_at": "2026-12-31T09:23:08.276247+00:00",
+          "copier_epoch": 1,
+          "snapshot_name": "0000008E-00000004-1",
+          "consistent_lsn": "0/26D0C88",
+          "invalidation_reason": null,
+          "dispatch_verified_at": "2026-12-31T09:23:08.782406+00:00"
+        },
+        "snapshot": {
+          "id": 1,
+          "input_bytes": 105278,
+          "rows_copied": 3080,
+          "table_count": 2,
+          "snapshot_name": "0000008E-00000004-1",
+          "consistent_lsn": "0/26D0C88"
+        },
+        "activation_receipts": [
+          {
+            "slot_name": "native_optin_46d619777bce_retained",
+            "attempt_id": 1,
+            "generation": 1,
+            "replay_lsn": "0/26D0C88",
+            "source_oid": 19784,
+            "target_oid": 19931,
+            "copied_rows": 1029,
+            "copied_bytes": 34455,
+            "published_lsn": "0/26D0C88",
+            "subscription_id": 3
+          },
+          {
+            "slot_name": "native_optin_46d619777bce_retained",
+            "attempt_id": 1,
+            "generation": 1,
+            "replay_lsn": "0/26D0C88",
+            "source_oid": 19792,
+            "target_oid": 19935,
+            "copied_rows": 2051,
+            "copied_bytes": 70823,
+            "published_lsn": "0/26D0C88",
+            "subscription_id": 3
+          }
+        ],
+        "keeper_cleanup_verified": true,
+        "worker_grants": {
+          "global_denied": {
+            "reserve_native_snapshot": "42501",
+            "admit_native_snapshot_keepers": "42501",
+            "attach_native_snapshot_copier": "42501",
+            "check_native_snapshot_keeper": "42501",
+            "native_snapshot_copier_progress": "42501",
+            "native_snapshot_verifier_progress": "42501",
+            "stage_native_snapshot_chunk": "42501",
+            "activate_native_snapshot": "42501",
+            "reconcile_native_snapshot_keeper": "42501"
+          },
+          "stale_generation_denied": true,
+          "wrong_subscription_denied": {
+            "check_native_snapshot_keeper": "42501",
+            "native_snapshot_copier_progress": "42501"
+          },
+          "bounded_bootstrap_denied": true
+        },
+        "invalid_options": {
+          "invalid_mode": "22023",
+          "duplicate_mode": "42601",
+          "journaled_mode": "22023",
+          "missing_target": "3F000",
+          "unauthorized": "42501",
+          "unsupported_schema": "22023"
+        },
+        "cdc": {
+          "commits": 1,
+          "generation": 1,
+          "slot_active": true,
+          "slot_health": "ready",
+          "publications": 1,
+          "replay_floor": "0/27648D0",
+          "published_lsn": "0/27648D0",
+          "service_state": "running",
+          "confirmed_flush_lsn": "0/27648D0"
+        },
+        "page_size": 1024,
+        "resumed": {
+          "commits": 2,
+          "generation": 2,
+          "slot_active": true,
+          "slot_health": "ready",
+          "publications": 2,
+          "replay_floor": "0/2772118",
+          "published_lsn": "0/2772118",
+          "service_state": "running",
+          "confirmed_flush_lsn": "0/2772118"
+        },
+        "resumed_counts": [
+          1028,
+          2051
+        ],
+        "bounded_rollback_verified": true,
+        "tables": {
+          "orders": {
+            "initial_rows": 1029,
+            "final_rows": 1028,
+            "rows_exact": true
+          },
+          "returns": {
+            "initial_rows": 2051,
+            "final_rows": 2052,
+            "rows_exact": true
+          }
+        },
+        "delegated": {
+          "superuser": false,
+          "replication": false,
+          "direct_writes": false,
+          "missing_binding_denied": true,
+          "direct_call_denied": true,
+          "dropped": true,
+          "transaction_drop_denied": true,
+          "changed_binding_denied": true,
+          "credential_table_access": false,
+          "broad_admin": false
+        },
+        "cleanup_verified": true
+      }
+    },
+    "selfservice": {
+      "project": "lake-push-probe-20261231-092244-c99985d0",
+      "scope": "Non-superuser native administrator with SQL-managed SCRAM worker credentials",
+      "status": "passed",
+      "cleanup_returncode": 0,
+      "checks": 12,
+      "results_sha256": "fa60b25331aa055c032dfb2712ab32dd2a1ac3da37892f157af08472554dd8a1",
+      "fixture_manifest_sha256": "28230cdf80489a268fb83ea08fbaf68f8d36632e710d51f0f377168da31841a0",
+      "tracked_worktree_diff_sha256": "ea66f57971f2cd33e711ff49c9fc2cf56225fcc4f20ab19074e5d9e4ad6e7e28",
+      "fixtures_sha256": {
+        "tests/local_iceberg/managed_stream_crash.py": "9962ef23f559b3b4887de201b8e261fa68d17a99a2265c4fe1e4fe77242c3308",
+        "tests/local_iceberg/managed_operations.py": "15d839e3d86ade0519ebcfb9777547df808f3df42db875063091063868a1c11d",
+        "tests/local_iceberg/managed_snapshot_handoff.py": "005a625d644a6ab19ecbf377113869c05614b9531cff464bca499875ad6cb6a4",
+        "tests/direct_management/native_snapshot_admin.py": "9aa26e3c35cffafc59921e73a2eaf9f0130b61c9cd125c9417ecdefaecc2eba4",
+        "tests/direct_management/native_snapshot_mixed.py": "289c01fdd605aa979928e114607b7fcea0d72e760ac62ab5b023a8f3d0f4cb1a",
+        "tests/direct_management/native_snapshot_resources.py": "44c0cd3f193fb660717060be3b800e59a0c4c3569bfcd7fd3d585ac16c7ab104",
+        "tests/direct_management/native_snapshot_selfservice.py": "60639e1f5e3ccdff467e8372363483668157bd49a84d03171bf02762581132ed",
+        "tests/direct_management/native_snapshot_optin.py": "fba65873f4266678728f4ca8517b1b04b94a0340624608517aee27145805a42c",
+        "tests/direct_management/native_snapshot_installed_activation.py": "6d995824efbc24301c56a07c40febbe1ec8bef4b81523a7dc51e6f1d1b153b21"
+      },
+      "container_log_sha256": "b3bc1f2595df1311f84c4d1f6851ca0a4be49624c00301cf99e241175fb03b85",
+      "managed": {
+        "subscription_id": 1,
+        "snapshot_rows": 1029,
+        "final_rows": 1030,
+        "activation_lsn": "0/26768A0",
+        "cdc": {
+          "commits": 1,
+          "generation": 1,
+          "slot_active": true,
+          "slot_health": "ready",
+          "publications": 1,
+          "replay_floor": "0/26B3CB0",
+          "published_lsn": "0/26B3CB0",
+          "service_state": "running",
+          "confirmed_flush_lsn": "0/26B3CB0"
+        },
+        "resumed": {
+          "commits": 2,
+          "generation": 2,
+          "slot_active": true,
+          "slot_health": "ready",
+          "publications": 2,
+          "replay_floor": "0/26C16D0",
+          "published_lsn": "0/26C16D0",
+          "service_state": "running",
+          "confirmed_flush_lsn": "0/26C16D0"
+        },
+        "processes_checked": [
+          "lake-replication-direct",
+          "lake-replication-direct-init",
+          "lake-replication-supervisor"
+        ],
+        "worker_scram": true,
+        "source_scram": true,
+        "missing_admin_option_denied": true,
+        "running_rotation_denied": true,
+        "pre_drop_clear_denied": true,
+        "stopped_rotation_verified": true,
+        "provider_binding": false,
+        "credential_file": false,
+        "dropped": true,
+        "credentials_cleared": true,
+        "cleanup_verified": true
+      }
+    }
+  },
+  "installed_binary_sha256": [
+    "a6809822d6955dc8a70834593fa68e80ceefd58dcf2faea1bed07298ef221064  /usr/local/bin/lake-replication-direct",
+    "eac839a6938ef307763f84bfbc37fe192b3a82750b0cda365c2d03678b7ef55c  /usr/local/bin/lake-replication-direct-init",
+    "533be45333fcb4135434ca94e0fb57ba2cf01cc1120617768d5806819b6f4e87  /usr/local/bin/lake-replication-initial-sync",
+    "4eebdd1bdef3b2b12cc0036c957d37275a0db776828242684ef082f3ef797370  /usr/local/bin/lake-replication-publisher",
+    "165eca6478a95e607abd0e63fa228ad5d842472a80dfa943f39b3a9dbf2f8130  /usr/local/bin/lake-replication-receiver",
+    "c8df2992e61297cc678f20e2dc523f72af6e76959ba01552eb7450550bdcda65  /usr/local/bin/lake-replication-supervisor",
+    "85160317714ed1c1fffd944ee0a8069afff5a5170509596e24b899f31be563e4  /usr/lib/postgresql/18/lib/lake_replication.so"
+  ],
+  "checks": {
+    "command": "make check-fast test-snapshot-fast test-streaming-fast check",
+    "log_sha256": "3792b3c833938521c5219d9382dd00689674f5f44d46630183fe7748a4ea6244",
+    "postgres_fixtures": 15,
+    "postgres_log_sha256": "e9f09b68c852b58bad21509b690a92c5610364d682ce69cb92091a05bfb9d945",
+    "postgres_command": "python3 tests/direct_management/fast_postgres.py in the isolated PUSH_PG_LAKE_IMAGE container, PostgreSQL 18.6",
+    "linux_rust_log_sha256": "1c1e7cd62d000c7f52952e09b95efd542777ca8111111f7ea2c11a7aeaee5909",
+    "linux_arm64_rust_passed": 130,
+    "linux_arm64_rust_ignored": 1,
+    "isolated_disk_race_passed": 1,
+    "isolated_disk_race_log_sha256": "b9c7c204505d297d5c8dcfc098d006f2e025aa9e057d354b32edb70160525edf"
+  },
+  "notes": "Isolated Linux ARM64 development fixtures with provider installation and a dedicated replication login. Administrator created and rotated a worker login via SQL. The restricted operator used a provider binding. Handoff used test selectors and fault injection. Generated SCRAM identifiers were absent from retained administrator and operator diagnostics. The initial fast suite found stale capacity overlay digests. Both pins were refreshed before this run. No hosted Aiven service was used."
+}

@@ -1,9 +1,8 @@
-//! Manually bootstrapped, same-database WAL-backed publication experiment.
-//! The default receiver and release bundles do not invoke this binary.
+//! Same-database direct publication. Managed streaming requires private grants.
 mod direct_retry;
-mod direct_spill;
 mod direct_stream;
 mod direct_writer;
+use lake_replication_worker::credentials::DirectPasswords;
 use lake_replication_worker::journal::TransactionAssembler;
 use lake_replication_worker::pgoutput::{self, Message};
 use lake_replication_worker::sql::sql_literal;
@@ -236,12 +235,16 @@ fn require_primary(sink: &mut Client) -> Result<()> {
 }
 
 fn run() -> Result<()> {
+    if required("LAKE_DIRECT_EXPERIMENT")? != "1" {
+        return Err("explicit experiment opt-in required".into());
+    }
+    let passwords = DirectPasswords::from_env()?;
     let mut initial = None;
     let mut observed_commits = None;
     let mut failures = 0u32;
     loop {
         let before = observed_commits;
-        match run_session(&mut initial, &mut observed_commits) {
+        match run_session(&passwords, &mut initial, &mut observed_commits) {
             Err(error)
                 if error.is::<SourceDisconnected>()
                     || error.is::<SinkDisconnected>()
@@ -266,12 +269,10 @@ fn run() -> Result<()> {
 }
 
 fn run_session(
+    passwords: &DirectPasswords,
     initial: &mut Option<direct_writer::Checkpoint>,
     observed_commits: &mut Option<u64>,
 ) -> Result<()> {
-    if required("LAKE_DIRECT_EXPERIMENT")? != "1" {
-        return Err("explicit experiment opt-in required".into());
-    }
     direct_retry::limit()?;
     let address = required("LAKE_DIRECT_ADDRESS")?;
     if !address_is_loopback(&address) {
@@ -279,7 +280,10 @@ fn run_session(
     }
     let database = required("LAKE_DIRECT_DATABASE")?;
     let user = required("LAKE_DIRECT_USER")?;
-    let password = env::var("LAKE_DIRECT_PASSWORD").ok();
+    let DirectPasswords {
+        destination: password,
+        source: source_password,
+    } = passwords;
     let mut max_commits = match env::var("LAKE_DIRECT_MAX_COMMITS") {
         Ok(value) if value == "continuous" => None,
         Ok(value) => Some(value.parse::<u64>()?),
@@ -287,7 +291,6 @@ fn run_session(
         Err(error) => return Err(error.into()),
     };
     let source_user = env::var("LAKE_DIRECT_SOURCE_USER").ok();
-    let source_password = env::var("LAKE_DIRECT_SOURCE_PASSWORD").ok();
     let (replication_user, replication_password) = match source_user.as_deref() {
         Some("") => return Err("source login must be nonempty".into()),
         Some(login) => (login, source_password.as_deref()),
@@ -317,6 +320,8 @@ fn run_session(
     if interval_ms > 60000 || !(1..=32).contains(&max_batch_transactions) {
         return Err("invalid coalescing bounds".into());
     }
+    let managed = env::var("LAKE_PUBLICATION_MODE").as_deref() == Ok("native");
+    let streaming = env::var("LAKE_DIRECT_STREAMING").as_deref() == Ok("1");
     let schema = env::var("LAKE_DIRECT_CONTROL_SCHEMA").unwrap_or_else(|_| "lake_direct".into());
     if schema.is_empty()
         || schema.len() > 63
@@ -324,7 +329,7 @@ fn run_session(
         || !schema
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
-        || (schema != "lake_direct" && env::var("LAKE_DIRECT_STREAMING").as_deref() == Ok("1"))
+        || (schema != "lake_direct" && streaming && !managed)
     {
         return Err("invalid ordinary direct control schema".into());
     }
@@ -332,7 +337,7 @@ fn run_session(
     let mut sink =
         Client::connect_secure(&address, &user, &database, false, password.as_deref(), None)
             .map_err(startup_error)?;
-    if env::var("LAKE_PUBLICATION_MODE").as_deref() == Ok("native") {
+    if managed {
         let generation: i64 = env::var("LAKE_CONFIG_GENERATION")?.parse()?;
         sink.simple_query(&format!(
             "SELECT set_config('lake_replication.native_generation','{generation}',false)"
@@ -422,8 +427,27 @@ fn run_session(
         ))
         .map_err(|error| sink_error(error.into()))?;
     }
-    if env::var("LAKE_DIRECT_STREAMING").as_deref() == Ok("1") {
+    if streaming {
+        let managed_stream = if managed {
+            let owner =
+                direct_stream::owner(&schema, env::var("LAKE_CONFIG_GENERATION")?.parse()?)?;
+            Some(direct_stream::Managed {
+                schema: &schema,
+                owner,
+                control: lake_replication_worker::managed::NativeSpillControl::connect(
+                    &address,
+                    &user,
+                    &database,
+                    password.as_deref(),
+                    None,
+                )
+                .map_err(startup_error)?,
+            })
+        } else {
+            None
+        };
         return direct_stream::run(
+            managed_stream,
             sink,
             source,
             published,

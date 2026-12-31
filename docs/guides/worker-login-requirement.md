@@ -1,11 +1,22 @@
 # Explicit launcher-managed worker login
 
-Launcher-managed workers now require a non-empty `LAKE_DESTINATION_USER`.
-The C launcher no longer injects `LAKE_USER=postgres`. The receiver, publisher,
-initial-sync and supervisor share one managed-identity check. Missing, empty or
-whitespace-only identities fail before a destination connection or child-worker
-startup; an explicit blank environment value does not fall back to a valid file.
-The standalone CLI's legacy username fallback remains unchanged.
+Launcher-managed workers require an explicit destination login. A fresh
+development installation can obtain the native worker login and password from
+SQL-managed credentials when a trusted database administrator registers a local
+native subscription without `lake_credential_file`. That workflow uses
+`lake_native_worker` and `lake_replication.set_native_worker_credentials`, and
+the launcher delivers the login over a private pipe. See the
+[database administrator workflow](managed-direct.md#database-administrator-workflow).
+
+## File-based configuration
+
+Journaled subscriptions, file-based native subscriptions and the restricted
+native operator workflow require a non-empty `LAKE_DESTINATION_USER` in their
+credential configuration. The receiver, publisher, initial-sync worker and
+supervisor share the managed identity check. Missing, empty or whitespace-only
+identities fail before a destination connection or child-worker startup. An
+explicit blank environment value also fails. The standalone CLI retains its
+legacy username fallback.
 
 Configure a private regular file owned by the PostgreSQL operating-system user
 with mode `0600`, for example:
@@ -20,23 +31,21 @@ LAKE_DESTINATION_TLS_MODE=disable
 verified TLS settings for remote destinations. Passwordless authentication still
 requires the username: omit the password entry when it is not needed. Select
 the file globally with `lake_replication.credential_file` or per subscription
-with `lake_credential_file`.
+with `lake_credential_file`. A restricted native operator's resolved file path
+must match its provider binding. [Restricted operator workflow](managed-direct.md#restricted-operator-workflow)
 
-Before replacing existing worker binaries, disable subscriptions, configure an
-explicit destination login, then follow the coordinated backup and stopped-server
-[upgrade procedure](upgrade-and-rollback.md). This is a binary/configuration
-change with no new SQL migration. Correct an invalid file and reapply the
-subscription's credential-file setting or disable/enable it to reload it.
+After correcting an invalid file, disable and enable the subscription to reload
+it. An installation administrator can also reapply the subscription's
+credential-file setting. Before replacing worker binaries, follow the
+coordinated backup and stopped-server [upgrade procedure](upgrade-and-rollback.md).
 
-Selecting a username does not create a role or grant permissions.
-`lake_replication_worker` alone grants access to protected credential getters;
-it is not a qualified complete runtime-grant recipe. A subsequent [runtime grant recipe](worker-runtime-grants.md) qualifies a fresh
-non-superuser login in a dedicated schema. Its separate evidence does not alter
-this login-selection test. Per-subscription authorization, staging/journal
-access, retention and aggregate resource controls remain open in the
-[security follow-up](../roadmap/security.md).
+Use the [runtime grant recipe](worker-runtime-grants.md) to provision a fresh
+non-superuser login and dedicated schema. For journaled subscriptions, set
+`lake_journal_worker` to the configured login so it can use the credential
+getters. Staging and journal access, retention, and aggregate resource controls
+remain in the [security follow-up](../roadmap/security.md).
 
-## Validation
+## File-based validation
 
 [Structured evidence](../evidence/2026-11-13-worker-login-requirement.json) records
 the exact locally built ARM64 archive, runtime source hashes, raw result paths,

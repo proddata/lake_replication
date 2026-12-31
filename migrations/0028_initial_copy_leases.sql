@@ -88,6 +88,14 @@ BEGIN
   USING(subscription_id,remote_relation_id,relation_schema_version) WHERE c.row_span @> r.row_ordinal) THEN
   RAISE EXCEPTION 'initial-copy storage is orphaned or overlapping' USING ERRCODE='23514';
  END IF;
+ -- The ownership registry is installed by the later beta.5 migrations.
+ IF EXISTS (SELECT FROM lake_replication.relations m
+   LEFT JOIN lake_replication.journal_target_ownership c
+    ON c.target_oid=m.destination_relation AND c.subscription_id=m.subscription_id
+       AND c.remote_relation_id=m.remote_relation_id
+   WHERE m.destination_relation IS NOT NULL AND c.target_oid IS NULL) THEN
+  RAISE EXCEPTION 'journal target ownership is incomplete or inconsistent' USING ERRCODE='23514';
+ END IF;
 END $$;
 REVOKE ALL ON FUNCTION lake_replication.validate_runtime_state() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION lake_replication.validate_runtime_state() TO lake_replication_admin;

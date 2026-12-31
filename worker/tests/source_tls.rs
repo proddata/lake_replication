@@ -6,6 +6,7 @@ use lake_replication_worker::wire::{Client, TlsConfig};
 #[ignore = "requires the disposable TLS fixture"]
 fn managed_workers_use_connection_policy_despite_environment_overrides() {
     let address = std::env::var("LAKE_SQL_TEST_ADDRESS").unwrap();
+    let worker = std::env::var("LAKE_SQL_TEST_USER").unwrap();
     let subscription = std::env::var("LAKE_SUBSCRIPTION_ID")
         .unwrap()
         .parse()
@@ -15,7 +16,7 @@ fn managed_workers_use_connection_policy_despite_environment_overrides() {
         .load_subscription_source_credentials(
             subscription,
             &address,
-            "postgres",
+            &worker,
             "postgres",
             None,
             None,

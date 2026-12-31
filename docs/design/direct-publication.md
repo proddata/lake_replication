@@ -13,6 +13,11 @@ The goal is to mirror ordinary PostgreSQL tables into pg_lake Iceberg tables. A 
 | Replay before publication | Durable journal plus source continuity checks | Retained source WAL; streamed spill is disposable and never authorizes acknowledgement |
 | Outage trade-off | Capture and publication can progress independently within journal/retention limits | Slow or unavailable final storage retains source WAL and increases replay/backlog pressure |
 
+Managed journal destination sessions promote an inherited
+`synchronous_commit=off` to `on` before any journal work. This keeps source
+feedback behind a locally flushed journal commit. Other commit settings
+are preserved. The application chooses the durability of its own writes.
+
 Direct publication still has a worker, small PostgreSQL control/checkpoint state, native metadata writes and temporary/spill files. Removing the durable bulk journal does not remove native Iceberg write, conversion, catalog or maintenance costs.
 
 For a proposed multi-node deployment, see the [Patroni failover plan](../roadmap/patroni.md). It covers leader-only publication, logical slot continuity and fencing across nodes. The current standalone results do not qualify automatic takeover.
@@ -29,7 +34,7 @@ The [asynchronous publication investigation](../roadmap/async-publication.md) pr
 
 The intended product path includes consistent initial copy followed by continuous INSERT/UPDATE/DELETE, key changes and TRUNCATE; bounded atomic handling of large/streamed transactions; safe restart/replay and unknown-COMMIT reconciliation; explicit ownership and credentials; subscription lifecycle and health/lag/pressure reporting; guarded schema changes; and documented retention, rebuild and resource limits. These are requirements to qualify, not a claim of parity with the packaged pipeline today.
 
-Managed direct has bounded snapshot bootstrap, coalesced publication, atomic publication receipts, retry and history-loss fencing, and subscription-scoped identity and resource admission. The bounded copy binds the live source guard and temporary exporter to its reservation. The private copier replacement and Iceberg activation fixtures cover separate parts of resumable copy. General DDL, managed streaming, large resumable snapshots and broader failover and soak qualification remain open. [Managed direct roadmap](../roadmap/native-direct.md)
+Managed direct has bounded snapshot bootstrap, coalesced publication, atomic publication receipts, retry and history-loss fencing, and subscription-scoped identity and resource admission. The bounded copy binds the live source guard and temporary exporter to its reservation. Private installed fixtures cover copier replacement through Iceberg activation and [ordered streamed publication with replay](../qualification/m4-development.md#private-managed-streaming-follow-up). The supervisor defaults to non-streamed capture. The development bundle provides [administrator opt-in and trusted spill provisioning](native-streaming-spill.md#configuration-and-provisioning). General DDL, large resumable snapshots and broader storage, failover and soak qualification remain open. [Managed direct roadmap](../roadmap/native-direct.md)
 
 ## Read the implementation and evidence
 

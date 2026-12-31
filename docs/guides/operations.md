@@ -17,10 +17,9 @@ setting to reload it. The launcher no longer supplies `LAKE_USER=postgres`.
 
 Selecting a login grants no privileges. Use the shipped `WORKER_GRANTS.sql`
 and [runtime grant guide](worker-runtime-grants.md) for a fresh non-superuser
-login and dedicated schema. Per-subscription credential isolation remains open;
-`lake_replication_worker` is currently trusted across subscriptions for the
-protected credential getters. Standalone CLI workers retain their legacy
-username fallback.
+login and dedicated schema. Set `lake_journal_worker` to the same login on each
+journaled subscription. Follow the [reassignment procedure](worker-runtime-grants.md#reassign-or-revoke-a-journaled-worker)
+when changing it. Standalone CLI workers retain their legacy username fallback.
 
 ## Subscription status
 
@@ -219,6 +218,50 @@ those fences cannot drain. Re-enabling advances the generation so obsolete
 workers cannot resume mutations. Receiver cycle counters advance when a receiver
 starts; publisher counters report completed invocations on supervisor heartbeats,
 including while a receiver stays connected.
+
+## Journal and staging retention
+
+Run the bundle's read-only report with `psql` against the destination as a DBA
+with existing access to the journal and staging tables. The
+`lake_replication_admin` role alone lacks that access. Run from the extracted
+bundle and omit `-v subscription_id=7` to inspect all journaled subscriptions,
+including stopped ones:
+
+```sh
+psql -X -x --dbname analytics -v subscription_id=7 --file JOURNAL_RETENTION.sql
+```
+
+The report counts retained live rows and returns the oldest age in each category
+at one SQL snapshot. A blank age means the corresponding timestamp is absent.
+Initial-copy row counts include both legacy rows and rows packed in chunks.
+These queries scan stored records without returning application payloads. Use
+the subscription filter when investigating a large backlog.
+
+| Destination copy | Retention and recovery |
+| --- | --- |
+| Published journal transactions, changes and batches | Maintenance runs on service cycles, with a default five-minute interval after a successful run, and defaults to deleting at most 1,000 transactions and 1,000 batches per run. Transactions must have been published at or before the retention cutoff, which defaults to one day ago. Their end LSN must be at or below both the published and acknowledged checkpoints. Changes cascade with transaction deletion. A batch also needs to have no remaining transaction references. The report's eligible transaction count applies the current policy and checkpoint boundary before scheduling and per-run limits. |
+| Staged or publishing journal transactions | Maintenance keeps pending transactions regardless of age, including data already acknowledged to the source. Use the journal lag and oldest unpublished age to investigate a stalled publisher. Preserve these rows for replay. |
+| Incomplete initial copies | Staged rows can remain after a stop or failure. A managed retry acquires the subscription's initial-sync lock and checks that all four checkpoints are still zero and the subscription has not begun streaming before discarding the incomplete copy and acquiring a fresh snapshot. Age alone cannot determine whether a copy is active or safe to discard. |
+| Completed initial copies | The copy rows can remain in the backing stores after cutover. Published-journal maintenance does not clean these stores. Dropping the subscription through the managed lifecycle removes its initial-copy state and staging rows. |
+| Incomplete streamed transactions | Segments can remain after an interruption, and journal maintenance has no age-based sweep for them. Successful admission of the completed transaction and stream abort remove that stream. A replayed first segment replaces the existing stream for the same XID. |
+
+Stopping a subscription preserves its state for recovery. A successful managed
+drop removes the live journal, initial-copy and streamed records for that
+subscription. The Iceberg mirror and its storage lifecycle remain under the
+operator's control. A DBA can change the published-journal policy with
+`lake_replication.configure_journal_maintenance(subscription_id, enabled,
+retention_interval, cleanup_interval, max_transactions_per_run)`.
+
+The report counts live destination PostgreSQL rows. Deleted data can persist in
+MVCC storage, PostgreSQL WAL and WAL archives, and in physical backups taken
+before deletion. Logical dumps of extension configuration can include journal
+payloads and both initial-copy stores, plus streamed rows from incomplete
+transactions. Treat those dumps, backups and archives as application data.
+Worker logs can include error details. Set access and expiry policies for these
+copies and logs, accounting for restore objectives and replay requirements.
+Inspect retained state after restore and verify source slot continuity before
+re-enabling replication. See the
+[backup and restore procedure](upgrade-and-rollback.md).
 
 ## Suggested alerts
 

@@ -1,7 +1,7 @@
 -- Disposable fixture loaded by the installation administrator. The installed
 -- registration stays disabled, with no public or worker entry point here.
 CREATE TABLE __copy__.iceberg_stage (
-    attempt text PRIMARY KEY REFERENCES __copy__.activation,
+    attempt text PRIMARY KEY REFERENCES __copy__.keeper,
     target_oid oid NOT NULL
 );
 
@@ -11,21 +11,32 @@ CREATE TABLE __copy__.iceberg_activation (
     generation bigint NOT NULL,
     consistent_lsn pg_lsn NOT NULL,
     target_oid oid NOT NULL,
-    row_count int NOT NULL,
+    row_count bigint NOT NULL,
     chunk_count int NOT NULL
 );
 
-CREATE FUNCTION __copy__.stage_iceberg(p_attempt text,p_generation bigint)
+CREATE FUNCTION __copy__.create_iceberg_stage(p_attempt text,p_generation bigint)
 RETURNS boolean LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
-    -- Reuse exact witness and chunk coverage validation before committing
-    -- the private Iceberg data. The heap receipt alone cannot expose it.
-    IF NOT __copy__.activate_heap(p_attempt,p_generation) THEN RETURN false; END IF;
+    IF NOT __copy__.check_attempt(p_attempt,p_generation) THEN RETURN false; END IF;
     CREATE TABLE __copy__.source_rows_staged (id bigint NOT NULL,note text NOT NULL)
     USING iceberg WITH (catalog='postgres');
-    INSERT INTO __copy__.source_rows_staged SELECT id,note FROM __copy__.mirror;
     INSERT INTO __copy__.iceberg_stage VALUES (p_attempt,'__copy__.source_rows_staged'::regclass::oid);
     RETURN true;
+END $$;
+
+-- The same chunk receipt transaction writes the actual staged Iceberg OID.
+CREATE OR REPLACE FUNCTION __copy__.insert_staged_rows(p_attempt text,p_rows jsonb)
+RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM __copy__.iceberg_stage
+                   WHERE attempt=p_attempt AND target_oid=to_regclass('__copy__.source_rows_staged')) THEN
+        RAISE EXCEPTION 'private Iceberg staging identity changed' USING ERRCODE='55000';
+    END IF;
+    IF jsonb_array_length(p_rows)>0 THEN
+        INSERT INTO __copy__.source_rows_staged (id,note)
+            SELECT id,note FROM jsonb_to_recordset(p_rows) AS r(id bigint,note text);
+    END IF;
 END $$;
 
 CREATE FUNCTION __copy__.activate_iceberg(p_attempt text,p_generation bigint)
@@ -33,9 +44,7 @@ RETURNS boolean LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
 DECLARE
     reserved lake_replication.native_registration%ROWTYPE;
     sub_id bigint;
-    target oid;
-    expected jsonb;
-    observed jsonb;
+    stage __copy__.sealed_stage%ROWTYPE;
 BEGIN
     SELECT subscription_id INTO STRICT sub_id FROM lake_replication.subscriptions
     WHERE subscription_name='__slot__';
@@ -60,28 +69,33 @@ BEGIN
     IF EXISTS (SELECT FROM __copy__.iceberg_activation WHERE attempt=p_attempt) THEN
         RAISE EXCEPTION 'Iceberg activation already has a receipt' USING ERRCODE='55000';
     END IF;
-    IF NOT __copy__.check_attempt(p_attempt,p_generation) THEN RETURN false; END IF;
-    SELECT target_oid INTO STRICT target FROM __copy__.iceberg_stage WHERE attempt=p_attempt FOR UPDATE;
-    IF target IS DISTINCT FROM to_regclass('__copy__.source_rows_staged')::oid THEN
+    stage := __copy__.assert_sealed_stage(p_attempt,p_generation);
+    IF stage.attempt IS NULL THEN RETURN false; END IF;
+    IF stage.verified_chunks<>stage.final_chunk_count OR stage.verified_key IS DISTINCT FROM stage.final_key
+       OR NOT EXISTS (SELECT FROM __copy__.verification_receipts v
+                      WHERE v.attempt=p_attempt AND v.stage_oid=stage.stage_oid
+                        AND v.chunk=stage.final_chunk_count-1 AND v.terminal) THEN
+        RAISE EXCEPTION 'snapshot verification is incomplete' USING ERRCODE='55000';
+    END IF;
+    IF NOT EXISTS (SELECT FROM __copy__.iceberg_stage WHERE attempt=p_attempt AND target_oid=stage.stage_oid)
+       OR to_regclass('__copy__.source_rows_staged')::oid IS DISTINCT FROM stage.stage_oid THEN
         RAISE EXCEPTION 'private Iceberg staging identity changed' USING ERRCODE='55000';
     END IF;
-    SELECT rows INTO STRICT expected FROM __copy__.witness WHERE attempt=p_attempt;
-    SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY id),'[]'::jsonb) INTO observed
-    FROM (SELECT id,note FROM __copy__.source_rows_staged ORDER BY id LIMIT 33) s;
-    IF observed IS DISTINCT FROM expected THEN
-        RAISE EXCEPTION 'private Iceberg rows differ from the snapshot witness' USING ERRCODE='55000';
-    END IF;
-    IF NOT lake_replication.lock_insert_group_targets(ARRAY[target::regclass]) THEN
+
+    -- Drop the write fence as part of cutover. A failed cutover restores it,
+    -- and its removal remains invisible until the qualified mirror commits.
+    DROP TRIGGER frozen_snapshot ON __copy__.source_rows_staged;
+    IF NOT lake_replication.lock_insert_group_targets(ARRAY[stage.stage_oid::regclass]) THEN
         RAISE EXCEPTION 'private target is outside the local Iceberg contract' USING ERRCODE='55000';
     END IF;
 
     ALTER FOREIGN TABLE __copy__.source_rows_staged SET SCHEMA __target__;
     ALTER FOREIGN TABLE __target__.source_rows_staged RENAME TO source_rows;
-    PERFORM lake_replication.bind_native_targets(sub_id,ARRAY[target]);
+    PERFORM lake_replication.bind_native_targets(sub_id,ARRAY[stage.stage_oid]);
     GRANT SELECT ON __target__.source_rows TO __reader__;
     INSERT INTO __copy__.iceberg_activation
-        SELECT attempt,sub_id,generation,consistent_lsn,target,row_count,chunk_count
-        FROM __copy__.activation WHERE attempt=p_attempt;
+        SELECT attempt,sub_id,generation,consistent_lsn,stage.stage_oid,stage.verified_rows,stage.final_chunk_count
+        FROM __copy__.keeper WHERE attempt=p_attempt;
     RETURN true;
 END $$;
 

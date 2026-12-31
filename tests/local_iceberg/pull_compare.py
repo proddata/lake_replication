@@ -41,7 +41,7 @@ class ComparisonProbe(LocalBenchmark):
         self.sql(f"""CREATE SUBSCRIPTION local_iceberg CONNECTION
             'host={host} port=5432 dbname=capture user=local_source sslmode=disable'
             PUBLICATION local_iceberg_pub WITH(lake_target='iceberg', lake_publication_mode = 'journaled',lake_target_schema='iceberg_mirror',
-            lake_credential_file='/tmp/local-iceberg.env')""")
+            lake_journal_worker='local_worker', lake_credential_file='/tmp/local-iceberg.env')""")
 
     def resources(self):
         values=super().resources()
