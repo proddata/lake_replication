@@ -4,9 +4,24 @@ Use this guide for a fresh installation on one PostgreSQL 18 primary and one dat
 
 ## Install
 
-Build the bundle with `make install-bundle` or unpack the signed candidate archive. Verify its checksum and recorded source revision. Install PostgreSQL 18, the pinned pg_lake runtime with pgduck and the local catalog prerequisite, and configure object storage. The bundle includes the prerequisite instructions and source under `PG_LAKE_PREREQUISITE/`. Check the installed marker's revision, patch identity, and both library hashes before using mirror readers. Install the extension and worker files together with `./install.sh --verify-profile default` for v2 or `./install.sh --verify-profile ordered-projection` for the ordered pilot. These checks require Python 3. [Local catalog prerequisite](../../deploy/pg_lake/README.md)
+Build the bundle with `make install-bundle` or unpack the signed candidate archive. Verify its checksum and recorded source revision. Install PostgreSQL 18, the pinned pg_lake runtime with pgduck and the local catalog prerequisite, and configure object storage. The bundle includes the prerequisite instructions and source under `PG_LAKE_PREREQUISITE/`. For the patched profiles, check the installed marker's revision, patch identity, and both library hashes before using mirror readers. Install the extension and worker files together with `./install.sh --verify-profile default` for v2 or `./install.sh --verify-profile ordered-projection` for the ordered pilot. These checks require Python 3. [Local catalog prerequisite](../../deploy/pg_lake/README.md)
 
 Configure `wal_level=logical`, include `pg_extension_base` in `shared_preload_libraries`, and allow enough sender, slot and background worker capacity for the configured subscriptions. Restart PostgreSQL before running the database commands. Earlier development installations require a fresh database and fresh mirrors. The pilot archive contains one extension installation SQL file.
+
+### Stock pg_lake development option
+
+For a fresh development instance with unpatched pg_lake 3.6, pgduck and the local catalog, select `./install.sh --verify-profile stock` instead. It checks module files and rejects a patchset marker. Verify the runtime build independently. This option carries no READ COMMITTED reader guarantee or pilot qualification.
+
+After registration and bootstrap, use a dedicated login with schema USAGE and SELECT on the mirror. As an administrator allowed to change that login's database defaults, run the first command. Then connect directly as the reader to the same database for the second. Replace the example service names and mirror identifiers. Use password files for both connections.
+
+~~~sh
+psql -X 'service=lake_admin' -v configure=on -v reader_login=stock_reader \
+  -v mirror_schema=iceberg_mirror -v mirror_table=orders -v timeout_seconds=60 -f STOCK_READER.sql
+psql -X 'service=lake_reader' -v reader_login=stock_reader \
+  -v mirror_schema=iceberg_mirror -v mirror_table=orders -v timeout_seconds=60 -f STOCK_READER.sql
+~~~
+
+The script checks the named mirror and changes only database-specific login defaults. It leaves passwords and grants untouched. Verify each mirror separately. Recycle existing connections. Defaults can be overridden, so restrict access independently and begin every pooled read with `BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY`. Bound the entire transaction including idle time. Check that orphan file retention exceeds this lifetime with a safety margin using `python3 check-native.py --max-reader-seconds 90` as the monitoring administrator. See `NATIVE_PRESSURE.md` in the bundle.
 
 ## Register and verify
 
@@ -255,7 +270,7 @@ CREATE SUBSCRIPTION orders_to_iceberg
         lake_native_worker='orders_worker',
         lake_credential_file='/etc/lake_replication/orders.env');
 
-SELECT subscription_name, publication_strategy, service_state, slot_health,
+SELECT subscription_name, publication_strategy, schema_evolution, service_state, slot_health,
        published_lsn, replay_floor, confirmed_flush_lsn, recovery_action
 FROM lake_replication.native_subscription_status;
 ~~~
@@ -263,6 +278,60 @@ FROM lake_replication.native_subscription_status;
 The omitted publication mode selects native direct. A native registration requires a dedicated worker login without superuser, replication or journal-worker role membership. The controller owns slot creation and reserves the target schema. Ordered publication is the initial strategy, with a one-second collection window and a 32-commit cap. Grouped publication requires a stopped subscription, an explicit call to `lake_replication.set_native_publication_strategy(subscription_id, 'grouped')`, and an eligible table shape. Remote sources use `lake_publication_mode='journaled'` and the journal worker procedure. Ordinary PostgreSQL subscriptions omit `lake_target`.
 
 Verify the initial copy and one application commit at a quiet source boundary. Compare source and mirror rows in both directions with `EXCEPT ALL`. Confirm that the native receipt, replay floor and confirmed flush agree once drained. An unavailable object store can hold outstanding changes in source WAL. Configure [native pressure alerts and snapshot admission](native-pressure.md) and monitor free space on the filesystem that actually holds `pg_wal`.
+
+## Add nullable columns in development
+
+Fresh native subscriptions default to `lake_schema_evolution='strict'`.
+To try automatic additions, include `lake_schema_evolution='additive'` in
+the `WITH` options of the original `CREATE SUBSCRIPTION`. The policy is fixed
+at creation and requires ordered native publication. Wait for initial copy
+and CDC activation before changing the source.
+
+Run the migration as the source table owner at `READ COMMITTED`. For example,
+with the orders subscription above, use
+
+~~~sql
+ALTER TABLE public.orders ADD COLUMN delivery_country text;
+SELECT delivery_country FROM orders_mirror.orders LIMIT 1;
+~~~
+
+The mirror column appears at DDL commit. Existing rows read as null.
+New values arrive through normal CDC. The administrator can verify the policy
+in `lake_replication.native_subscription_status.schema_evolution`.
+
+Append nullable columns at the end of the table. Use the ordinary type
+collation and omit defaults, constraints, identity and generated expressions.
+The [local typed tests](../qualification/m4-development.md#typed-additions-and-streamed-replay)
+cover the following built-in types.
+
+| Family | Types |
+| --- | --- |
+| Integers and boolean | `smallint`, `integer`, `bigint`, `boolean` |
+| Other numbers | `real`, `double precision`, `numeric(p,s)` with precision 1–38 and scale 0–p |
+| Strings and binary | `text`, `varchar(n)`, `char(n)`, `bytea` |
+| Time | `date`, `timestamp`, `timestamptz` |
+| Other | `uuid`, `jsonb` |
+
+PostgreSQL lengths, precision and scale carry over to the mirror columns.
+Unconstrained `numeric`, `json`, arrays and custom types are outside this
+subset. Keep the source and mirror otherwise unchanged.
+
+**The migration now depends on the mirror.** PostgreSQL locks both tables
+and updates the mirror even when replication is disabled. Mirror DDL errors
+or unsupported changes such as dropping a column can abort the source
+migration. A rollback discards the mirror change too. Set a migration
+`lock_timeout` appropriate for the application. A long-running mirror
+reader can delay both the migration and source writes waiting behind it.
+If storage fails during the migration, restore service and inspect
+[both schemas](#inspect-frozen-schema-drift) before retrying.
+[Lock and outage tests](../qualification/schema-contention.md) cover
+a paused subscription. With active publication, the worker locks all mapped
+source tables for schema checks. A migration on one can delay publication of
+changes to another. Lock tables in the same order across migrations. On
+SQLSTATE `40P01`, roll back and retry the complete transaction in that order.
+[Active migration results](../qualification/schema-contention.md#cross-table-appends-with-active-cdc)
+cover two tables. Test migration scripts on a disposable database first. Keep the pilot on strict mode and rebuild
+for incompatible changes.
 
 ## Configure readers
 
@@ -277,6 +346,48 @@ ALTER ROLE orders_reader IN DATABASE application SET lake_direct.statement_snaps
 ~~~
 
 Keep this setting scoped to that reader login and database. The qualification checks concurrent cross-table reads under READ COMMITTED. Verify the runtime marker in addition to the session setting. A setting displayed by PostgreSQL alone does not identify the native library it loaded.
+
+### Testing readers on stock pg_lake
+
+The [stock publisher test](../qualification/stock-pg-lake.md) passed on a
+local catalog. The [reader test](../qualification/stock-reader.md) found
+mixed versions within one `READ COMMITTED` statement when scans took
+separate snapshots. For local experiments that need a consistent view across
+mirrors, keep the query in a short transaction on one connection.
+
+~~~sql
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT * FROM orders_mirror.orders LIMIT 10;
+COMMIT;
+~~~
+
+End the transaction before polling for newer data. For a dedicated login
+you can set initial defaults for new PostgreSQL sessions.
+
+~~~sql
+ALTER ROLE orders_reader IN DATABASE application
+  SET default_transaction_isolation = 'repeatable read';
+ALTER ROLE orders_reader IN DATABASE application
+  SET default_transaction_read_only = on;
+~~~
+
+Recycle existing pool connections after changing defaults. In transaction
+pools, keep the explicit `BEGIN` above on every checkout. A returning
+PgBouncer client can restore its own settings after a server reset.
+[Pool test](../qualification/stock-reader.md#transaction-pooling)
+
+**Retain old files longer than reader transactions.** A PostgreSQL snapshot
+can still refer to files that Iceberg has queued for deletion. On PostgreSQL
+18, set `transaction_timeout` for the reader role to a finite application
+limit that includes idle time. Give cleanup a longer retention period with
+a safety margin. Check the maintenance session before manual cleanup using
+the [retention check](../../deploy/pg_lake/README.md#check-reader-retention).
+Keep automatic maintenance and object-store lifecycle policies aligned.
+Zero orphan retention caused [HTTP 404 during reads](../qualification/stock-expiry.md)
+even though publication was healthy.
+
+The qualified
+`READ COMMITTED` profile still requires the statement snapshot patch.
 
 ## Switch application readers and roll back
 
@@ -383,6 +494,13 @@ When the rollback window closes, confirm all pooled sessions have left the retir
 The [installed rehearsal](../qualification/native-direct-default-53a21f7.md#reader-cutover-and-rollback-rehearsal) covered both quiet-boundary switches, fresh authenticated reader sessions, retained slot positions and subscription cleanup. It verified that existing sessions kept their previous route. Rehearse the actual application's routing, pool recycling and smoke tests in the target deployment.
 
 ## Recover the subscription
+
+After a PostgreSQL crash, `confirmed_flush_lsn` can return to an older
+persisted slot position. Check `slot_health`, `restart_lsn`, `replay_floor`
+and `published_lsn` together. If the slot still retains the required WAL,
+let the worker reconcile with the durable receipt. Avoid manually advancing
+the slot. Verify exact rows and convergence once the backlog drains.
+[Recovery evidence](../qualification/managed-recovery.md#slot-feedback-after-crash-recovery)
 
 - After a transient storage outage, restore the dependency and watch durable progress resume. Once retries are exhausted, confirm the slot still retains the required history before disabling and enabling the subscription to start a fresh worker generation.
 - If history is missing or invalidated, record the diagnosis and use [explicit rebuild](native-pressure.md#rebuild-after-history-loss). Verify the replacement in a fresh schema before moving readers. Keep the old mirror until the cutover succeeds.

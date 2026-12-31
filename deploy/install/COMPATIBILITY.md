@@ -28,14 +28,19 @@ the uncommitted Dockerfile optimization. See the
 for exact archive hashes, prerequisite/library identities and scope. Changed
 release archives require fresh evidence.
 
-The current runtime prerequisite applies the repository-maintained
+The patched candidate runtime prerequisite applies the repository-maintained
 `lake-replication-local-catalog-v2` patchset to the pinned upstream source.
 It combines manifest cleanup and a statement-snapshot setting for configured
 mirror reader sessions. Qualify the actual archive and installed runtime before
 publishing the release. The marker at
 `$(pg_config --sharedir)/pg_lake/lake-replication-patchset.json` records the exact
 upstream revision, patchset and both library checksums. The worker installer
-does not apply this prerequisite or enforce its revision; deploy it separately.
+checks these identities when you select the corresponding patched profile.
+Deploy pg_lake separately.
+
+The stock profile is for development with pg_lake 3.6 and bounded, read-only
+repeatable-read transactions. It checks installed prerequisites only. It
+provides no patch identity, READ COMMITTED guarantee or release qualification.
 
 REST-catalog destinations, PostgreSQL 16/17/19, online static-to-base handoff,
 automatic physical takeover, distributed fencing and legacy development-schema updates remain

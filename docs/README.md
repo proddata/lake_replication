@@ -6,6 +6,7 @@
 | --- | --- |
 | Mirror tables on one PostgreSQL instance | [Managed direct setup](guides/managed-direct.md) |
 | Install the packaged beta | [Installer guide](../deploy/install/README.md) and [compatibility contract](../deploy/install/COMPATIBILITY.md) |
+| Test stock pg_lake 3.6 in development | [Reader setup](guides/managed-direct.md#stock-pg_lake-development-option), [live monitoring](guides/native-pressure.md#long-running-reader-transactions) and [recovery evidence](qualification/stock-development.md#recovery-and-live-reader-monitoring) |
 | Understand journaled versus direct publication | [Publication contracts](design/direct-publication.md) |
 | Operate, monitor or recover a subscription | [Operations](guides/operations.md) and [upgrade/rollback](guides/upgrade-and-rollback.md) |
 | Find what to implement next | [Active plans and task lists](roadmap/README.md) |

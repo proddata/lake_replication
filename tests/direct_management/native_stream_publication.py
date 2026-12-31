@@ -50,7 +50,8 @@ def exercise(connection):
         CREATE TABLE lake_replication.native_registration (
             subscription_id bigint PRIMARY KEY, worker_oid oid NOT NULL, slot_name name NOT NULL,
             publication name NOT NULL, system_identifier numeric(20,0) NOT NULL, database_oid oid NOT NULL,
-            timeline bigint NOT NULL, publication_strategy text NOT NULL, snapshot_mode text DEFAULT 'bounded'
+            timeline bigint NOT NULL, publication_strategy text NOT NULL, snapshot_mode text DEFAULT 'bounded',
+            schema_evolution text DEFAULT 'strict'
         );
         INSERT INTO lake_replication.native_registration
         SELECT 1, '{worker}'::regrole, 'slot', 'pub', (pg_control_system()).system_identifier,

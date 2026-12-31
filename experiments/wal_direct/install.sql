@@ -58,6 +58,11 @@ DECLARE
 BEGIN
  IF jsonb_typeof(p_changes) IS DISTINCT FROM 'array' OR jsonb_array_length(p_changes)>4096
     OR octet_length(p_changes::text)>8388608 THEN RAISE EXCEPTION 'invalid or oversized payload chunk'; END IF;
+    -- Pin source shapes against concurrent DDL before checking them.
+    FOR v_mapping IN SELECT * FROM lake_direct.mapping ORDER BY source_relation::oid LOOP
+        EXECUTE format('LOCK TABLE ONLY %s IN ACCESS SHARE MODE',v_mapping.source_relation);
+    END LOOP;
+    -- Source DDL can also alter a bound mirror. Take locks in the same order.
     -- Existing native guard locks pg_lake foreign targets (SQL LOCK TABLE
     -- cannot lock a foreign table), and restricts them to qualified local-catalog
     -- scalar targets without defaults/triggers/rules/checks.
@@ -65,9 +70,7 @@ BEGIN
         (SELECT array_agg(destination_relation) FROM lake_direct.mapping)) THEN
         RAISE EXCEPTION 'direct prototype target is outside the qualified subset';
     END IF;
-    -- Pin source shapes against concurrent DDL before checking them.
     FOR v_mapping IN SELECT * FROM lake_direct.mapping ORDER BY source_relation::oid LOOP
-        EXECUTE format('LOCK TABLE %s IN ACCESS SHARE MODE',v_mapping.source_relation);
         IF lake_direct.shape(v_mapping.source_relation) IS DISTINCT FROM v_mapping.source_shape
            OR lake_direct.shape(v_mapping.destination_relation) IS DISTINCT FROM v_mapping.destination_shape THEN
             RAISE EXCEPTION 'frozen schema changed';

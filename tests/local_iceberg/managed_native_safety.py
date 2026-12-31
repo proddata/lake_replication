@@ -15,8 +15,29 @@ class Safety(ManagedNative):
             "SELECT generation FROM lake_replication.native_registration WHERE slot_name='managed_native'"))
         self.subscription = int(self.value(
             "SELECT subscription_id FROM lake_replication.native_registration WHERE slot_name='managed_native'"))
+        self.schema_evolution_selection()
         super().stop_and_verify()
         self.stale()
+
+    def schema_evolution_selection(self):
+        self.check('omitted schema evolution policy selects strict', self.value(f'''
+            SELECT schema_evolution FROM lake_replication.native_registration
+            WHERE subscription_id={self.subscription}'''), 'strict')
+        create = ("CREATE SUBSCRIPTION invalid_schema_evolution CONNECTION 'unused' "
+                  "PUBLICATION managed_native_pub WITH (lake_target='iceberg', ")
+        for options, message in (
+            ("lake_schema_evolution='invalid'", "lake_schema_evolution must be 'strict' or 'additive'"),
+            ("lake_schema_evolution='strict', lake_schema_evolution='additive'", 'may be specified only once'),
+            ("lake_publication_mode='journaled', lake_schema_evolution='strict'", 'requires native publication mode'),
+            ("lake_publication_mode='journaled', lake_schema_evolution='additive'", 'requires native publication mode'),
+        ):
+            self.denied('reject schema evolution options ' + options, create + options + ')', message)
+        self.denied('schema evolution selection requires subscription creation',
+                    f'SELECT lake_replication.select_native_additive_schema_evolution({self.subscription})',
+                    'requires CREATE SUBSCRIPTION')
+        self.denied('schema evolution policy cannot be altered',
+                    "ALTER SUBSCRIPTION managed_native SET (lake_schema_evolution='additive')",
+                    'ALTER SUBSCRIPTION SET only supports')
 
     def stale(self):
         self.denied('obsolete generation cannot publish',

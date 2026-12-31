@@ -3,6 +3,8 @@ BEGIN;
 ALTER TABLE lake_replication.native_registration ADD COLUMN control_namespace oid;
 ALTER TABLE lake_replication.native_registration ADD COLUMN snapshot_mode text
     NOT NULL DEFAULT 'bounded' CHECK (snapshot_mode IN ('bounded','resumable'));
+ALTER TABLE lake_replication.native_registration ADD COLUMN schema_evolution text
+    NOT NULL DEFAULT 'strict' CHECK (schema_evolution IN ('strict','additive'));
 
 -- The operator can invoke bound native lifecycle commands without inheriting
 -- database-wide administrator access to source credentials.
@@ -265,6 +267,24 @@ REVOKE ALL ON FUNCTION lake_replication.register_delegated_native(name,name,name
 GRANT EXECUTE ON FUNCTION lake_replication.register_delegated_native(name,name,name,name,name,name,text,text,numeric,oid,bigint,text)
     TO lake_replication_admin,lake_replication_native_operator;
 
+CREATE FUNCTION lake_replication.select_native_additive_schema_evolution(p_id bigint)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+    IF lake_replication.native_admin_action() IS DISTINCT FROM 'schema_evolution' THEN
+        RAISE EXCEPTION 'native schema evolution selection requires CREATE SUBSCRIPTION' USING ERRCODE='42501';
+    END IF;
+    UPDATE lake_replication.native_registration
+    SET schema_evolution='additive'
+    WHERE subscription_id=p_id AND operator_oid=session_user::regrole::oid
+      AND slot_state='pending' AND control_namespace IS NULL AND schema_evolution='strict';
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'native schema evolution selection requires a fresh registration' USING ERRCODE='55000';
+    END IF;
+END $$;
+REVOKE ALL ON FUNCTION lake_replication.select_native_additive_schema_evolution(bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION lake_replication.select_native_additive_schema_evolution(bigint)
+    TO lake_replication_admin,lake_replication_native_operator;
+
 CREATE FUNCTION lake_replication.store_delegated_native_source(
     p_id bigint,p_conninfo text,p_user text,p_password text
 ) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
@@ -398,7 +418,8 @@ ON lake_replication.native_registration FOR EACH ROW
 EXECUTE FUNCTION lake_replication.check_native_snapshot_selection();
 
 ALTER TABLE lake_replication.native_registration ADD COLUMN publication_strategy text
-    NOT NULL DEFAULT 'ordered' CHECK (publication_strategy IN ('ordered','grouped'));
+    NOT NULL DEFAULT 'ordered' CHECK (publication_strategy IN ('ordered','grouped')),
+    ADD CHECK (schema_evolution='strict' OR publication_strategy='ordered');
 
 ALTER TABLE lake_replication.native_registration
     ADD COLUMN cdc_buffer_bytes integer NOT NULL DEFAULT 8388608

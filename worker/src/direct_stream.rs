@@ -1,5 +1,5 @@
 //! The durable WAL floor owns replay for both streamed spill backends.
-use super::{Result, direct_writer, feedback, ident, sink_error, source_error};
+use super::{RelationState, Result, direct_writer, feedback, ident, sink_error, source_error};
 use lake_replication_worker::{
     direct_spill::Spill,
     direct_spill_reservation::{SpillCoordinator, SpillFilesystem, SpillLimits},
@@ -7,7 +7,7 @@ use lake_replication_worker::{
     managed::NativeSpillControl,
     pgoutput::{self, Commit, Message, Relation},
     sql::sql_literal,
-    staging::{changes_json_slice, format_lsn, parse_lsn, relation_columns_json, single_value},
+    staging::{changes_json_slice, format_lsn, parse_lsn, single_value},
     wire::{Client, Error as WireError},
 };
 
@@ -26,7 +26,8 @@ fn setting(name: &str, default: u64, min: u64, max: u64) -> Result<u64> {
     Ok(n)
 }
 trait Publication {
-    fn check_relation(&mut self, relation: &Relation) -> Result<()>;
+    fn check_relation(&mut self, relation: &Relation, allow_pending: bool)
+    -> Result<RelationState>;
     fn publish(
         &mut self,
         input: direct_writer::Input<'_, '_>,
@@ -44,22 +45,14 @@ struct Live<'a> {
 }
 
 impl Publication for Live<'_> {
-    fn check_relation(&mut self, r: &Relation) -> Result<()> {
-        let descriptor = format!(
-            "jsonb_build_object('namespace',{},'name',{},'replica_identity',{},'columns',{}::jsonb)",
-            sql_literal(&r.namespace),
-            sql_literal(&r.name),
-            sql_literal(&(r.replica_identity as char).to_string()),
-            sql_literal(&relation_columns_json(r))
-        );
-        let valid = self.sink.simple_query(&format!(
-            "SELECT (descriptor={descriptor})::text FROM {}.mapping WHERE source_relation={}::oid",
-            self.schema, r.id
-        )).map_err(|error| sink_error(error.into()))?;
-        if single_value(&valid, "frozen descriptor")? != "true" {
-            return Err("frozen relation descriptor changed".into());
-        }
-        Ok(())
+    fn check_relation(&mut self, r: &Relation, allow_pending: bool) -> Result<RelationState> {
+        super::check_relation(
+            self.sink,
+            self.schema,
+            self.schema != "lake_direct",
+            r,
+            allow_pending,
+        )
     }
 
     fn publish(
@@ -115,7 +108,15 @@ struct StreamLimits {
     chunk_rows: usize,
 }
 
+struct PendingAppend {
+    xid: u32,
+    relation: Relation,
+    offset: u64,
+    wire_bytes: usize,
+}
+
 struct Capture<'coordinator> {
+    pending: Vec<PendingAppend>,
     store: Spill<'coordinator>,
     limits: StreamLimits,
     published: u64,
@@ -141,6 +142,7 @@ impl<'coordinator> Capture<'coordinator> {
         let mut assembler = TransactionAssembler::default();
         assembler.begin(0, 1)?;
         Ok(Self {
+            pending: Vec::new(),
             store,
             limits,
             published,
@@ -197,6 +199,19 @@ impl<'coordinator> Capture<'coordinator> {
         publication.feedback(self.floor)
     }
 
+    fn discard_pending(&mut self, xid: u32, offset: u64) {
+        self.pending.retain(|entry| {
+            if entry.xid == xid && entry.offset >= offset {
+                // Require a new relation message before decoding more rows
+                // from a descriptor invalidated by a rollback.
+                self.versions.remove(&entry.relation.id);
+                false
+            } else {
+                true
+            }
+        });
+    }
+
     fn apply(
         &mut self,
         publication: &mut impl Publication,
@@ -209,6 +224,14 @@ impl<'coordinator> Capture<'coordinator> {
             .get(&xid)
             .ok_or("unknown commit transaction")?
             .rows;
+        // STREAM COMMIT is visible to the sink. No receipt, feedback or
+        // target mutation is allowed on the strength of a prefix match.
+        for entry in self.pending.iter().filter(|entry| entry.xid == xid) {
+            if publication.check_relation(&entry.relation, false)? != RelationState::Approved {
+                return Err("unconfirmed streamed append".into());
+            }
+        }
+        self.pending.retain(|entry| entry.xid != xid);
         // On restart a replayed prefix may temporarily have no open XIDs.
         // Do not acknowledge the later receipt until decoding has reached it.
         self.replay_caught_up |= commit.end_lsn >= self.published;
@@ -300,14 +323,33 @@ impl<'coordinator> Capture<'coordinator> {
                     return Err("abort inside segment".into());
                 }
                 if v.xid == v.subxid {
-                    self.store.remove(v.xid)?
+                    self.store.remove(v.xid)?;
+                    self.discard_pending(v.xid, 0);
                 } else {
-                    self.store.abort_sub(v.xid, v.subxid)?
+                    self.store.abort_sub(v.xid, v.subxid)?;
+                    self.discard_pending(v.xid, self.store.transactions[&v.xid].bytes);
                 }
                 self.advance(publication)?;
             }
             Message::Relation(r) => {
-                publication.check_relation(&r)?;
+                let state = publication.check_relation(&r, self.streamed.is_some())?;
+                if state == RelationState::PendingAppend {
+                    let xid = self.streamed.ok_or("pending append outside stream")?;
+                    if !self.pending.iter().any(|e| e.xid == xid && e.relation == r) {
+                        let bytes: usize = self.pending.iter().map(|e| e.wire_bytes).sum();
+                        if self.pending.len() >= 64
+                            || bytes + logical.len() > self.limits.chunk_bytes
+                        {
+                            return Err("pending stream descriptor limit exceeded".into());
+                        }
+                        self.pending.push(PendingAppend {
+                            xid,
+                            relation: r.clone(),
+                            offset: self.store.transactions[&xid].bytes,
+                            wire_bytes: logical.len(),
+                        });
+                    }
+                }
                 if self.versions.len() >= 64 && !self.versions.contains_key(&r.id) {
                     return Err("relation limit exceeded".into());
                 }
@@ -327,6 +369,15 @@ impl<'coordinator> Capture<'coordinator> {
                     _ => return Err("unexpected streaming message".into()),
                 }
                 let changes = self.assembler.drain_changes()?;
+                // The decoder caches relations across interleaved segments.
+                // A provisional shape may only be used by its owning XID.
+                if changes.iter().any(|change| {
+                    self.pending
+                        .iter()
+                        .any(|entry| entry.xid != top && entry.relation == change.relation)
+                }) {
+                    return Err("uncommitted descriptor belongs to another transaction".into());
+                }
                 if changes.len() > self.limits.chunk_rows {
                     return Err("single message exceeds chunk row bound".into());
                 }
@@ -672,6 +723,7 @@ mod tests {
     struct Sink {
         published: u64,
         floor: u64,
+        defer: bool,
         payloads: Vec<String>,
         events: Vec<Event>,
     }
@@ -681,6 +733,7 @@ mod tests {
             Self {
                 published: 10,
                 floor: 10,
+                defer: false,
                 payloads: Vec::new(),
                 events: Vec::new(),
             }
@@ -688,10 +741,20 @@ mod tests {
     }
 
     impl Publication for Sink {
-        fn check_relation(&mut self, relation: &Relation) -> Result<()> {
+        fn check_relation(
+            &mut self,
+            relation: &Relation,
+            allow_pending: bool,
+        ) -> Result<RelationState> {
             assert_eq!(relation.id, 42);
             assert_eq!(relation.name, "items");
-            Ok(())
+            if self.defer {
+                if allow_pending {
+                    return Ok(RelationState::PendingAppend);
+                }
+                return Err("unconfirmed relation".into());
+            }
+            Ok(RelationState::Approved)
         }
 
         fn publish(
@@ -826,6 +889,64 @@ mod tests {
             assert!(owner(schema, 3).is_err());
         }
         assert!(owner("lake_direct_12", 0).is_err());
+    }
+
+    #[test]
+    fn pending_append_requires_commit_approval_before_any_publication() {
+        for approved in [false, true] {
+            let root = Root::new();
+            let registry = Root::new();
+            let coordinator = root.coordinator(&registry, 2);
+            let (mut control, server) = control(vec![("native_spill_owner", "1")]);
+            let mut sink = Sink::new();
+            let mut stream = capture(&coordinator, &mut control, 1, &sink);
+            sink.defer = true;
+            for frame in [start(11, true), relation(11), insert(11, b"1"), vec![b'E']] {
+                stream.consume(&mut sink, &frame).unwrap();
+            }
+            assert!(sink.events.is_empty());
+            sink.defer = !approved;
+            let result = stream.consume(&mut sink, &commit(11, 20));
+            if approved {
+                result.unwrap();
+                assert_eq!(sink.published, 20);
+                assert_eq!(sink.payloads.len(), 1);
+                assert!(stream.pending.is_empty());
+            } else {
+                assert_eq!(result.unwrap_err().to_string(), "unconfirmed relation");
+                assert!(sink.payloads.is_empty() && sink.events.is_empty());
+                assert_eq!((sink.published, sink.floor), (10, 10));
+            }
+            drop(control);
+            server.join().unwrap();
+        }
+    }
+
+    #[test]
+    fn pending_append_cannot_leak_across_streams_or_rollback() {
+        for rollback in [None, Some(11), Some(12)] {
+            let root = Root::new();
+            let registry = Root::new();
+            let coordinator = root.coordinator(&registry, 2);
+            let (mut control, server) = control(vec![("native_spill_owner", "1")]);
+            let mut sink = Sink::new();
+            sink.defer = true;
+            let mut stream = capture(&coordinator, &mut control, 1, &sink);
+            for frame in [start(11, true), relation(12), insert(12, b"1"), vec![b'E']] {
+                stream.consume(&mut sink, &frame).unwrap();
+            }
+            if let Some(sub) = rollback {
+                stream.consume(&mut sink, &abort(11, sub)).unwrap();
+                assert!(stream.pending.is_empty());
+                assert!(!stream.versions.contains_key(&42));
+            }
+            stream.consume(&mut sink, &start(21, true)).unwrap();
+            assert!(stream.consume(&mut sink, &insert(21, b"2")).is_err());
+            assert_eq!((sink.published, sink.floor), (10, 10));
+            assert!(sink.payloads.is_empty());
+            drop(control);
+            server.join().unwrap();
+        }
     }
 
     #[test]

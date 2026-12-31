@@ -2,8 +2,15 @@
 
 These reports cover specific candidates and configurations. The [release gates](../roadmap/release.md) own the current release decision.
 
+- [Integrated stock and patched development checks](stock-development.md).
+- [Active schema changes during a storage outage](schema-outage.md).
+- [Local publication lifecycle on stock pg_lake](stock-pg-lake.md).
 - [Managed resource limits and hosted headroom](managed-resources.md).
+- [Concurrent nullable appends and storage failure](schema-contention.md).
 - [Standalone crash and recovery matrix](managed-recovery.md).
+- [Interleaved streams and nullable appends](schema-interleaved.md).
+- [Retained readers during snapshot expiry and file deletion](stock-expiry.md).
+- [Cross-table readers on stock pg_lake](stock-reader.md).
 - [Managed PostgreSQL ownership and grants](managed-ownership.md).
 - [M4 development integration and remaining boundaries](m4-development.md).
 - [Installable ordered projection and pilot qualification on 36a4e99](native-ordered-projection-36a4e99.md).

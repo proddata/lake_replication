@@ -74,6 +74,7 @@ COPY deploy/install/check-native.py deploy/install/check-cold-restore.py ./
 COPY deploy/install/journal-retention.sql JOURNAL_RETENTION.sql
 COPY deploy/install/worker-grants.sql WORKER_GRANTS.sql
 COPY deploy/install/managed-admin-check.sql MANAGED_ADMIN_CHECK.sql
+COPY deploy/install/stock-reader.sql STOCK_READER.sql
 COPY docs/guides/worker-runtime-grants.md WORKER_GRANTS.md
 COPY deploy/pg_lake ./PG_LAKE_PREREQUISITE/
 COPY LICENSE ./

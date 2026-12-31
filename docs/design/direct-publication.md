@@ -20,6 +20,25 @@ are preserved. The application chooses the durability of its own writes.
 
 Direct publication still has a worker, small PostgreSQL control/checkpoint state, native metadata writes and temporary/spill files. Removing the durable bulk journal does not remove native Iceberg write, conversion, catalog or maintenance costs.
 
+With [additive schema evolution](../guides/managed-direct.md#add-nullable-columns-in-development),
+an event trigger changes the bound mirror and its mapping in the source DDL
+transaction. This can expose the new schema before earlier source rows reach
+Iceberg. A subscription stores exact earlier descriptors until teardown.
+The worker checks each incoming relation against the current or recorded
+descriptors and applies rows by column name. Older inserts leave added
+columns null and older updates touch only supplied fields. The DDL path
+never advances WAL feedback or the publication receipt. Strict subscriptions
+keep their original descriptor check.
+
+PostgreSQL can stream an uncommitted append before its mapping is visible
+to the worker. For managed additive streams only, a longer descriptor
+matching the entire current prefix can enter private spill. Only the
+owning transaction can use this pending shape. The capture process tracks
+up to 64 pending descriptors with a combined wire size bounded by one
+chunk. It requires exact registration of every pending shape at stream
+commit before publication. Aborts invalidate affected cached versions.
+[Installed stream checks](../qualification/schema-interleaved.md#recheck-after-deferring-approval-until-commit)
+
 For a proposed multi-node deployment, see the [Patroni failover plan](../roadmap/patroni.md). It covers leader-only publication, logical slot continuity and fencing across nodes. The current standalone results do not qualify automatic takeover.
 
 ## Native delivery and future writers

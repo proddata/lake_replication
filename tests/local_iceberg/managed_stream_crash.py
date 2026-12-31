@@ -33,8 +33,8 @@ class ManagedStreamCrash(ManagedStreaming):
         args[args.index('-U') + 1] = 'spill_extension_owner'
         return self.command(args, input=statement)
 
-    def install(self):
-        super().install()
+    def install(self, *, fresh_database=False):
+        super().install(fresh_database=fresh_database)
         if not self.trusted_install:
             return
         self.prepare_trusted_overlay()

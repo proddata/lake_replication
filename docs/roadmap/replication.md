@@ -37,6 +37,19 @@ the applicable release evidence. Local rehearsals do not qualify hosted Aiven.
 
 ## Implementation and qualification milestones
 
+The [integrated development checks](../qualification/stock-development.md)
+cover the stock installer, restricted readers, retention monitoring and
+recovery after a failed nullable append with both publication modes active.
+Stock readers require bounded, read-only repeatable-read transactions.
+
+The next M4 checks on stock pg_lake should exercise disk exhaustion, WAL
+retention and spill limits, then sustained schema contention with concurrent
+writes and maintenance. Verify that a restricted administrator can diagnose
+and recover failed subscriptions using the documented procedures. Before
+M5, freeze a clean source revision and rebuild the archive. The [recovery
+results](../qualification/stock-development.md#recovery-and-live-reader-monitoring)
+identify the development archive by digest and record a dirty source tree.
+
 Work on M4 in parallel. Run focused checks with each change and batch the
 installed and endurance runs at the milestones below. The linked plans own
 their checklists. Keep implementation status and qualification evidence in
@@ -63,6 +76,10 @@ disabled or explicitly unsupported.
 | L2 | After merging related work | Run `make check` and `make test-integration` with a prepared archive and images. This covers managed lifecycle, journaled coexistence and a 320-commit ordered reader smoke. Run the affected installed fault and restore fixtures separately. |
 | L3 | Frozen candidates | Run M5 and M6 qualification separately using the [pilot procedure](../qualification/native-ordered-projection-36a4e99.md#repeat-the-local-gate) and [release gates](release.md). Preserve exact source and runtime identities, failures and journaled regressions. |
 
+For [stock development recovery and reader monitoring](../qualification/stock-development.md#recovery-and-live-reader-monitoring),
+run `make -j2 test-installed-stock-recovery test-installed-stock-pool`.
+Use the development matrix checker to verify results against one archive.
+
 Use `make test-installed-managed-admin` for the stock administrator workflow
 and `make test-installed-commit-crash` for both journal feedback boundaries
 in disposable installations. Both use the installed fixture environment.
@@ -85,8 +102,10 @@ project, reject a mismatched object store and test replay after recovery.
 Use `make test-installed-iceberg-rebuild` to verify a read-only logical
 clone and a separate writable journaled mirror rebuilt from application
 data on a fresh install. That fixture checks read-only connections and
-prepared statements during a quiet cutover and rollback. Use `make test-installed-schema` for the private transactional nullable text
-append and subsequent CDC. Run `make test-installed-streaming` to check
+prepared statements during a quiet cutover and rollback. Use `make test-installed-schema` for the [opt-in nullable append](../guides/managed-direct.md#add-nullable-columns-in-development),
+queued WAL replay and the private stopped cutover rehearsal.
+Use `make test-installed-schema-recovery` on disposable projects for backend
+crashes, competing migrations, object storage loss and streamed replay. Run `make test-installed-streaming` to check
 interleaved commits and replay after an injected exit under private grants.
 Use `make test-installed-stream-configured` for administrator opt-in,
 provisioning, crash replay and dropped-subscription cleanup on the

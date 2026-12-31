@@ -122,3 +122,26 @@ defaults to off, and changing it requires superuser privileges. Keep it off for
 reader, journal and grouped worker sessions. To restore full statistics for
 that publisher, reset the role setting and reconnect the managed worker.
 Qualification of the installable candidate is tracked in the native roadmap.
+
+## Check reader retention
+
+A reader may need an old file after snapshot expiration. Give the maintenance
+role an orphan-file retention period longer than the maximum reader
+transaction lifetime, including a safety margin. Account for idle time and
+other readers of the same catalog. The local upstream default was ten days.
+
+For manual maintenance, run the [psql check](check-reader-retention.sql)
+and the command in the same backend. This example assumes the longest
+transaction plus margin is 900 seconds. Use a direct maintenance connection.
+
+```sh
+psql -X -v max_reader_seconds=900 \
+  -f deploy/pg_lake/check-reader-retention.sql \
+  -c 'VACUUM orders_mirror.orders'
+```
+
+The script stops psql if the budget is missing, invalid or nonpositive,
+or if the current session's `pg_lake_engine.orphaned_file_retention_period`
+is at or below the budget. It makes no configuration changes. It cannot
+check another maintenance session, background worker, reader timeout or
+bucket lifecycle rule. Review those separately. [Stock cleanup test](../../docs/qualification/stock-expiry.md)

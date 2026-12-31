@@ -150,12 +150,17 @@ from capture progress. [Read the publication contracts](docs/design/direct-publi
 
 - **Runtime.** Install the [extension and workers](deploy/install/README.md)
   on the destination. Provide pg_lake, pgduck, `pg_extension_base`, the
-  [runtime patches](deploy/pg_lake/README.md) and object storage. A separate
+  [runtime patches](deploy/pg_lake/README.md) and object storage for the pilot.
+  For [stock pg_lake 3.6 development](docs/guides/managed-direct.md#stock-pg_lake-development-option),
+  use `./install.sh --verify-profile stock` and bounded, read-only
+  `REPEATABLE READ` transactions. [Reader tests](docs/qualification/stock-reader.md)
+  found mixed versions under `READ COMMITTED`. A separate
   source needs only PostgreSQL logical replication and the appropriate grants.
 - **Tables.** Start with ordinary tables with primary keys and a stable
   schema. Native direct requires an explicit, unfiltered publication and an
   empty target schema. The initial copy has row and byte limits. Check [type and schema limits](docs/guides/support-boundaries.md)
-  before registering tables. REST catalogs are unsupported.
+  before registering tables. Development builds can [mirror nullable column additions](docs/guides/managed-direct.md#add-nullable-columns-in-development)
+  on opt-in native subscriptions. REST catalogs are unsupported.
 - **Operations.** Monitor [retained WAL and free space](docs/guides/native-pressure.md).
   For journaled subscriptions, check `lake_replication.subscription_status`
   for capture and publication lag. See [operations](docs/guides/operations.md)

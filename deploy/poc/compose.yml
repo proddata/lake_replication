@@ -26,6 +26,8 @@ services:
       - -c
       - shared_preload_libraries=pg_extension_base
       - -c
+      - lake_replication.credential_file=/poc/worker.env
+      - -c
       - pg_lake_engine.host=host=/var/run/pgduck port=5332
       - -c
       - pg_lake_iceberg.enable_object_store_catalog=off

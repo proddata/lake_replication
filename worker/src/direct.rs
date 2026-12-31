@@ -20,6 +20,60 @@ use std::{
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RelationState {
+    Approved,
+    PendingAppend,
+}
+
+fn check_relation(
+    sink: &mut Client,
+    schema: &str,
+    managed: bool,
+    relation: &lake_replication_worker::pgoutput::Relation,
+    allow_pending: bool,
+) -> Result<RelationState> {
+    // Older transactions may still be queued when a nullable append commits.
+    // Accept only exact descriptors recorded by the subscription's DDL guard.
+    let descriptors = if managed {
+        "accepted_descriptors"
+    } else {
+        "mapping"
+    };
+    // pgoutput can stream a new descriptor before the source DDL commits.
+    // Only an append to the current mapping can enter provisional storage.
+    // The history branch is always exact-match only.
+    let candidate = if managed && allow_pending {
+        "append_base AND descriptor-'columns'=incoming-'columns'
+         AND jsonb_array_length(incoming->'columns') > jsonb_array_length(descriptor->'columns')
+         AND NOT EXISTS (
+             SELECT FROM jsonb_array_elements(descriptor->'columns') WITH ORDINALITY old(col,pos)
+             WHERE old.col IS DISTINCT FROM incoming->'columns'->(old.pos::int-1))"
+    } else {
+        "false"
+    };
+    let sql = format!(
+        "SELECT CASE WHEN bool_or(descriptor=incoming) THEN 'approved'
+                     WHEN bool_or({candidate}) THEN 'pending' ELSE 'rejected' END
+         FROM {schema}.{descriptors}
+         CROSS JOIN (SELECT jsonb_build_object('namespace',{},'name',{},'replica_identity',{},'columns',{}::jsonb) AS incoming) r
+         WHERE source_relation={}::oid",
+        sql_literal(&relation.namespace),
+        sql_literal(&relation.name),
+        sql_literal(&(relation.replica_identity as char).to_string()),
+        sql_literal(&relation_columns_json(relation)),
+        relation.id,
+    );
+    let valid = sink
+        .simple_query(&sql)
+        .map_err(|error| sink_error(error.into()))?;
+    match single_value(&valid, "frozen relation descriptor")? {
+        "approved" => Ok(RelationState::Approved),
+        "pending" if managed && allow_pending => Ok(RelationState::PendingAppend),
+        _ => Err("frozen relation descriptor changed".into()),
+    }
+}
+
 fn required(name: &str) -> Result<String> {
     let value = env::var(name)?;
     if value.is_empty() {
@@ -524,17 +578,7 @@ fn run_session(
                         assembler.begin(u64::from_be_bytes(frame[1..9].try_into()?), begin.xid)?;
                     }
                     Message::Relation(relation) => {
-                        let descriptor = format!(
-                            "jsonb_build_object('namespace',{},'name',{},'replica_identity',{},'columns',{}::jsonb)",
-                            sql_literal(&relation.namespace),
-                            sql_literal(&relation.name),
-                            sql_literal(&(relation.replica_identity as char).to_string()),
-                            sql_literal(&relation_columns_json(&relation))
-                        );
-                        let valid=sink.simple_query(&format!("SELECT (descriptor={descriptor})::text FROM {schema}.mapping WHERE source_relation={}::oid",relation.id)).map_err(|error| sink_error(error.into()))?;
-                        if single_value(&valid, "frozen relation descriptor")? != "true" {
-                            return Err("frozen relation descriptor changed".into());
-                        }
+                        check_relation(&mut sink, &schema, managed, &relation, false)?;
                         if versions.len() >= 64 && !versions.contains_key(&relation.id) {
                             return Err("prototype relation limit exceeded".into());
                         }

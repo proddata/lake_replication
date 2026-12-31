@@ -52,7 +52,8 @@ def exercise(connection):
            desired_state text, started_at timestamptz DEFAULT now(), heartbeat_at timestamptz DEFAULT now());
         CREATE TABLE native_registration (subscription_id bigint PRIMARY KEY, slot_name name, slot_state text,
            running boolean, publication_strategy text, generation bigint, control_namespace oid,
-           database_oid oid, cdc_buffer_bytes int, wal_warning_bytes bigint, wal_critical_bytes bigint, snapshot_mode text DEFAULT 'bounded');
+           database_oid oid, cdc_buffer_bytes int, wal_warning_bytes bigint, wal_critical_bytes bigint, snapshot_mode text DEFAULT 'bounded',
+           schema_evolution text DEFAULT 'strict');
         CREATE TABLE native_resource_limits (reserved_subscriptions int, max_running_subscriptions int,
            reserved_cdc_buffer_bytes bigint, max_total_cdc_buffer_bytes bigint);
         INSERT INTO native_resource_limits VALUES (0,NULL,0,NULL);
@@ -79,6 +80,7 @@ def exercise(connection):
     sql('\n'.join([setup, (EXT / 'native-snapshot.sql').read_text(), filesystem,
                    (EXT / 'native-status.sql').read_text()]))
     check('unknown', 3)
+    assert sql("SELECT schema_evolution FROM lake_replication.native_subscription_status") == 'strict'
     sql('GRANT lake_replication_admin TO monitor_fixture; SELECT lake_replication.set_native_filesystem_limits(10,15);')
     assert sql("SELECT has_table_privilege('monitor_fixture', 'lake_replication.native_snapshot_keepers', 'SELECT')") == 'f'
     check('critical', 2)

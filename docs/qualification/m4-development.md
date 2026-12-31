@@ -1158,3 +1158,85 @@ the full worker grants still require a shared trust domain for staged data.
 The [replication roadmap](../roadmap/replication.md) tracks remaining
 implementation and pilot work. Endurance, failure recovery under load,
 architecture coverage and [release gates](../roadmap/release.md) remain open.
+
+## Automatic nullable additions
+
+On December 31, 2026 the [additive fixture](../../tests/local_iceberg/managed_schema_additive.py)
+passed with ordered native publication on two Linux ARM64 local catalogs.
+The source owner had no mirror schema access. With the worker stopped, the
+fixture inserted and updated rows, appended a text column and inserted
+another row in one transaction. It appended a quoted integer column before
+restarting. Both earlier descriptors remained available for replay. The
+mirror exposed nulls for existing rows and DDL left the publication receipt,
+replay floor, slot feedback and commit count unchanged. After catch-up the
+fixture appended boolean and bigint columns while running and checked live
+inserts, updates, deletes and full row equality.
+
+Rollback discarded the DDL and history entry. Defaults, a required column,
+a date column outside the initial subset, rename, drop and a same-type
+rewrite using `upper(note)` were refused. The journaled mirror continued
+publishing after native cleanup. Each project cleaned up successfully.
+
+The fresh development archive came from a modified checkout at
+`d8c1bfd4a9bd7d03ceb0924c4f360661f6350b9d`. Its SHA-256 was
+`bc81c7e84d4a6fd3ed150babe7d7563498a0cb0556bb89e31220abcf303954c7`.
+The generated extension SQL SHA-256 was
+`3282b3f140d3a369229b235a1e9427749630c7c3cdb69db0ce6511b1ac8fd883`.
+The stock PostgreSQL 18.7 image and upstream revision match the
+[stock lifecycle report](stock-pg-lake.md). The PostgreSQL 18.6 ordered
+projection image ID was
+`sha256:abc7eef7530112fb537c99e683a3e102e48c6ec4ac9f7dce49584c6e24f1549b`.
+
+| Fixture | Checks | Local project under `.qualification/` | results.json SHA-256 |
+| --- | ---: | --- | --- |
+| Stock additive | 45 | `lake-push-probe-20261231-145417-59a60f38` | `49102c6970a285b5354cb0c040e19b3b376c6cbd94126b3cb540f61a544072d8` |
+| Ordered projection additive | 34 | `lake-push-probe-20261231-145421-edfd54b6` | `17db07e6dce7ba96bd9bb961076a9eacb8bfb4128bcd86665174c7396eb753a3` |
+| Ordered projection private stopped cutover | 42 | `lake-push-probe-20261231-145424-f9801710` | `4ea05d2a42865c5f55ea3bfa015406ebb1c58c304d2f1869f6cc1a8b8438445f` |
+
+Use `make test-installed-schema` for the ordered projection checks. Add
+`--additive` to the [stock fixture command](stock-pg-lake.md#repeat-the-local-test)
+for the stock comparison. These checks cover one source table on the
+ordinary bounded worker. Concurrent migrations, storage failure during DDL,
+crash recovery around DDL commit, streamed replay and hosted deployments
+remain unqualified.
+
+## Typed additions and streamed replay
+
+On December 31, 2026 the [installed additive test](../../tests/local_iceberg/managed_schema_additive.py)
+extended the earlier four-type rehearsal to the native bootstrap type list.
+The source owner appended twelve columns together. The fixture verified
+type OIDs and modifiers, inserts and updates, and exact heap and mirror
+equality on both local runtimes. Values included a 38-digit decimal,
+millisecond and microsecond timestamps, binary data with a zero byte,
+UUID, JSONB, fixed and variable length strings, date, floats and smallint.
+The fixture rejected unsupported numeric bounds, arrays, JSON and a
+non-default collation. The [guide](../guides/managed-direct.md#add-nullable-columns-in-development)
+lists the development subset.
+
+The [private streaming fixture](../../tests/local_iceberg/managed_schema_stream.py)
+queued two 1,024-row inserts separated by a nullable numeric and varchar
+append. Each insert took five chunks. After publishing the first insert
+the worker exited before feedback. The receipt reached `0/28444C8` while
+the replay floor and confirmed flush stayed at `0/270D338`. The mirror
+contained the first batch with null additions and no second batch. The
+replacement worker brought all three positions to `0/296EE90`. The two
+commits produced two publications and the mirror matched the heap exactly.
+The test grants the streaming functions directly and holds back the
+launcher. This leaves automatic dispatch during DDL and interleaved
+schema changes within an open streamed transaction untested.
+
+These tests used a new Linux ARM64 development archive from
+`d8c1bfd4a9bd7d03ceb0924c4f360661f6350b9d-dirty`, SHA-256
+`c4193a77bda42088cc3224947fa155e27ddd97391d6b3c4457de4bf8a0874544`.
+The generated extension SQL SHA-256 was
+`8e5340cedeb1d3ea551ff3f93fa8b984c02a5c85c6fc0836307ee1d9e83e5c9c`.
+The stock 18.7 and ordered projection 18.6 images match the
+[previous additive run](#automatic-nullable-additions). Each project
+cleaned up successfully. Raw results remain local under `.qualification/`.
+
+| Fixture | Checks | Project | results.json SHA-256 |
+| --- | ---: | --- | --- |
+| Stock typed additions | 57 | `lake-push-probe-20261231-145803-78946541` | `7f03e8f2831cdbca6ebb5dd08677eecafab64a3d28153a424815a69e013899cf` |
+| Ordered projection typed additions | 42 | `lake-push-probe-20261231-145754-c1a5ebfa` | `0f61be5807d71aa1be94382dc53fe740ac05c6e64e377b56abb6c6baaabfb63e` |
+| Ordered projection streamed replay | 28 | `lake-push-probe-20261231-145821-ce7d5f37` | `5f76f4b38b001995eb73bc4cee15f731822099e989b55d08ba1ad828ef9bc16e` |
+| [Contention and outage](schema-contention.md) | 43 | `lake-push-probe-20261231-150045-e3ab00dd` | `8d3b7069b489df878fc4140e7c63afe8929d27cc7d1f47c001a8a4de30ae9bd0` |

@@ -22,13 +22,19 @@ control files before copying binaries. Use a clean installation prefix if
 older databases still need those files. Reinstalling the same file names
 does not migrate an existing database or verify its schema.
 
-For a managed direct installation, use `./install.sh --verify-profile default`
+For a patched managed direct installation, use `./install.sh --verify-profile default`
 or `./install.sh --verify-profile ordered-projection` with Python 3 installed.
 This checks the selected manifest, patch, upstream revision, PostgreSQL build
 string and both installed library hashes before copying any files. With
 `DESTDIR`, it checks the host selected by `PG_CONFIG`. Plain `./install.sh`
 continues to support staging without a runtime marker. The profile check
 does not install the prerequisite or set database roles.
+
+For a fresh development database with stock pg_lake 3.6, use
+`./install.sh --verify-profile stock`. This rejects a patchset marker and checks
+the control files, libraries and installation SQL for seven modules. Verify
+build provenance separately. Follow the stock reader steps in `MANAGED_DIRECT.md`
+before allowing mirror queries.
 
 Follow the bundled `MANAGED_DIRECT.md` for fresh local subscriptions and
 `NATIVE_PRESSURE.md` for admission, monitoring and rebuild. Use explicit

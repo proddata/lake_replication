@@ -2,6 +2,35 @@
 
 These controls apply to fresh managed native registrations on one PostgreSQL 18 primary and database. Install the matching extension and worker binaries together. There is no in-place migration for earlier experimental native registrations. Journaled subscriptions retain their existing controls.
 
+## Stock reader retention
+
+Run `python3 check-native.py --max-reader-seconds 90` for a 60-second transaction
+limit plus a 30-second margin. Include idle time and the longest permitted reader
+when setting the budget. Combine this option with `--expect` and `--check-schema`.
+The JSON field `reader_retention` reports the budget, observed orphan retention
+in seconds and status. Retention at or below the budget is critical (exit 2).
+Unavailable or invalid observations are unknown (exit 3) unless a more severe
+issue takes precedence. Check the monitor login's access to pg_lake if the
+probe fails. This measures the monitoring session only. Verify maintenance
+worker settings, reader timeouts and object storage lifecycle rules separately.
+The bundle also includes `PG_LAKE_PREREQUISITE/check-reader-retention.sql`
+for a manual check.
+
+### Long-running reader transactions
+
+Run `python3 check-native.py --max-reader-seconds 90 --reader-login stock_reader`
+for a dedicated database login. The `reader_activity` field includes the open
+transaction count and the oldest age in seconds, including idle transactions.
+An age at or above the budget is critical. Before cleanup, investigate the
+reader and confirm old files will remain available until the transaction ends.
+
+Missing logins and sessions with hidden or disabled activity tracking produce
+unknown status. Use a monitoring account already authorized to see the reader's
+statistics. Do not grant broad statistics access to ordinary readers. Run once
+per actual backend login and database. This samples client sessions only.
+It cannot identify individual pool clients sharing a login, enforce timeouts,
+or guarantee that cleanup is safe between samples.
+
 ## Automated pressure check
 
 Run `python3 check-native.py --expect orders_to_iceberg --wal-response-bytes 134217728`

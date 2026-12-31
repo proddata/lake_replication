@@ -31,7 +31,8 @@ ENV VCPKG_FORCE_SYSTEM_BINARIES=1
 ENV PGCOMPAT_BUILD_CONFIG=Release
 RUN VCPKG_MAX_CONCURRENCY=${BUILD_JOBS} /opt/vcpkg/vcpkg install \
     azure-identity-cpp azure-storage-blobs-cpp azure-storage-files-datalake-cpp openssl
-RUN apt-get install -y --no-install-recommends postgresql-server-dev-18 libkrb5-dev
+RUN apt-get update --error-on=any \
+    && apt-get install -y --no-install-recommends postgresql-server-dev-18 libkrb5-dev
 RUN git submodule update --init --depth 1 \
     && git -C duckdb_pglake/duckdb-postgres submodule update --init --depth 1 database-connector
 RUN make -j${BUILD_JOBS} install-pg_lake with_llvm=no
@@ -83,3 +84,9 @@ COPY --from=worker-builder \
     /usr/local/bin/
 
 WORKDIR /poc
+
+# The demo uses loopback trust. The launcher still needs an explicit
+# destination identity, independent of the web UI's environment.
+RUN printf '%s\n' 'LAKE_DESTINATION_USER=postgres' 'LAKE_DESTINATION_TLS_MODE=disable' > /poc/worker.env \
+    && chmod 0600 /poc/worker.env \
+    && chown postgres:postgres /poc/worker.env

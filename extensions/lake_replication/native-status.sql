@@ -158,7 +158,7 @@ GRANT EXECUTE ON FUNCTION lake_replication.native_receipt(bigint) TO lake_replic
 -- retained byte distances together, since slots can pin the same segments.
 CREATE VIEW lake_replication.native_subscription_status AS
 WITH observation AS (
-    SELECT n.subscription_id, s.subscription_name, n.publication_strategy, n.snapshot_mode, n.generation,
+    SELECT n.subscription_id, s.subscription_name, n.publication_strategy, n.snapshot_mode, n.schema_evolution, n.generation,
            n.running, l.native_failure, ss.state AS service_state, ss.supervisor_pid,
            ss.total_failures, ss.consecutive_failures, ss.last_error, ss.next_retry_at,
            ss.native_sample_generation, ss.native_sample_pid, ss.native_sample_rss_bytes, ss.native_sample_at,

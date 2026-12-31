@@ -438,3 +438,19 @@ BEGIN
     END IF;
 END $$;
 REVOKE ALL ON FUNCTION __control__.stream_predecessor(bigint,bigint) FROM PUBLIC;
+
+-- Only the DDL guard writes history. A prefix match alone cannot authorize a
+-- descriptor that never belonged to this mirror.
+CREATE TABLE __control__.descriptor_history (
+    source_relation regclass NOT NULL,
+    descriptor jsonb NOT NULL
+);
+REVOKE ALL ON __control__.descriptor_history FROM PUBLIC;
+CREATE VIEW __control__.accepted_descriptors AS
+    SELECT source_relation,descriptor,
+           (SELECT schema_evolution='additive' FROM lake_replication.native_registration
+            WHERE subscription_id=__subscription__) AS append_base
+    FROM __control__.mapping
+    UNION ALL
+    SELECT source_relation,descriptor,false FROM __control__.descriptor_history;
+REVOKE ALL ON __control__.accepted_descriptors FROM PUBLIC;

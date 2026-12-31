@@ -10,6 +10,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+STOCK_MODULES = ('pg_lake', 'pg_extension_base', 'pg_lake_copy', 'pg_lake_engine',
+                 'pg_lake_iceberg', 'pg_lake_table', 'pg_map')
 
 
 def digest(path):
@@ -85,6 +87,21 @@ esac
         return subprocess.run(['sh', self.bundle / 'install.sh', *arguments],
                               env=self.env, text=True, capture_output=True)
 
+    def set_stock_profile(self):
+        self.marker_path.unlink()
+        extension = self.runtime / 'share/extension'
+        for module in STOCK_MODULES:
+            self.write(extension / f'{module}.control', "  default_version = '3.6' # default\n")
+            self.write(self.runtime / 'lib' / f'{module}.so')
+            versions = {
+                'pg_extension_base': ('1.6', '3.1'),
+                'pg_map': ('1.2', '3.1'),
+            }.get(module, ('3.0', '3.1')) + ('3.2', '3.3', '3.4', '3.5', '3.6')
+            self.write(extension / f'{module}--{versions[0]}.sql')
+            for old, new in zip(versions, versions[1:]):
+                self.write(extension / f'{module}--{old}--{new}.sql')
+        return extension
+
     def test_each_profile_and_mismatch(self):
         for profile in ('default', 'ordered-projection'):
             self.set_profile(profile)
@@ -150,6 +167,83 @@ esac
         result = self.install('--verify-profile', 'ordered-projection')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.destination / 'usr/local/bin/lake-replication-direct').is_file())
+
+    @unittest.skipUnless(shutil.which('sha256sum'), 'installer requires sha256sum')
+    def test_installer_accepts_stock_prerequisites_with_upstream_or_direct_sql(self):
+        extension = self.set_stock_profile()
+        self.checksum_bundle()
+        self.assertNotEqual(self.install('--verify-profile', 'default').returncode, 0)
+        self.assertFalse(self.destination.exists())
+
+        for direct_sql in (False, True):
+            with self.subTest(direct_sql=direct_sql):
+                if direct_sql:
+                    for module in STOCK_MODULES:
+                        for script in extension.glob(f'{module}--*.sql'):
+                            script.unlink()
+                        self.write(extension / f'{module}--3.6.sql')
+                result = self.install('--verify-profile', 'stock')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn('Checked stock pg_lake 3.6 development prerequisites.', result.stdout)
+                self.assertIn('Source revision and library provenance are unverified.', result.stdout)
+                self.assertTrue((self.destination / 'usr/local/bin/lake-replication-direct').is_file())
+                shutil.rmtree(self.destination)
+
+    @unittest.skipUnless(shutil.which('sha256sum'), 'installer requires sha256sum')
+    def test_installer_rejects_stock_with_patchset_marker(self):
+        self.set_stock_profile()
+        self.checksum_bundle()
+
+        self.set_profile('ordered-projection')
+        result = self.install('--verify-profile', 'stock')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('stock pg_lake rejects the patchset marker', result.stderr)
+        self.marker_path.unlink()
+
+        self.marker_path.symlink_to('absent.json')
+        result = self.install('--verify-profile', 'stock')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('stock pg_lake rejects the patchset marker', result.stderr)
+        self.assertFalse(self.destination.exists())
+
+    @unittest.skipUnless(shutil.which('sha256sum'), 'installer requires sha256sum')
+    def test_installer_rejects_incomplete_stock_prerequisites(self):
+        extension = self.set_stock_profile()
+        self.checksum_bundle()
+
+        for path in (extension / 'pg_lake_iceberg.control',
+                     self.runtime / 'lib/pg_lake_table.so',
+                     extension / 'pg_extension_base--1.6.sql',
+                     extension / 'pg_map--3.2--3.3.sql',
+                     extension / 'pg_lake--3.5--3.6.sql'):
+            with self.subTest(path=path):
+                original = path.read_text()
+                path.unlink()
+                result = self.install('--verify-profile', 'stock')
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(str(path), result.stderr)
+                self.assertFalse(self.destination.exists())
+                self.write(path, original)
+
+        self.write(self.runtime / 'lib/pg_lake_engine.so', '')
+        result = self.install('--verify-profile', 'stock')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('pg_lake_engine.so', result.stderr)
+        self.assertFalse(self.destination.exists())
+
+    @unittest.skipUnless(shutil.which('sha256sum'), 'installer requires sha256sum')
+    def test_installer_rejects_wrong_or_ambiguous_stock_version(self):
+        extension = self.set_stock_profile()
+        self.checksum_bundle()
+        control = extension / 'pg_lake_table.control'
+        for content in ("default_version = '3.7'\n", "# default_version = '3.6'\n",
+                        "default_version = '3.6'\ndefault_version = '3.7'\n"):
+            with self.subTest(content=content):
+                self.write(control, content)
+                result = self.install('--verify-profile', 'stock')
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('requires default_version 3.6 in ' + str(control), result.stderr)
+                self.assertFalse(self.destination.exists())
 
     @unittest.skipUnless(shutil.which('sha256sum'), 'installer requires sha256sum')
     def test_development_update_requires_manifest_and_explicit_opt_in(self):

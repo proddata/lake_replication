@@ -156,7 +156,7 @@ poc-stop:
 poc-down:
 	$(POC_COMPOSE) down -v
 # L0 runs without Docker. Keep the default journal build alongside the native binaries.
-.PHONY: check-fast test-native-fast test-snapshot-fast test-streaming-fast test-streaming-disk-race test-security-fast test-recovery-fast test-postgres-fast test-installed-stream-shared test-installed-stream-growth test-installed-stream-disk test-installed-stream-drop test-installed-stream-configured test-installed-stream-pressure test-installed-stream-crash test-installed-streaming test-installed-snapshot-handoff test-installed-snapshot-multi test-installed-snapshot-typed test-installed-snapshot-mixed test-installed-snapshot-fanout test-installed-snapshot-optin test-installed-snapshot-delegated test-installed-snapshot-selfservice test-installed-managed-admin test-installed-trusted-admin test-installed-trusted-spill test-development-iceberg-upgrade test-packaged-iceberg-upgrade test-packaged-development-upgrade test-development-upgrade test-installed-snapshot-large test-installed-snapshot-varied test-installed-snapshot-retry test-installed-m4 test-installed-recovery test-installed-commit-crash test-installed-restore test-installed-iceberg-rebuild test-installed-schema test-installed-reader test-integration
+.PHONY: check-fast test-native-fast test-snapshot-fast test-streaming-fast test-streaming-disk-race test-security-fast test-recovery-fast test-postgres-fast test-installed-stream-shared test-installed-stream-growth test-installed-stream-disk test-installed-stream-drop test-installed-stream-configured test-installed-stream-pressure test-installed-stream-crash test-installed-streaming test-installed-snapshot-handoff test-installed-snapshot-multi test-installed-snapshot-typed test-installed-snapshot-mixed test-installed-snapshot-fanout test-installed-snapshot-optin test-installed-snapshot-delegated test-installed-snapshot-selfservice test-installed-managed-admin test-installed-trusted-admin test-installed-trusted-spill test-development-iceberg-upgrade test-packaged-iceberg-upgrade test-packaged-development-upgrade test-development-upgrade test-installed-snapshot-large test-installed-snapshot-varied test-installed-snapshot-retry test-installed-m4 test-installed-recovery test-installed-commit-crash test-installed-restore test-installed-iceberg-rebuild test-installed-schema test-installed-schema-recovery test-installed-reader test-integration
 check-fast: lake-replication-extension
 	python3 extensions/lake_replication/build-native-control.py experiments/wal_direct/install.sql extensions/lake_replication/native-control.sql > /dev/null
 	cargo fmt --all -- --check
@@ -228,7 +228,42 @@ test-installed-reader:
 	python3 tests/local_iceberg/managed_development_reader.py
 
 test-installed-schema:
+	python3 tests/local_iceberg/managed_schema_additive.py
 	python3 tests/local_iceberg/managed_schema_cutover.py
+
+.PHONY: test-installed-stock test-installed-stock-publication test-installed-stock-pool test-installed-stock-expiry test-installed-stock-outage
+test-installed-stock: test-installed-stock-publication test-installed-stock-pool test-installed-stock-expiry test-installed-stock-outage
+
+test-installed-stock-publication:
+	python3 tests/local_iceberg/managed_stock_pg_lake.py --additive
+
+test-installed-stock-pool:
+	python3 tests/local_iceberg/managed_stock_pool.py
+
+test-installed-stock-expiry:
+	python3 tests/local_iceberg/managed_stock_expiry.py
+
+test-installed-stock-outage:
+	python3 tests/local_iceberg/managed_schema_outage.py --stock
+
+.PHONY: test-installed-stock-recovery test-installed-stock-crash test-installed-stock-stream-recovery
+test-installed-stock-recovery: test-installed-stock-crash test-installed-stock-stream-recovery
+
+test-installed-stock-crash:
+	python3 tests/local_iceberg/managed_schema_crash.py --stock
+
+test-installed-stock-stream-recovery:
+	python3 tests/local_iceberg/managed_schema_interleaved.py --stock --interrupt
+
+test-installed-schema-recovery:
+	python3 tests/local_iceberg/managed_schema_active.py
+	python3 tests/local_iceberg/managed_schema_interleaved.py
+	python3 tests/local_iceberg/managed_schema_interleaved.py --same-xid
+	python3 tests/local_iceberg/managed_schema_interleaved.py --interrupt
+	python3 tests/local_iceberg/managed_schema_crash.py
+	python3 tests/local_iceberg/managed_schema_contention.py
+	python3 tests/local_iceberg/managed_schema_outage.py
+	python3 tests/local_iceberg/managed_schema_stream.py
 
 test-installed-snapshot-handoff:
 	python3 tests/local_iceberg/managed_snapshot_handoff.py

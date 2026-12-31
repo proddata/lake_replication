@@ -2,6 +2,7 @@
 
 Reports describe the exact workload/runtime tested. Passing short tests do not establish production capacity; failed configurations and maintenance costs are part of the result. For the latest direct work, start with the same-runtime reader/load qualification, then follow selective statistics, its native CPU profile, native lock coordination and earlier baselines.
 
+- [Stock and ordered projection runtimes under short mixed load](stock-runtime.md).
 - [Installed managed ordered and grouped baseline](managed-grouped-baseline.md).
 - [Managed application latency comparison](managed-application-latency.md).
 - [Fifteen-minute ordered projection comparison with concurrent readers](../qualification/native-snapshot-exporter-829bffc.md#fifteen-minute-ordered-projection-comparison).

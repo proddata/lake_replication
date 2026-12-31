@@ -165,7 +165,7 @@ $bounded$, '__control__', scope), '__subscription__', p_subscription::text), wor
     EXECUTE format('GRANT EXECUTE ON FUNCTION lake_replication.sample_native_spill(bigint,bigint,bigint,bigint,jsonb) TO %I', worker);
     EXECUTE format('GRANT EXECUTE ON FUNCTION lake_replication.report_native_buffer_limit(bigint,bigint) TO %I', worker);
     EXECUTE format('GRANT EXECUTE ON FUNCTION lake_replication.report_native_retry_exhausted(bigint,bigint) TO %I', worker);
-    EXECUTE format('GRANT SELECT ON %1$I.stream, %1$I.mapping, %1$I.snapshot_state, %1$I.snapshot_tables TO %2$I', scope, worker);
+    EXECUTE format('GRANT SELECT ON %1$I.stream, %1$I.mapping, %1$I.accepted_descriptors, %1$I.snapshot_state, %1$I.snapshot_tables TO %2$I', scope, worker);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %1$I.publish(pg_lsn,pg_lsn,pg_lsn,jsonb,bigint), %1$I.shape(regclass), %1$I.descriptor(regclass) TO %2$I', scope, worker);
     EXECUTE format('GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system(), pg_catalog.pg_control_checkpoint() TO %I', worker);
     EXECUTE format('GRANT SET ON PARAMETER client_connection_check_interval TO %I', worker);
@@ -175,3 +175,4 @@ REVOKE ALL ON FUNCTION lake_replication.install_native_control(bigint) FROM PUBL
 print(Path(sys.argv[2]).with_name('native-status.sql').read_text())
 print(Path(sys.argv[2]).with_name('native-stream-configuration.sql').read_text())
 print(Path(sys.argv[2]).with_name('native-schema-status.sql').read_text())
+print(Path(sys.argv[2]).with_name('native-additive.sql').read_text())

@@ -10,7 +10,7 @@ import sys
 QUERY = """
 BEGIN READ ONLY;
 SET LOCAL search_path = pg_catalog;
-SELECT json_build_object(
+{probe}SELECT json_build_object(
     'sampled_at', statement_timestamp(),
     'database', current_database(),
     'primary', NOT pg_is_in_recovery(),
@@ -22,7 +22,7 @@ SELECT json_build_object(
     ) w),
     'filesystems', (SELECT json_agg(f ORDER BY filesystem)
         FROM lake_replication.native_filesystem_pressure f),
-    'subscriptions', (SELECT coalesce(json_agg(s ORDER BY subscription_name), '[]'::json) FROM (
+{diagnostics}    'subscriptions', (SELECT coalesce(json_agg(s ORDER BY subscription_name), '[]'::json) FROM (
         SELECT subscription_name, running, service_state, slot_name, slot_health, slot_active,
                wal_status, restart_lsn,
                published_lsn, replay_floor, confirmed_flush_lsn, retained_wal_bytes,
@@ -64,10 +64,49 @@ SCHEMA = """
     ) d),
 """
 
+# Load pg_lake's real GUC before reading it in a fresh backend. A custom GUC
+# placeholder can exist before the module loads. \gset keeps probe output out of JSON.
+READER_RETENTION_PROBE = r"""SELECT to_regprocedure('lake_iceberg.table_size(regclass)') IS NOT NULL AS reader_probe_available
+\gset
+\if :reader_probe_available
+SELECT lake_iceberg.table_size('pg_catalog.pg_class'::regclass) AS reader_probe_size
+\gset
+\endif
+"""
+READER_RETENTION = """
+    'reader_retention', (SELECT json_build_object('orphan_retention_seconds',
+        CASE WHEN pg_input_is_valid(retention, 'interval') THEN extract(epoch FROM retention::interval) END)
+        FROM (SELECT CASE WHEN :'reader_probe_available'::boolean THEN
+            current_setting('pg_lake_engine.orphaned_file_retention_period', true) END) AS policy(retention)),
+"""
 
-def sample(timeout, check_schema=False):
-    query = QUERY.replace("'subscriptions',", SCHEMA + "'subscriptions',") if check_schema else QUERY
-    result = subprocess.run(['psql', '-XAtqw', '-v', 'ON_ERROR_STOP=1'],
+
+# Restricted sessions expose the login and database but can hide state and
+# xact_start. Count those sessions separately from idle connections.
+READER_ACTIVITY = """
+    'reader_activity', (SELECT json_build_object(
+        'login', r.rolname,
+        'unobservable_sessions', count(a.pid) FILTER (WHERE a.state IS NULL OR a.state = 'disabled'),
+        'open_transactions', count(a.xact_start),
+        'oldest_seconds', extract(epoch FROM statement_timestamp() - min(a.xact_start)))
+        FROM pg_roles r LEFT JOIN pg_stat_activity a ON a.usesysid = r.oid
+            AND a.datname = current_database() AND a.pid <> pg_backend_pid()
+            AND (a.backend_type IS NULL OR a.backend_type = 'client backend')
+        WHERE r.rolname::text = :'reader_login' AND r.rolcanlogin
+        GROUP BY r.rolname),
+"""
+
+
+def sample(timeout, check_schema=False, *, check_reader_retention=False, reader_login=None):
+    query = QUERY.format(
+        probe=READER_RETENTION_PROBE if check_reader_retention else '',
+        diagnostics=((SCHEMA if check_schema else '') + (READER_RETENTION if check_reader_retention else '')
+                     + (READER_ACTIVITY if reader_login else '')),
+    )
+    command = ['psql', '-XAtqw', '-v', 'ON_ERROR_STOP=1']
+    if reader_login:
+        command.extend(['-v', 'reader_login=' + reader_login])
+    result = subprocess.run(command,
                             input=query, text=True, capture_output=True, timeout=timeout, check=True)
     return json.loads(result.stdout)
 
@@ -144,7 +183,8 @@ def native_wal_retention(report, registrations_match, issue):
                 limiting_slots=limiting, unobserved_slots=unobserved)
 
 
-def assess(report, expected=(), wal_budget=None, *, native_wal_warning=None, native_wal_critical=None):
+def assess(report, expected=(), wal_budget=None, *, native_wal_warning=None, native_wal_critical=None,
+           max_reader_seconds=None, reader_login=None):
     """Evaluate independent risks. Critical conditions outrank missing observations."""
     issues = []
 
@@ -250,6 +290,39 @@ def assess(report, expected=(), wal_budget=None, *, native_wal_warning=None, nat
                 issue('warning', 'native_wal', 'retained WAL reached the warning threshold, '
                       'inspect limiting slots and publication throughput')
 
+    report = dict(report)
+    if max_reader_seconds is not None:
+        observation = report.get('reader_retention')
+        seconds = observation.get('orphan_retention_seconds') if isinstance(observation, dict) else None
+        if type(seconds) not in (int, float) or not 0 <= seconds < float('inf'):
+            seconds = None
+            retention_status = 'unknown'
+            issue('unknown', 'reader_retention', 'orphan file retention setting is unavailable or invalid')
+        elif seconds <= max_reader_seconds:
+            retention_status = 'critical'
+            issue('critical', 'reader_retention', 'orphan file retention must exceed the maximum reader transaction lifetime')
+        else:
+            retention_status = 'ok'
+        report['reader_retention'] = dict(max_reader_seconds=max_reader_seconds, orphan_retention_seconds=seconds,
+                                          status=retention_status)
+
+    if reader_login:
+        activity = report.get('reader_activity') or {}
+        age = activity.get('oldest_seconds')
+        count = activity.get('open_transactions')
+        valid_age = type(age) in (int, float) and 0 <= age < float('inf')
+        if valid_age and age >= max_reader_seconds:
+            activity_status = 'critical'
+            issue('critical', 'reader_activity', 'reader transaction reached the retention budget, review cleanup immediately')
+        elif (activity.get('login') != reader_login or activity.get('unobservable_sessions') != 0
+              or type(count) is not int or count < 0 or (count > 0 and not valid_age)
+              or (count == 0 and age is not None)):
+            activity_status = 'unknown'
+            issue('unknown', 'reader_activity', 'verify reader login, activity tracking and session visibility')
+        else:
+            activity_status = 'ok'
+        report['reader_activity'] = dict(activity, login=reader_login, status=activity_status)
+
     levels = {item['level'] for item in issues}
     status = next((level for level in ('critical', 'unknown', 'warning') if level in levels), 'ok')
     return dict(report, status=status, issues=issues, wal_response_bytes=wal_budget, native_wal=native_wal)
@@ -274,15 +347,23 @@ def main():
                         help='report critical at or above this retained WAL distance for registered slots in this database')
     parser.add_argument('--check-schema', action='store_true',
                         help='compare current source and target catalogs against frozen mappings')
+    parser.add_argument('--max-reader-seconds', type=positive,
+                        help='require orphan file retention in this session to exceed this reader transaction lifetime')
+    parser.add_argument('--reader-login', help='check open transactions for a dedicated reader in this database')
     parser.add_argument('--timeout', type=positive, default=10, help='total psql timeout in seconds')
     args = parser.parse_args()
+    if args.reader_login is not None and (not args.reader_login or args.max_reader_seconds is None):
+        parser.error('--reader-login requires a nonempty login and --max-reader-seconds')
     if (args.native_wal_warning_bytes is not None and args.native_wal_critical_bytes is not None
             and args.native_wal_warning_bytes >= args.native_wal_critical_bytes):
         parser.error('--native-wal-warning-bytes must be lower than --native-wal-critical-bytes')
     try:
-        result = assess(sample(args.timeout, args.check_schema), args.expect, args.wal_response_bytes,
+        report = sample(args.timeout, args.check_schema, check_reader_retention=args.max_reader_seconds is not None,
+                        reader_login=args.reader_login)
+        result = assess(report, args.expect, args.wal_response_bytes,
                         native_wal_warning=args.native_wal_warning_bytes,
-                        native_wal_critical=args.native_wal_critical_bytes)
+                        native_wal_critical=args.native_wal_critical_bytes,
+                        max_reader_seconds=args.max_reader_seconds, reader_login=args.reader_login)
     except subprocess.TimeoutExpired:
         result = dict(status='unknown', error='PostgreSQL check timed out')
     except (OSError, subprocess.CalledProcessError):

@@ -112,7 +112,8 @@ def exercise(connection):
         assert_status('drift', 'ALTER TABLE public.source ADD COLUMN note bigint GENERATED ALWAYS AS (id) STORED;',
                       issue='source_shape_changed')
         assert_status('drift', 'ALTER TABLE public.source ADD COLUMN note int[];')
-        assert_status('drift', 'ALTER TABLE public.source ADD COLUMN note numeric;')
+        for invalid in ('numeric', 'numeric(39,0)', 'numeric(3,4)', 'numeric(8,-1)', 'json'):
+            assert_status('drift', f'ALTER TABLE public.source ADD COLUMN note {invalid};')
         assert_status('drift', 'ALTER TABLE public.source ADD COLUMN note text COLLATE "C";')
         assert_status('nullable_append_candidate', 'ALTER TABLE public.source ADD COLUMN note numeric(38,2);',
                       columns='{note}')

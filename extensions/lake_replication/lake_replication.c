@@ -2091,9 +2091,11 @@ handle_create_subscription(CreateSubscriptionStmt *stmt)
 	char	   *slotName;
 	char	   *publicationMode;
 	char	   *snapshotMode = NULL;
+	char	   *schemaEvolution = NULL;
 	char	   *nativeWorker;
 	char	   *journalWorker;
 	bool		resumableSnapshot = false;
+	bool		additiveSchemaEvolution = false;
 	bool		localSource = strcmp(stmt->conninfo, "lake_local") == 0;
 	char	   *discovery;
 	Oid			targetNamespace = InvalidOid;
@@ -2117,6 +2119,15 @@ handle_create_subscription(CreateSubscriptionStmt *stmt)
 						(errcode(ERRCODE_SYNTAX_ERROR),
 						 errmsg("lake_replication: lake_snapshot_mode may be specified only once")));
 			snapshotMode = defGetString(def);
+			continue;
+		}
+		if (strcmp(def->defname, "lake_schema_evolution") == 0)
+		{
+			if (schemaEvolution != NULL)
+				ereport(ERROR,
+						(errcode(ERRCODE_SYNTAX_ERROR),
+						 errmsg("lake_replication: lake_schema_evolution may be specified only once")));
+			schemaEvolution = defGetString(def);
 			continue;
 		}
 		if (strcmp(def->defname, "lake_target") != 0 &&
@@ -2165,6 +2176,18 @@ handle_create_subscription(CreateSubscriptionStmt *stmt)
 					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 					 errmsg("lake_replication: lake_snapshot_mode requires native publication mode")));
 
+	}
+	if (schemaEvolution != NULL)
+	{
+		additiveSchemaEvolution = strcmp(schemaEvolution, "additive") == 0;
+		if (!additiveSchemaEvolution && strcmp(schemaEvolution, "strict") != 0)
+			ereport(ERROR,
+					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+					 errmsg("lake_replication: lake_schema_evolution must be 'strict' or 'additive'")));
+		if (strcmp(publicationMode, "native") != 0)
+			ereport(ERROR,
+					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+					 errmsg("lake_replication: lake_schema_evolution requires native publication mode")));
 	}
 	if (strcmp(publicationMode, "native") == 0)
 	{
@@ -2255,6 +2278,10 @@ handle_create_subscription(CreateSubscriptionStmt *stmt)
                                                       SPI_tuptable->tupdesc, 1, &isnull));
         if (isnull)
             elog(ERROR, "lake_replication: missing delegated native registration");
+        if (additiveSchemaEvolution)
+            run_native_admin_action("schema_evolution", psprintf(
+                "SELECT lake_replication.select_native_additive_schema_evolution(%lld::bigint)",
+                (long long) subscriptionId));
         if (localSource)
             run_native_admin_action("store", psprintf(
                 "SELECT lake_replication.store_delegated_native_source(%lld::bigint,NULL,%s::text,NULL)",
@@ -2296,6 +2323,13 @@ handle_create_subscription(CreateSubscriptionStmt *stmt)
 			(long long) subscriptionId, quote_literal_cstr(nativeWorker)), false, 0);
 		if (result != SPI_OK_SELECT || SPI_processed != 1)
 			elog(ERROR, "lake_replication: could not reserve native subscription");
+		if (additiveSchemaEvolution &&
+			(SPI_execute(psprintf(
+				"UPDATE lake_replication.native_registration SET schema_evolution = 'additive' "
+				"WHERE subscription_id = %lld",
+				(long long) subscriptionId), false, 0) != SPI_OK_UPDATE ||
+			 SPI_processed != 1))
+			elog(ERROR, "lake_replication: could not register additive schema evolution");
 		if (resumableSnapshot &&
 			(SPI_execute(psprintf(
 				"UPDATE lake_replication.native_registration SET snapshot_mode = 'resumable' "

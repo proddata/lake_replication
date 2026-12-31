@@ -14,6 +14,7 @@ from probe import LocalIcebergProbe
 
 class ManagedNative(LocalIcebergProbe):
     check_monitor = False
+    native_options = ""
 
     @property
     def installer_profile(self):
@@ -51,7 +52,7 @@ class ManagedNative(LocalIcebergProbe):
         return sum(line.endswith(f'started supervisor for subscription_id={subscription}')
                    for line in logs.splitlines())
 
-    def install(self, *, development_upgrade=False):
+    def install(self, *, development_upgrade=False, fresh_database=False):
         profile = 'ordered-projection' if self.candidate_image else self.installer_profile
         self.evidence['installer_verified_profile'] = profile
         if self.candidate_image:
@@ -85,12 +86,18 @@ class ManagedNative(LocalIcebergProbe):
             library="$(pg_config --pkglibdir)/lake_replication.so"
             cmp "$bundle_dir/payload/lib/lake_replication.so" "$library"
             sha256sum "$library"
+            for file in "$bundle_dir"/payload/extension/*; do
+                cmp "$file" "$(pg_config --sharedir)/extension/$(basename "$file")"
+            done
             test -x /usr/local/bin/lake-replication-direct
             test -x /usr/local/bin/lake-replication-direct-init
         ''', 'install-archive', profile or '', 'yes' if development_upgrade else 'no']).stdout.splitlines()
         self.command(self.compose + ['restart', 'postgres'])
         self.wait('SELECT 1', '1')
-        self.sql('DROP EXTENSION lake_replication; CREATE EXTENSION lake_replication')
+        statement = 'CREATE EXTENSION lake_replication'
+        if not fresh_database:
+            statement = 'DROP EXTENSION lake_replication; ' + statement
+        self.sql(statement)
 
     def prepare_trusted_overlay(self):
         if self.candidate_image:
@@ -131,11 +138,11 @@ class ManagedNative(LocalIcebergProbe):
                                      'LAKE_DESTINATION_TLS_MODE=disable', ''))
         self.command(self.compose + ['exec', '-T', '-u', 'postgres', 'postgres', 'sh', '-ec',
                                     'umask 077; cat > /tmp/managed-native.env'], input=credentials)
-        self.step('register native subscription', lambda: self.sql('''
+        self.step('register native subscription', lambda: self.sql(f'''
             CREATE SUBSCRIPTION managed_native CONNECTION
               'host=127.0.0.1 port=5432 dbname=capture user=local_source sslmode=disable'
               PUBLICATION managed_native_pub
-              WITH (lake_target='iceberg',
+              WITH (lake_target='iceberg', {self.native_options}
                     lake_native_worker='native_worker',
                     lake_target_schema='native_mirror',
                     lake_credential_file='/tmp/managed-native.env');
@@ -270,6 +277,9 @@ os.kill(workers[0], signal.SIGKILL)
         if not self.candidate_image:
             verify_reader_runtime(self, installed_library_hashes(self), PROJECTION_MANIFEST)
         super().setup()
+        self.setup_monitor()
+
+    def setup_monitor(self):
         self.sql('SELECT lake_replication.set_native_filesystem_limits(1,1)')
         with tarfile.open(self.archive) as archive:
             entry, = [m for m in archive.getmembers() if m.name.endswith('/check-native.py') and m.isfile()]

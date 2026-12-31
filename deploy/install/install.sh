@@ -11,8 +11,59 @@ upgrade_file=lake_replication--0.1.0-beta.4--0.1.0-beta.5.sql
 upgrade_payload=DEVELOPMENT_UPDATES/$upgrade_file
 
 usage() {
-    echo "usage: ./install.sh [--verify-profile default|ordered-projection] [--enable-development-upgrade]" >&2
+    echo "usage: ./install.sh [--verify-profile default|ordered-projection|stock] [--enable-development-upgrade]" >&2
     exit 1
+}
+
+require_stock_file() {
+    if [ ! -f "$1" ] || [ ! -r "$1" ] || [ ! -s "$1" ]; then
+        echo "lake-replication install: stock pg_lake 3.6 requires a readable, nonempty file: $1" >&2
+        exit 1
+    fi
+}
+
+verify_stock_profile() {
+    marker=$shared_dir/pg_lake/lake-replication-patchset.json
+    if [ -e "$marker" ] || [ -L "$marker" ]; then
+        echo "lake-replication install: stock pg_lake rejects the patchset marker: $marker" >&2
+        exit 1
+    fi
+
+    # These modules are the transitive pg_lake extension dependencies, excluding
+    # the PostgreSQL-supplied extensions checked separately below.
+    for module in pg_lake pg_extension_base pg_lake_copy pg_lake_engine pg_lake_iceberg pg_lake_table pg_map; do
+        control=$shared_extension_dir/$module.control
+        require_stock_file "$control"
+        if ! awk '
+            /^[[:space:]]*default_version[[:space:]]*=/ {
+                count++
+                if ($0 ~ /^[[:space:]]*default_version[[:space:]]*=[[:space:]]*(\0473\.6\047|3\.6)[[:space:]]*(#.*)?$/)
+                    matched++
+            }
+            END { exit (count != 1 || matched != 1) }
+        ' "$control"; then
+            echo "lake-replication install: stock pg_lake requires default_version 3.6 in $control" >&2
+            exit 1
+        fi
+        require_stock_file "$library_dir/$module.so"
+
+        # Upstream supplies a base script and updates. Also allow a packaging
+        # that supplies a direct 3.6 install script.
+        sql=$shared_extension_dir/$module
+        if [ -f "$sql--3.6.sql" ] && [ -r "$sql--3.6.sql" ] && [ -s "$sql--3.6.sql" ]; then
+            continue
+        fi
+        case "$module" in
+            pg_extension_base) versions='1.6 3.1 3.2 3.3 3.4 3.5 3.6' ;;
+            pg_map) versions='1.2 3.1 3.2 3.3 3.4 3.5 3.6' ;;
+            *) versions='3.0 3.1 3.2 3.3 3.4 3.5 3.6' ;;
+        esac
+        previous=
+        for version in $versions; do
+            require_stock_file "$sql--${previous:+$previous--}$version.sql"
+            previous=$version
+        done
+    done
 }
 
 while [ "$#" -gt 0 ]; do
@@ -20,7 +71,7 @@ while [ "$#" -gt 0 ]; do
         --verify-profile)
             [ "$#" -ge 2 ] && [ -z "$profile" ] || usage
             case "$2" in
-                default|ordered-projection) profile=$2 ;;
+                default|ordered-projection|stock) profile=$2 ;;
                 *) usage ;;
             esac
             shift 2
@@ -70,7 +121,8 @@ case "$postgres_version" in
         ;;
 esac
 
-shared_extension_dir=$("$pg_config" --sharedir)/extension
+shared_dir=$("$pg_config" --sharedir)
+shared_extension_dir=$shared_dir/extension
 library_dir=$("$pg_config" --pkglibdir)
 if [ ! -f "$shared_extension_dir/pg_lake.control" ]; then
     echo "lake-replication install: pg_lake must be installed before this bundle" >&2
@@ -117,7 +169,10 @@ if [ "$(uname -m)" != "$expected_machine" ]; then
     exit 1
 fi
 
-if [ -n "$profile" ]; then
+if [ "$profile" = stock ]; then
+    verify_stock_profile
+    echo "Checked stock pg_lake 3.6 development prerequisites. Source revision and library provenance are unverified."
+elif [ -n "$profile" ]; then
     PG_CONFIG="$pg_config" python3 "$script_dir/PG_LAKE_PREREQUISITE/patchset.py" verify --profile="$profile"
     echo "Verified installed pg_lake profile: $profile"
 else

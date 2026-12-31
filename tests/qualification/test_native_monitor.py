@@ -223,6 +223,89 @@ class MonitorTests(unittest.TestCase):
                 self.assertEqual(error.exception.code, 2)
                 sample.assert_not_called()
 
+    def test_reader_retention_requires_a_strictly_larger_setting(self):
+        self.assertNotIn('reader_retention', self.check('ok'))
+        for seconds, status in ((0, 'critical'), (59, 'critical'), (60, 'critical'), (60.5, 'ok')):
+            with self.subTest(seconds=seconds):
+                self.report['reader_retention'] = {'orphan_retention_seconds': seconds}
+                result = self.check(status, max_reader_seconds=60)
+                self.assertEqual(result['reader_retention'], dict(max_reader_seconds=60,
+                                                                  orphan_retention_seconds=seconds, status=status))
+                self.assertEqual([i['scope'] for i in result['issues']],
+                                 ['reader_retention'] if status == 'critical' else [])
+
+    def test_reader_retention_unavailable_or_invalid_is_unknown(self):
+        self.assertEqual(self.check('unknown', max_reader_seconds=60)['reader_retention']['status'], 'unknown')
+        for seconds in (None, 'secret invalid value', 'Infinity', float('inf'), float('nan'), -1, True):
+            with self.subTest(seconds=seconds):
+                self.report['reader_retention'] = {'orphan_retention_seconds': seconds}
+                result = self.check('unknown', max_reader_seconds=60)
+                self.assertEqual(result['reader_retention'], dict(max_reader_seconds=60,
+                                                                  orphan_retention_seconds=None, status='unknown'))
+                self.assertNotIn('secret', json.dumps(result))
+        result = self.check('critical', ['missing'], max_reader_seconds=60)
+        self.assertEqual(result['reader_retention']['status'], 'unknown')
+
+    def test_reader_retention_query_is_opt_in_and_composes_with_schema_check(self):
+        with patch.object(monitor.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, stdout='{}')) as psql:
+            monitor.sample(10)
+            query = psql.call_args.kwargs['input']
+            self.assertNotIn('lake_iceberg.table_size', query)
+            self.assertNotIn('orphaned_file_retention_period', query)
+            self.assertNotIn('native_schema_status', query)
+
+            monitor.sample(10, check_schema=True, check_reader_retention=True)
+            query = psql.call_args.kwargs['input']
+            self.assertIn('native_schema_status', query)
+            self.assertLess(query.index('lake_iceberg.table_size'), query.index('orphaned_file_retention_period'))
+
+    def test_reader_retention_cli(self):
+        out = io.StringIO()
+        self.report['reader_retention'] = {'orphan_retention_seconds': 60}
+        with patch.object(sys, 'argv', ['check-native.py', '--max-reader-seconds', '60']), redirect_stdout(out), \
+                patch.object(monitor, 'sample', return_value=self.report) as sample:
+            self.assertEqual(monitor.main(), 2)
+        sample.assert_called_once_with(10, False, check_reader_retention=True, reader_login=None)
+        self.assertEqual(json.loads(out.getvalue())['reader_retention']['max_reader_seconds'], 60)
+
+    def test_reader_activity_requires_visibility_and_counts_idle_time(self):
+        self.report['reader_retention'] = {'orphan_retention_seconds': 900}
+        for age, hidden, expected in [(None, 0, 'ok'), (59.9, 0, 'ok'), (60, 0, 'critical'),
+                                      (60, 1, 'critical'), (1, 1, 'unknown'), (None, 1, 'unknown'),
+                                      (-1, 0, 'unknown')]:
+            with self.subTest(age=age, hidden=hidden):
+                self.report['reader_activity'] = dict(login='reader', unobservable_sessions=hidden,
+                                                       open_transactions=int(age is not None), oldest_seconds=age)
+                result = self.check(expected, max_reader_seconds=60, reader_login='reader')
+                self.assertEqual(result['reader_activity']['status'], expected)
+        self.report['reader_activity'] = None
+        self.check('unknown', max_reader_seconds=60, reader_login='reader')
+
+    def test_reader_login_is_bound_separately(self):
+        login = "reader's data"
+        with patch.object(monitor.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, stdout='{}')) as psql:
+            monitor.sample(10)
+            self.assertNotIn('pg_stat_activity', psql.call_args.kwargs['input'])
+            monitor.sample(10, check_reader_retention=True, reader_login=login)
+            self.assertIn('reader_login=' + login, psql.call_args.args[0])
+            self.assertNotIn(login, psql.call_args.kwargs['input'])
+            self.assertIn(":'reader_login'", psql.call_args.kwargs['input'])
+
+    def test_reader_login_requires_budget(self):
+        with patch.object(sys, 'argv', ['check-native.py', '--reader-login', 'reader']), redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as error:
+                monitor.main()
+            self.assertEqual(error.exception.code, 2)
+
+    def test_reader_retention_cli_requires_positive_integer(self):
+        for value in ('0', '-1', '1.5'):
+            with self.subTest(value=value), patch.object(sys, 'argv', ['check-native.py', '--max-reader-seconds', value]), \
+                    redirect_stderr(io.StringIO()), patch.object(monitor, 'sample') as sample:
+                with self.assertRaises(SystemExit) as error:
+                    monitor.main()
+                self.assertEqual(error.exception.code, 2)
+                sample.assert_not_called()
+
     def set_spill_sample(self):
         self.sub.update(streaming_enabled=True, spill_sample_state='current',
                         spill_sample_at='2026-12-29T10:00:00+00:00',

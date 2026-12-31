@@ -33,6 +33,11 @@ A demo table (`application.public.orders`, three seed rows) and its
 publication (`orders_pub`) are created automatically. No subscription is
 created automatically -- creating it live is the point of the demo.
 
+The demo supervisor reads its destination login from `/poc/worker.env`
+in the PostgreSQL image. The file is owned by `postgres` with mode `0600`.
+It selects the demo's `postgres` login over trusted loopback and contains no
+password. For a deployment, use a [dedicated worker login](../../docs/guides/worker-runtime-grants.md).
+
 ## Running it
 
 ```sh
