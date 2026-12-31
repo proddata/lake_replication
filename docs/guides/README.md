@@ -5,6 +5,7 @@ guides cover explicit journaled mode and remote sources.
 
 - [Install and operate managed direct replication](managed-direct.md).
 - [Mirror local PostgreSQL tables through the journal](local-iceberg.md).
+- [Mirror a separate PostgreSQL database through the journal](journaled-setup.md).
 - [Operations guide](operations.md).
 - [Upgrade, backup, and rollback](upgrade-and-rollback.md).
 - [Beta feature boundaries](support-boundaries.md).
